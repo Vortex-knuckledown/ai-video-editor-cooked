@@ -66,6 +66,16 @@ BASE_JS = """
 """
 
 
+def jsafe(x):
+    """A value as JavaScript inside a <script>: nothing in it can end the script or open a comment."""
+    return json.dumps(x).replace("</", "<\\/").replace("<!--", "<\\!--")
+
+
+def colour(v, default):
+    """A look's colour as written into a <style>: a hex colour, or the default."""
+    return v if isinstance(v, str) and re.fullmatch(r"#[0-9A-Fa-f]{3,8}", v) else default
+
+
 def esc(t):
     return html.escape(str(t if t is not None else ""), quote=True)
 
@@ -122,7 +132,7 @@ def part(kind, sh, W, H, look, bg=None):
                 + (f'<div class="mk-sub" style="margin-top:calc(var(--u)*1.6);font-size:calc(var(--u)*1.8)">{esc(sh.get("note"))}</div>' if sh.get("note") else "") + "</div>", 8))
         js = 'inn("#mk-card", { y: 60, rotationX: 22, scale: 0.94 }, 0.2, 0.9);'
         if n and n[1] >= 10:
-            js += f'count("#mk-v", {n[1]}, 0.35, 1.2, {n[2]}, {json.dumps(n[0])}, {json.dumps(n[3])});'
+            js += f'count("#mk-v", {n[1]}, 0.35, 1.2, {n[2]}, {jsafe(n[0])}, {jsafe(n[3])});'
         ts = 4.2
 
     elif kind in ("bars", "versus"):
@@ -149,7 +159,7 @@ def part(kind, sh, W, H, look, bg=None):
             dec = 0 if float(v).is_integer() else 1
             js += (f'tl.fromTo("#mk-b{i}", {{ scaleY: 0.001 }}, {{ scaleY: 1, duration: 0.95, ease: "power3.out", immediateRender: false }}, {0.35 + i * 0.13:.2f});'
                    f'tl.fromTo("#mk-br{i}", {{ scaleY: 0.001 }}, {{ scaleY: 1, duration: 0.95, ease: "power3.out", immediateRender: false }}, {0.35 + i * 0.13:.2f});'
-                   f'inn("#mk-bv{i}", {{ y: 14 }}, {0.45 + i * 0.13:.2f}, 0.5); count("#mk-bv{i}", {v}, {0.45 + i * 0.13:.2f}, 0.9, {dec}, "", {json.dumps(unit)}); inn("#mk-bl{i}", {{ y: 10 }}, {0.3 + i * 0.1:.2f}, 0.5);')
+                   f'inn("#mk-bv{i}", {{ y: 14 }}, {0.45 + i * 0.13:.2f}, 0.5); count("#mk-bv{i}", {v}, {0.45 + i * 0.13:.2f}, 0.9, {dec}, "", {jsafe(unit)}); inn("#mk-bl{i}", {{ y: 10 }}, {0.3 + i * 0.1:.2f}, 0.5);')
         body = (head(sh.get("kicker") or sh.get("source") and "", sh.get("title")) +
                 f'<div id="mk-chart" style="position:absolute;left:0;right:0;top:{24 if wide else 30}%;height:calc(var(--u)*__CH__);display:flex;justify-content:center;align-items:flex-start;'
                 f'gap:calc(var(--u)*{2.4 if len(items) > 3 else 6});transform:rotateX(6deg)"><div style="display:flex;align-items:flex-end;gap:inherit;height:calc(var(--u)*__CH__);position:relative">'
@@ -200,7 +210,7 @@ def part(kind, sh, W, H, look, bg=None):
                     + f'<div style="font-weight:600;letter-spacing:-.02em;font-size:calc(var(--u)*{2.7 if sh.get("finding_value") else 3.3});line-height:1.14">{esc(sh.get("finding") or "")}</div></div></div>')
             js += 'inn("#mk-find", { y: -40, rotationX: -18 }, 1.25, 0.8);'
             if fn and fn[1] >= 10:
-                js += f'count("#mk-fv", {fn[1]}, 1.35, 1.0, {fn[2]}, {json.dumps(fn[0])}, {json.dumps(fn[3])});'
+                js += f'count("#mk-fv", {fn[1]}, 1.35, 1.0, {fn[2]}, {jsafe(fn[0])}, {jsafe(fn[3])});'
         body = (card +
                 f'<div id="mk-paper" class="enter" style="position:absolute;left:{7 if wide else 9}%;width:{46 if wide else 82}%;top:{10 if wide else 30}%;padding:calc(var(--u)*4) calc(var(--u)*4.2) calc(var(--u)*7);'
                 'background:linear-gradient(180deg,#fbfaf6,#efede6);color:#17181c;border-radius:calc(var(--u)*.5);transform-origin:50% 100%;'
@@ -270,8 +280,8 @@ def part(kind, sh, W, H, look, bg=None):
                 + (f'<div class="mk-kicker" style="margin-top:calc(var(--u)*2.6)">{esc(sh.get("by"))}</div>' if sh.get("by") else "") + "</div>")
         js = 'inn("#mk-q", { y: 50, rotationX: 16, scale: 0.95 }, 0.15, 0.9);'
 
-    page = (CSS.replace("__W__", str(W)).replace("__H__", str(H)).replace("__U__", f"{u:.3f}").replace("__INK__", look.get("ink") or "#FFFFFF")
-            .replace("__ACCENT__", look.get("accent") or "#4D8DFF").replace("__GROUND__", look.get("ground") or "#0A0C12").replace("__HEADY__", str(heady)).replace("__TS__", str(ts))
+    page = (CSS.replace("__W__", str(W)).replace("__H__", str(H)).replace("__U__", f"{u:.3f}").replace("__INK__", colour(look.get("ink"), "#FFFFFF"))
+            .replace("__ACCENT__", colour(look.get("accent"), "#4D8DFF")).replace("__GROUND__", colour(look.get("ground"), "#0A0C12")).replace("__HEADY__", str(heady)).replace("__TS__", str(ts))
             + '<div class="mk">' + (f'<div id="mk-bg" class="mk-bg" style="background-image:url(assets/{esc(bg)})"></div>' if bg else '<div id="mk-bg" class="mk-bg" style="background:radial-gradient(60% 60% at 30% 30%, #1a2233, #05060a)"></div>')
             + '<div class="mk-wash"></div><div id="mk-cam" class="mk-cam"><div class="mk-stage">' + body + src + '</div></div><div class="mk-grain"></div></div>')
     return page, BASE_JS.replace("__BODY__", js)

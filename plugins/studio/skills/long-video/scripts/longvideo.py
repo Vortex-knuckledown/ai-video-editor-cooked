@@ -29,6 +29,7 @@ One scene is one spoken line. Its shots share its time equally. A shot is one of
 """
 import argparse
 import math
+import os
 import html
 import json
 import re
@@ -1037,8 +1038,11 @@ def cmd_graphics(edit, only=None):
         if bgf and (edit / bgf).is_file():       # a small copy: it is only ever seen blurred
             r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(edit / bgf), "-vf", "scale=960:-2", "-frames:v", "1", "-q:v", "4", str(d / "assets" / "bg.jpg")], capture_output=True)
             bg = "bg.jpg" if not r.returncode else None
-        flat_got = motionkit.part(sh["kind"], sh, w, h, look, bg)
-        deep = None if flat else motionkit3d.part(sh["kind"], sh, w, h, look, bg)      # real 3D first for the kinds that have it
+        try:      # fields the kit cannot read (a word where a number goes): this graphic is drawn by the build, the others still render
+            flat_got = motionkit.part(sh["kind"], sh, w, h, look, bg)
+            deep = None if flat else motionkit3d.part(sh["kind"], sh, w, h, look, bg)      # real 3D first for the kinds that have it
+        except (TypeError, ValueError, KeyError, IndexError):
+            return key, "its fields could not be read: drawn flat instead"
         if deep and not studio.three_assets(d):
             deep = None
         if not flat_got and not deep:
@@ -1208,8 +1212,16 @@ def fetch_photo(edit, key, sh, w, h):
                     order = cands if sh.get("subject") else (wide + [x for x in cands if x not in wide])
                     c = order[min(len(order) - 1, max(0, int(sh.get("pick") or 0)))]
                     import net
+                    u = urllib.parse.urlsplit(str(c["url"]))
+                    if u.scheme != "https" or not u.hostname or "." not in u.hostname or re.fullmatch(r"[\d.]+", u.hostname):
+                        c = None      # never a file, this computer or a bare address
+                        continue
                     with net.urlopen(urllib.request.Request(c["url"], headers={"User-Agent": UA}), 60) as r:
-                        raw.write_bytes(r.read())
+                        data = r.read(40_000_001)
+                    if len(data) > 40_000_000 or not data[:12].startswith((b"\xff\xd8", b"\x89PNG", b"GIF8", b"RIFF", b"II*", b"MM\x00*")):
+                        c = None      # too large, or not a picture at all
+                        continue
+                    raw.write_bytes(data)
                     break
                 except Exception as e:      # the network, "too many requests": the next site
                     c, why = None, f"the picture sites did not answer ({type(e).__name__})"
@@ -1318,8 +1330,13 @@ def cmd_find(edit, only=None):
                 if not alt.get("missing"):
                     got = {**alt, "instead": "a picture (no footage: " + why + ")"}
         return key, {**got, "kind": sh["kind"], "query": sh.get("query"), "stamp": stamp_of(sh, need)}
+    def one_safe(sp):      # a shot whose fields are malformed (a word where a number goes) is reported missing; the others still run
+        try:
+            return one(sp)
+        except Exception as e:   # noqa: BLE001
+            return sp["key"], {"missing": f"this shot could not be read ({type(e).__name__})", "kind": sp["shot"].get("kind"), "query": sp["shot"].get("query")}
     with ThreadPoolExecutor(2) as ex:        # two at a time: four got this computer refused by YouTube half way through a video
-        for key, got in ex.map(one, todo):
+        for key, got in ex.map(one_safe, todo):
             db[key] = got
             jsave(edit / "shots.json", db)
             print(f"MISSING {key}: {got.get('query')} ({got['missing']})" if got.get("missing") else
@@ -1521,6 +1538,8 @@ def lines_of(words, lo=7, hi=22, gap=0.7):
 
 # ---------------------------------------------------------------- cleaning a recorded voice
 FILLERS = {"um", "umm", "uh", "uhh", "uhm", "er", "erm", "ah", "hmm", "mm", "mhm"}
+DF_SHA = {"aarch64": "4601e7f4e4c03e59a4c5b5000216ef3add3e808799cfccd95e14e83ea4611081",      # the published 0.5.6 files, checked before they run
+          "x86_64": "d3be84003acb7c23e738ad7f70a158ec779a8d233a82e7fa3e717d112eb5b50f"}
 DF_VER = "0.5.6"          # DeepFilterNet's own prebuilt command (MIT/Apache, 28 MB, no Python): takes room noise and hiss off a voice
 GAP_KEEP = 0.32           # a pause between phrases is kept this long: the breath in it goes, the rhythm stays
 PAD = 0.045               # kept before every word, so no word is clipped
@@ -1538,9 +1557,15 @@ def deep_filter():
         return None
     arch = "aarch64" if platform.machine() == "arm64" else "x86_64"
     try:
+        import hashlib
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_bytes(audio_lib.get(f"https://github.com/Rikorose/DeepFilterNet/releases/download/v{DF_VER}/deep-filter-{DF_VER}-{arch}-apple-darwin", 240))
-        f.chmod(0o755)
+        data = audio_lib.get(f"https://github.com/Rikorose/DeepFilterNet/releases/download/v{DF_VER}/deep-filter-{DF_VER}-{arch}-apple-darwin", 240)
+        if hashlib.sha256(data).hexdigest() != DF_SHA[arch]:      # not the file that was published: never made runnable
+            return None
+        part = f.with_name(f"deep-filter.part{os.getpid()}")
+        part.write_bytes(data)
+        part.chmod(0o755)
+        part.replace(f)
         subprocess.run(["xattr", "-d", "com.apple.quarantine", str(f)], capture_output=True)
         return f if subprocess.run([str(f), "--version"], capture_output=True).returncode == 0 else None
     except Exception:   # noqa: BLE001

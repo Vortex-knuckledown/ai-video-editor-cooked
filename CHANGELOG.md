@@ -4,6 +4,16 @@ What changed for every user, newest first.
 
 ## Unreleased (studio)
 
+- **A new first run.** A new splash screen, and one "Set up Framewise" button that installs every missing tool and
+  Claude Code in turn. Inside the app the editor's own setup and the studio's downloads start by themselves the first
+  time, into the one `~/.ai-video-editor` folder.
+- **Security and robustness, from a review of the studio's code.** The export pack no longer goes through a shell (a
+  folder name could have been read as a command); text from a script can no longer close the `<script>` or `<style>`
+  of a graphic's page; the voice denoiser is checked against its published SHA-256 before it may run; pictures are
+  fetched only over https from public hosts, capped at 40 MB and checked to be pictures; the clip downloader refuses
+  local addresses, negative times and more than three downloads at once; one malformed shot no longer ends a whole
+  footage search or graphics pass; export pack and Shorts run one at a time per video and close their logs.
+- The design step now runs alongside the fact check and the voice (about 15 minutes saved on a 5 minute video).
 - **Real 3D graphics.** Bars, a number, a tier list, a document and exploded layers are now drawn by three.js on one
   lit stage (`long-video/templates/stage3d.js`): chrome columns on a mirror floor that really reflects, slabs of glass
   that refract the video's own footage behind them, a document in perspective with its line marked, plates that come

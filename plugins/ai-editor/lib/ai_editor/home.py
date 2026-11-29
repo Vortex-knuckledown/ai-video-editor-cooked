@@ -212,13 +212,44 @@ def studio_craftx(do=None):
 
 # studio: one setup for everything the studio downloads (voices, models, the 3D kit, sounds, the craft library), all into
 # the one editor folder, so the app stays small and each computer fetches its own copies from their publishers.
+_PACKS = set()   # studio: the edit folders an export pack or Shorts run is working in: one at a time each
+
+
+def studio_steps(d, logname, steps, copy=None):
+    """Commands run one after the other in the background, each as its own argument list (never through a shell),
+    their output in <d>/<logname>; the log is closed and every process waited for."""
+    _PACKS.add(str(d))
+
+    def work():
+        try:
+            with open(Path(d) / logname, "w", encoding="utf-8") as log:
+                if copy:
+                    try:
+                        shutil.copyfile(copy[0], copy[1])
+                    except OSError as e:
+                        log.write(f"could not copy the video: {e}\n")
+                for argv in steps:
+                    log.flush()
+                    try:
+                        subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=7200)
+                    except (OSError, subprocess.TimeoutExpired) as e:
+                        log.write(f"{type(e).__name__}\n")
+        finally:
+            _PACKS.discard(str(d))
+    threading.Thread(target=work, daemon=True).start()
+
+
+STUDIO_AUTO = True   # studio: the self-check turns this off, so it never starts a real download
+
+
 def studio_resources(do=None, ids=None):
     t = studio_script("animated-video", "resources.py")
     if not t:
         return {"packs": [], "ready": True, "busy": False}
     if do == "setup":
-        subprocess.Popen([sys.executable, str(t), "setup", *[str(i) for i in ids or []][:12]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
+        ids = [str(i) for i in ids if isinstance(i, str) and re.fullmatch(r"[a-z0-9-]{1,20}", i)][:12] if isinstance(ids, list) else []
+        p = subprocess.Popen([sys.executable, str(t), "setup", *ids], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        threading.Thread(target=p.wait, daemon=True).start()
         time.sleep(0.6)
     try:
         r = subprocess.run([sys.executable, str(t), "status"], capture_output=True, text=True, encoding="utf-8", timeout=20)
@@ -307,8 +338,13 @@ def studio_clip_get(url, start, end):
     a, z = _clock(start), _clock(end)
     if not re.match(r"https?://", url):
         return {"ok": False, "msg": "Paste the link of the video."}
-    if a is None or z is None or not 1 <= z - a <= 600:
+    if a is None or z is None or a < 0 or not 1 <= z - a <= 600:
         return {"ok": False, "msg": "Give a start and an end, like 1:20 and 1:45 (10 minutes at most)."}
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    if not host or "." not in host or host == "localhost" or re.fullmatch(r"[\d.]+|\[?[0-9a-f:]+\]?", host) or host.endswith((".local", ".internal", ".lan")):
+        return {"ok": False, "msg": "That is not the link of a video on a public site."}   # never this computer, an address or the local network
+    if len(_CLIPS["busy"]) >= 3:
+        return {"ok": False, "msg": "Three clips are downloading. Add this one when one of them finishes."}
     y = links.ytdlp()
     if not y:
         return {"ok": False, "msg": "The downloader is not installed yet. Run setup first."}
@@ -325,7 +361,7 @@ def studio_clip_get(url, start, end):
             name = re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", title.lower())).strip("-")[:40] or "clip"
             out = d / f"{name}-{int(a)}-{int(z)}.mp4"
             r = subprocess.run(y + ["--no-warnings", "--no-playlist", "--force-ipv4", "-f", "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/b[height<=1080]/b",
-                                    "--download-sections", f"*{a:.1f}-{z:.1f}", "--force-keyframes-at-cuts", "--merge-output-format", "mp4", "-o", str(out), url],
+                                    "--download-sections", f"*{a:.1f}-{z:.1f}", "--force-keyframes-at-cuts", "--merge-output-format", "mp4", "-o", str(out).replace("%", "%%"), url],
                                capture_output=True, text=True, timeout=1200)
             if r.returncode or not out.is_file():
                 err = (r.stderr.strip().splitlines() or ["the download failed"])[-1]
@@ -2766,30 +2802,29 @@ def make_handler(token):
             if path == "/studio/claude":   # studio: sign in to Claude (the browser opens) or sign out
                 return self.send(200, studio_claude_do((body or {}).get("do") if isinstance(body, dict) else None))
             if path == "/studio/pack":   # studio: the export pack of a finished Long video: thumbnails, the publishing kit, Shorts, the video itself, in its exports folder
-                d = Path(str(body.get("dir") or "")).resolve()
+                d = Path(str(body.get("dir") or "")).resolve() if isinstance(body, dict) else Path("/")
                 t = studio_script("long-video", "longvideo.py")
                 if d not in library.edit_dirs() or not t or not (d / "render.mp4").is_file() or not (d / "shots.json").is_file():
                     return self.send(400, {"msg": "The export pack is made from a finished Long video."})
+                if str(d) in _PACKS:
+                    return self.send(200, {"started": True, "kit": (d / "kit.json").is_file()})
                 try:
                     title = str(json.loads((d / "scenes.json").read_text(encoding="utf-8")).get("title") or d.name)
                 except (OSError, ValueError):
                     title = d.name
                 (d / "exports").mkdir(exist_ok=True)
-                run_ = f'"{sys.executable}" "{Path(__file__).with_name("run.py")}" "{t}"'
-                safe = re.sub(r"[^A-Za-z0-9 ,.'-]", "", title)[:80] or "video"
-                sh = (f'cp -f "{d / "render.mp4"}" "{d / "exports" / (safe + ".mp4")}"; {run_} thumbs "{d}" --title "{safe}"; '
-                      + (f'{run_} kit "{d}"; ' if (d / "kit.json").is_file() else "") + f'{run_} shorts "{d}" --reveal')
-                log = open(d / "pack.log", "w", encoding="utf-8")
-                subprocess.Popen(["/bin/sh", "-c", sh], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                safe = re.sub(r"[^A-Za-z0-9 ,.'-]", "", title)[:80].lstrip("- ") or "video"
+                run_ = [sys.executable, str(Path(__file__).with_name("run.py")), str(t)]
+                steps = [run_ + ["thumbs", str(d), "--title", safe]] + ([run_ + ["kit", str(d)]] if (d / "kit.json").is_file() else []) + [run_ + ["shorts", str(d), "--reveal"]]
+                studio_steps(d, "pack.log", steps, copy=(d / "render.mp4", d / "exports" / (safe + ".mp4")))   # no shell: a folder name is never read as a command
                 return self.send(200, {"started": True, "kit": (d / "kit.json").is_file()})
             if path == "/studio/shorts":   # studio: Shorts from a finished Long video, rendered in the background into its exports folder
-                d = Path(str(body.get("dir") or "")).resolve()
+                d = Path(str(body.get("dir") or "")).resolve() if isinstance(body, dict) else Path("/")
                 t = studio_script("long-video", "longvideo.py")
                 if d not in library.edit_dirs() or not t or not (d / "render.mp4").is_file() or not (d / "shots.json").is_file():
                     return self.send(400, {"msg": "Shorts are made from a finished Long video."})
-                log = open(d / "shorts.log", "w", encoding="utf-8")
-                subprocess.Popen([sys.executable, str(Path(__file__).with_name("run.py")), str(t), "shorts", str(d), "--reveal"],
-                                 stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                if str(d) not in _PACKS:
+                    studio_steps(d, "shorts.log", [[sys.executable, str(Path(__file__).with_name("run.py")), str(t), "shorts", str(d), "--reveal"]])
                 return self.send(200, {"started": True})
             if path == "/studio/export":   # studio: Export all. Every finished clip of a stream into <edit>/exports/, named by its title
                 d = Path(str(body.get("dir") or "")).resolve()
@@ -3189,7 +3224,7 @@ def make_handler(token):
                 if any(j["type"] == "setup" and j["state"] in ("queued", "taken") for j in d["jobs"]):
                     return self.send(200, {"id": latest(d, "setup")["id"]})
                 args = {}
-                studio_resources("setup")   # studio: the same press fetches the studio's downloads too; they wait for this setup where they need it
+                STUDIO_AUTO and studio_resources("setup")   # studio: the same press fetches the studio's downloads too; they wait for this setup where they need it
             elif kind == "style-change":   # "Tell it what to change": Claude turns the words into rules at that style's scope
                 text = re.sub(r"\s+", " ", str(b.get("text") or "")).strip()[:1000]
                 try:

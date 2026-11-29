@@ -54,7 +54,7 @@ def wanted():
         rows = json.loads(r.read().decode("utf-8")).get("skills") or []
     out = {}
     for x in rows:
-        if isinstance(x, dict) and x.get("security_grade") == "safe" and (x.get("stars") or 0) >= MIN_STARS and re.fullmatch(r"[\w.-]+/[\w.-]+", str(x.get("repo_full_name") or "")):
+        if isinstance(x, dict) and x.get("security_grade") == "safe" and isinstance(x.get("stars"), int) and x["stars"] >= MIN_STARS and re.fullmatch(r"[\w.-]+/[\w.-]+", str(x.get("repo_full_name") or "")):
             out.setdefault(x["repo_full_name"], {"repo": x["repo_full_name"], "stars": x["stars"], "license": x.get("license") or "none", "kind": x.get("kind") or "",
                                                  "about": re.sub(r"\s+", " ", str(x.get("description") or ""))[:240]})
     return sorted(out.values(), key=lambda x: -x["stars"])
@@ -89,7 +89,7 @@ def fetch(x):
                 continue
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(f.read())
-            kept.append(path)
+            kept.append("/".join(parts))      # the path as written: only ever inside this project's folder
     # the skills and what they point at first, then the rest, shallow before deep; what is over the limit goes
     kept.sort(key=lambda q: (0 if q.endswith("SKILL.md") else 1 if "/references/" in q or q.lower().endswith(".md") else 2, q.count("/"), q))
     for q in kept[MAX_FILES:]:

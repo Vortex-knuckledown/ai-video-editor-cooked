@@ -29,13 +29,15 @@ def fetch(url, dest, least):
     if dest.is_file() and dest.stat().st_size >= least:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
-    part = dest.with_name(dest.name + ".part")
+    part = dest.with_name(f"{dest.name}.part{os.getpid()}")      # two runs at once never write the same file
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "cooked-studio/1.0"}), timeout=600) as r, open(part, "wb") as f:   # noqa: S310
         while True:
             b = r.read(1 << 20)
             if not b:
                 break
             f.write(b)
+            if f.tell() > 600_000_000:      # nothing fetched here is near this size
+                raise OSError("too large")
     part.rename(dest)
     return dest
 

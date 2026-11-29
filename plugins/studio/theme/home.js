@@ -225,7 +225,7 @@
     try {
       (L && L.videos || []).forEach(function (v) {
         var ph = vPh(v), words = { cut: 'The cut is ready to check', approve: 'The preview is ready to approve', edit: 'The edit is ready to watch' }[ph];
-        if (words) out.push({ id: v.dir + '|' + ph, kind: 'turn', t: v.name, s: words, js: 'studioBell(false);openVideo(' + JSON.stringify(v.dir).replace(/"/g, '&quot;') + ')' });
+        if (words) out.push({ id: v.dir + '|' + ph, kind: 'turn', t: v.name, s: words, js: 'studioBell(false);openVideo(' + esc(JSON.stringify(v.dir)) + ')' });
       });
       var ji = jobInfo();
       if (ji) out.push({ id: 'job', kind: 'job', t: ji.label, s: ji.text, js: 'studioBell(false);' + ji.go });
@@ -335,7 +335,19 @@
   // missing, Settings > Storage lists each pack; everything lands in the one editor folder
   var res = { d: null, at: 0 };
   function gb(mb) { return mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb + ' MB'; }
-  function resLoad() { res.at = Date.now(); get('/studio/resources').then(function (d) { var was = JSON.stringify(res.d); res.d = d; if (was !== JSON.stringify(d)) redraw(); if (d.busy) setTimeout(resLoad, 4000); }).catch(function () {}); }
+  // first run sets itself up: once per computer the editor's own setup starts by itself (the same as pressing Start setup,
+  // which also starts these downloads); on a computer already set up, missing downloads start by themselves once
+  function once(k) { try { if (localStorage.getItem(k)) return false; localStorage.setItem(k, '1'); return true; } catch (e) { return false; } }
+  function autoSetup(d) {
+    try {
+      var st = (typeof S !== 'undefined' && S) || {}, gs = st.getting_started || null, jobs = st.jobs || [];
+      var hasJob = jobs.some(function (j) { return j.type === 'setup'; });
+      if (gs && !gs.setup && !hasJob && !d.base) { if (once('fw-auto-setup')) send('/job', { type: 'setup' }).then(function () { setTimeout(resLoad, 2000); }); return; }
+      if (d.base && !d.ready && !d.busy && (d.packs || []).length && once('fw-auto-res')) window.studioSetup();
+    } catch (e) {}
+  }
+  function resLoad() { res.at = Date.now(); get('/studio/resources').then(function (d) { var was = JSON.stringify(res.d); res.d = d; autoSetup(d); if (was !== JSON.stringify(d)) redraw(); if (d.busy) setTimeout(resLoad, 4000); }).catch(function () {}); }
+  setTimeout(resLoad, 3500);
   window.studioSetup = function (ids) { if (res.d) res.d.busy = true; redraw(); send('/studio/resources', ids ? { ids: ids } : {}).then(function () { setTimeout(resLoad, 1500); }); };
   function resNow(d) { var b = (d.packs || []).filter(function (p) { return p.busy; })[0]; return b ? 'Downloading: ' + b.name : 'Getting ready'; }
   window.studioResLine = function () {

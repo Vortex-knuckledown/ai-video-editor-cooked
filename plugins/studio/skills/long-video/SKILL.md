@@ -163,8 +163,8 @@ key") sounds like a person and bills their own ElevenLabs plan. Before the first
 
 ## 4. Direct the film, then animated graphics, footage and pictures
 
-**First the director's pass: read `${CLAUDE_SKILL_DIR}/references/direction.md` and do all of it** (the look this
-topic needs, one design system, style frames, their review). The user is asked nothing. `briefs` refuses without it.
+**The director's pass: read `${CLAUDE_SKILL_DIR}/references/direction.md`, do all of it** (design system, style frames,
+review). Start it once the script is approved, WHILE claims and voice run (it needs only scenes.json): 15 min saved.
 
 ```bash
 python3 "$PY" "$L" frames EDIT         # the style frames rendered: direction/frames.jpg

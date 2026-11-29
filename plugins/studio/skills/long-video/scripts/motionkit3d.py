@@ -27,6 +27,16 @@ CSS = """
 """
 
 
+def jsafe(x):
+    """A value as JavaScript inside a <script>: nothing in it can end the script or open a comment."""
+    return json.dumps(x).replace("</", "<\\/").replace("<!--", "<\\!--")
+
+
+def colour(v, default):
+    """A look's colour as written into a <style>: a hex colour, or the default."""
+    return v if isinstance(v, str) and re.fullmatch(r"#[0-9A-Fa-f]{3,8}", v) else default
+
+
 def esc(t):
     return html.escape(str(t if t is not None else ""), quote=True)
 
@@ -78,12 +88,12 @@ def part(kind, sh, W, H, look, bg=None):
     if has_head:
         head = ('<div class="k3-head">' + (f'<div id="k3-kick" class="k3-kicker" style="opacity:0">{esc(sh.get("kicker"))}</div>' if sh.get("kicker") else "")
                 + (f'<div id="k3-title" class="k3-title" style="opacity:0">{esc(sh.get("title"))}</div>' if sh.get("title") else "") + "</div>")
-    page = (CSS.replace("__W__", str(W)).replace("__H__", str(H)).replace("__U__", f"{u:.3f}").replace("__INK__", look.get("ink") or "#FFFFFF")
-            .replace("__GROUND__", look.get("ground") or "#0A0C12").replace("__HEADY__", str(6 if wide else 9))
+    page = (CSS.replace("__W__", str(W)).replace("__H__", str(H)).replace("__U__", f"{u:.3f}").replace("__INK__", colour(look.get("ink"), "#FFFFFF"))
+            .replace("__GROUND__", colour(look.get("ground"), "#0A0C12")).replace("__HEADY__", str(6 if wide else 9))
             + f'<div class="k3"><canvas id="k3" width="{W}" height="{H}"></canvas>'
             + (f'<img id="k3bg" src="assets/{esc(bg)}" alt="" style="position:absolute;width:1px;height:1px;opacity:0">' if bg else "")
             + '<div class="k3-vig"></div>' + head + "</div>")
-    cfg = {"kind": kind, "w": W, "h": H, "accent": look.get("accent") or "#4D8DFF", "ground": look.get("ground") or "#0A0C12", "bg": bool(bg), "data": data}
+    cfg = {"kind": kind, "w": W, "h": H, "accent": colour(look.get("accent"), "#4D8DFF"), "ground": colour(look.get("ground"), "#0A0C12"), "bg": bool(bg), "data": data}
     script = ("""
 <script>
   (function () {
@@ -97,7 +107,7 @@ def part(kind, sh, W, H, look, bg=None):
   import { run } from "./assets/stage3d.js";
   run(window.__k3);
 </script>
-""").replace("__CFG__", json.dumps(cfg))
+""").replace("__CFG__", jsafe(cfg))
     return page, script
 
 
