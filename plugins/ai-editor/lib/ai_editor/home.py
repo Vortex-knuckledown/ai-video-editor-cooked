@@ -242,6 +242,55 @@ def studio_steps(d, logname, steps, copy=None):
 STUDIO_AUTO = True   # studio: the self-check turns this off, so it never starts a real download
 
 
+# fork: a build whose hidden Claude is gone (the computer restarted, the session crashed) is started again and told to
+# carry on from the files already made. Twice at most; after that it is marked failed with a plain reason, so a build
+# that keeps taking the computer down is not started for ever.
+STUDIO_REVIVE = ("longvideo", "animated", "streamclips", "ugc", "subtitles")
+STUDIO_RESUME = ("\nRESUME: this build was interrupted (the computer restarted or the session stopped) and is being picked up. "
+                 "Everything already in the edit folder is good: look at what is there first. Do not research, write or ask about the script "
+                 "again when scenes.json exists (the user approved it), do not record the voice again when the audio is there, and build "
+                 "only the clips that have no renders/clip.mp4. Then carry on from the first step whose files are missing.")
+_REVIVE_AT = [0.0]
+
+
+def studio_revive(force=False, launch=None, live=None):
+    """Starts interrupted builds again. The ids restarted."""
+    if not force and (not STUDIO_AUTO or time.time() - _REVIVE_AT[0] < 60):
+        return []
+    _REVIVE_AT[0] = time.time()
+    if live is None:
+        import launcher
+        if not launcher.hidden():
+            return []
+        live = {s for s, _ in launcher.screen_sessions()}
+
+    def mark(d):
+        out = []
+        for j in d["jobs"]:
+            if j["state"] != "taken" or j["type"] not in STUDIO_REVIVE or j.get("owner") == "home":
+                continue
+            scr = (j.get("claude") or {}).get("screen")
+            if (scr in live) if scr else bool(live):      # its session is there (or, for an older job, some session is)
+                continue
+            if time.time() - max(j.get("u") or 0, j.get("reserved") or 0) < 180:
+                continue
+            if (Path(str(j["args"].get("edit") or "-")) / "render.mp4").exists():      # the video is made: only its notes are left, and the editor handles those
+                continue
+            if j.get("revived", 0) >= 2:
+                j.update(state="failed", finished=time.time(), error="This video stopped three times before it finished, so it was not started again. Start it again from New video.")
+                continue
+            j["revived"], j["state"] = j.get("revived", 0) + 1, "queued"
+            j.pop("owner", None)
+            j.pop("reserved", None)
+            j["args"]["resume"] = 1
+            out.append(j["id"])
+        return out
+    ids = update(mark)
+    for jid in ids:
+        (launch or claude_for)(jid)
+    return ids
+
+
 def studio_resources(do=None, ids=None):
     t = studio_script("animated-video", "resources.py")
     if not t:
@@ -2073,6 +2122,11 @@ def phase(e):
 
 
 def job_line(j, root):
+    # fork: a build started again after its Claude died is told to carry on from the files already made
+    return job_line_of(j, root) + (STUDIO_RESUME if j["args"].get("resume") and j["type"] in STUDIO_REVIVE else "")
+
+
+def job_line_of(j, root):
     a = j["args"]
     if j["type"] == "teardown":
         src = f"urls={a['urls']}" if a.get("urls") else f"platform={a['platform']}"
@@ -2160,8 +2214,14 @@ def claude_for(jid):
     if not root:
         return None
     import launcher
+    before = {s for s, _ in launcher.screen_sessions()} if STUDIO_AUTO else set()   # fork: which hidden session is this job's
     opened, cmd = launcher.open_claude(root, f"/ai-editor:start take job {jid}")
     r = {"opened": opened, "command": cmd}
+    if STUDIO_AUTO and opened and launcher.hidden():   # fork: remembered, so a session that is gone can be told from one still working
+        time.sleep(0.6)
+        new = [s for s, _ in launcher.screen_sessions() if s not in before]
+        if len(new) == 1:
+            r["screen"] = new[0]
     update(lambda d: [j.__setitem__("claude", r) for j in d["jobs"] if j["id"] == jid])
     return r
 
@@ -2472,6 +2532,7 @@ def make_handler(token):
                 except post.Refused as e:
                     return self.send(200, {"accounts": [], "msg": str(e)})
             if path == "/state":
+                studio_revive()   # fork: a build whose Claude is gone is picked up again (checked once a minute)
                 d = read()
                 d["listening"], d["keys"], d["theme"] = listening(), key_rows(d), theme()
                 d["modal"] = modal_state()
@@ -5337,6 +5398,20 @@ def demo():
     cl = [c for c in claudes() if c["dir"] == str(ed)]
     assert cl and cl[0]["state"] == "off" and cl[0]["last"], cl
     assert claude_act(str(ed), "stop") == (False, "That Claude was not running.") and claude_act(str(ed), "jump")[0] is False
+    # fork: an interrupted build is started again twice, told to resume, then marked failed; a live session is left alone
+    old = time.time() - 600
+    mk = lambda i, **k: {"id": i, "type": "longvideo", "args": {"edit": "e", "brief": "b", "aspect": "16:9"}, "state": "taken", "owner": "s", "u": old, "steps": [], "result": {}, **k}   # noqa: E731
+    update(lambda d: d["jobs"].extend([mk("lv-dead", claude={"screen": "1.cooked-1-1"}), mk("lv-live", claude={"screen": "2.cooked-2-2"}),
+                                       mk("lv-new", u=time.time()), mk("lv-third", revived=2)]))
+    started = []
+    assert studio_revive() == []                                              # the self-check never restarts anything by itself
+    assert studio_revive(True, started.append, {"2.cooked-2-2"}) == ["lv-dead"] and started == ["lv-dead"]
+    by = {j["id"]: j for j in read()["jobs"]}
+    assert by["lv-dead"]["state"] == "queued" and by["lv-dead"]["revived"] == 1 and "owner" not in by["lv-dead"] and "RESUME:" in job_line(by["lv-dead"], "r")
+    assert by["lv-live"]["state"] == "taken" and by["lv-new"]["state"] == "taken" and "RESUME" not in job_line(by["lv-live"], "r")
+    assert studio_revive(True, started.append, set()) == ["lv-live"]            # nothing running at all: every old one is picked up
+    by = {j["id"]: j for j in read()["jobs"]}
+    assert by["lv-third"]["state"] == "failed" and "three times" in by["lv-third"]["error"] and by["lv-new"]["state"] == "taken"
     shutil.rmtree(tmp, ignore_errors=True)
     print("home demo ok")
 

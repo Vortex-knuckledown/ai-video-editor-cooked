@@ -4,6 +4,13 @@ What changed for every user, newest first.
 
 ## Unreleased (studio)
 
+- **A build that died is picked up again, and scenes no longer render all at once.** Twelve scenes rendering at
+  the same time (each a Chrome drawing 3D) froze a 16 GB Mac until it restarted itself; the app then showed
+  "Animating" for hours because nothing noticed the build was gone. Now only a few clips are checked and rendered
+  at once (one per 5 GB of memory: 3 on 16 GB, 6 at most), and a build whose hidden Claude is no longer running is
+  started again within a minute of the app being open, told to carry on from the files already made. After three
+  stops it is marked failed with the reason instead of being started for ever.
+
 - **AI-generated shots through Muapi.** A fourth generator beside Runway, Higgsfield and Google: one Muapi key
   (Settings > Connections > AI video) reaches Seedance, Kling, Veo and Wan. A long video's `ai` shot can name a
   `camera` move and a `quality` (draft, good, best: about $0.15, $0.36 and $0.60 for 5 seconds today). `check`

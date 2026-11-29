@@ -465,7 +465,45 @@ def panel_fill(video, ground, tol=10, min_fill=0.55):
     return not msgs, "; ".join(msgs) or f"corners on the ground, ink band {fill:.0%} of the panel"
 
 
+# fork: only a few clips are checked and rendered at once, however many builders ask. Each one is a Chrome drawing
+# the scene; twelve at once froze a 16 GB Mac until its watchdog restarted it. One for every 5 GB of memory (3 on
+# 16 GB, 6 at most), or FRAMEWISE_RENDER_SLOTS. A slot is a locked file, so a builder that dies frees its own.
+def render_slots():
+    try:
+        n = int(os.environ.get("FRAMEWISE_RENDER_SLOTS") or 0) or (os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")) // (5 * 1024 ** 3)
+    except (ValueError, OSError, AttributeError):
+        n = 3
+    return max(1, min(6, n))
+
+
 def check(clip_dir):
+    try:
+        import fcntl
+    except ImportError:      # Windows: no limit
+        return check_now(clip_dir)
+    import time
+    d = home() / "render-slots"
+    d.mkdir(parents=True, exist_ok=True)
+    said = False
+    while True:
+        for i in range(render_slots()):
+            f = open(d / f"{i}.lock", "w", encoding="utf-8")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close()
+                continue
+            try:
+                return check_now(clip_dir)
+            finally:
+                f.close()
+        if not said:
+            print("waiting for a free render slot (other clips are rendering; this wait is normal, not a failure)", flush=True)
+            said = True
+        time.sleep(3)
+
+
+def check_now(clip_dir):
     """Every gate on one clip, the render, the sheets. gates.json: {"pass", "round", "gates": {name: [ok, detail]}}."""
     d = Path(clip_dir).resolve()
     hf = hf_bin()
