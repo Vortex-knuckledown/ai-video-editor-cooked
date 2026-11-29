@@ -382,7 +382,7 @@
         return '<div class="fw-sec-h"><h2>Connections</h2><p>Optional services that make videos better. Each is your own account with that service; keys stay on this computer.</p></div>' +
           group('Voice', 'The narrator', pocketConn() + pick(['huggingface', 'elevenlabs'])) +
           group('Footage and pictures', 'For long videos', pick(['pixabay', 'pexels'])) +
-          group('AI video', 'Generated shots, charged by each service', pick(['gemini', 'runway', 'higgsfield'])) +
+          group('AI video', 'Generated shots, charged by each service', pick(['muapi', 'gemini', 'runway', 'higgsfield'])) +
           group('Rendering', 'Where the video is made', modalConn()) +
           group('Craft', 'What the builders learn from', craftxConn());
       },

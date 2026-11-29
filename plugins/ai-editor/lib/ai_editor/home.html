@@ -1090,6 +1090,7 @@ const KEYS=[
 const STUDIO_KEYS=[
  {id:'pixabay',name:'Pixabay',tag:'free stock footage and pictures',cost:'Free',url:'https://pixabay.com/api/docs/'},
  {id:'pexels',name:'Pexels',tag:'free stock footage and pictures',cost:'Free, when Pexels is taking new API users',url:'https://www.pexels.com/api/'},
+ {id:'muapi',name:'Muapi',tag:'AI-generated shots',cost:'Paid by the shot from your Muapi balance: about $0.15 to $0.60 for 5 seconds',url:'https://muapi.ai/access-keys'},
  {id:'runway',name:'Runway',tag:'AI-generated shots',cost:'Paid by the second, from about $0.12',url:'https://dev.runwayml.com/'},
  {id:'higgsfield',name:'Higgsfield',tag:'AI-generated shots',cost:'Paid from your Higgsfield balance',url:'https://cloud.higgsfield.ai/'},
  {id:'openai',name:'OpenAI',tag:'AI images',cost:'Paid by the picture, to OpenAI',url:'https://platform.openai.com/api-keys'},
@@ -1638,7 +1639,7 @@ function longSide(){
       ${tick('youtube','Footage found on YouTube','A few seconds each from other people\'s videos, listed in your publishing kit. Publishing them is your call.')}
       ${tick('photos','Free pictures','From Wikimedia Commons and Openverse: free to reuse, credited in the kit.')}
       ${(S.keys.pexels||{}).set||(S.keys.pixabay||{}).set?tick('licensed','Licensed stock first','For a monetised channel: Pexels and Pixabay footage is tried before YouTube for every shot.'):''}
-      ${aiOn()?tick('ai','AI-generated shots','A few shots made by '+aiName()+' for what nobody filmed. Each one spends credits on your account there; Claude tells you how many first.'):`<div class="sub" style="font-size:13px;line-height:18px">AI-generated shots: <button class="hlink" style="font-size:13px" onclick="rgo('settings')">connect Runway, Google or Higgsfield in Settings</button> to use them.</div>`}
+      ${aiOn()?tick('ai','AI-generated shots','A few shots made by '+aiName()+' for what nobody filmed. Each one spends credits on your account there; Claude tells you how many first.'):`<div class="sub" style="font-size:13px;line-height:18px">AI-generated shots: <button class="hlink" style="font-size:13px" onclick="rgo('settings')">connect Muapi, Runway, Google or Higgsfield in Settings</button> to use them.</div>`}
       <div class="sub" style="font-size:13px;line-height:18px">Charts, lists, quotes and big numbers are always made from the script.</div></div></div>
     <div class="sec"><div class="h">Your own clips <span class="muted">(optional)</span></div>
       <input class="input" style="height:38px;min-height:38px;padding:0 10px;font-family:inherit" placeholder="A folder's path, like ~/Movies/my-broll" value="${esc(P.own)}" oninput="nv.long.own=this.value"></div>
@@ -1655,7 +1656,7 @@ function longSide(){
       <button class="go" id="make" ${P.text.trim().length>=8||P.voiceover.trim()?'':'disabled'} onclick="makeLong()">Make my video</button>
       <div class="muted faint" style="line-height:18px">You approve the script first. It opens in the editor, so you can change anything.</div></div></div>`;
 }
-const AIK=['runway','higgsfield','gemini'],aiOn=()=>AIK.some(k=>(S.keys[k]||{}).set),aiName=()=>({runway:'Runway',gemini:'Google',higgsfield:'Higgsfield'})[AIK.find(k=>(S.keys[k]||{}).set)];
+const AIK=['muapi','runway','higgsfield','gemini'],aiOn=()=>AIK.some(k=>(S.keys[k]||{}).set),aiName=()=>({muapi:'Muapi',runway:'Runway',gemini:'Google',higgsfield:'Higgsfield'})[AIK.find(k=>(S.keys[k]||{}).set)];
 function longReady(){const b=$('#make');if(b)b.disabled=nv.long.text.trim().length<8&&!nv.long.voiceover.trim()}
 async function makeLong(){
   const P=nv.long,b=$('#make');if(b)b.disabled=true;
@@ -2899,7 +2900,7 @@ function stHelp(k){
 }
 // ---- Settings: keys (each with its own status and a little of its brand colour), updates, the videos folder, the theme
 const KLT={elevenlabs:'var(--soft)',gemini:'color-mix(in srgb,#9168C0 14%,var(--skbg))'};
-const KDS={huggingface:'A free account, only so the Studio voice can copy your own voice',openai:'Makes a picture when no real one exists, for Long video',pixabay:'Stock clips and pictures with no logos, for Long video',pexels:'Stock clips and pictures with no logos, for Long video',runway:'A few seconds of generated video for a shot nobody filmed',higgsfield:'A found picture brought to life as a moving shot',elevenlabs:'Exact words, so the cut finds your retakes',gemini:"Reads a creator's look when it analyses them",zernio:'Does the posting for cooked.'};
+const KDS={huggingface:'A free account, only so the Studio voice can copy your own voice',openai:'Makes a picture when no real one exists, for Long video',pixabay:'Stock clips and pictures with no logos, for Long video',pexels:'Stock clips and pictures with no logos, for Long video',muapi:'Generated video for a shot nobody filmed, from Seedance, Kling or Veo on one key',runway:'A few seconds of generated video for a shot nobody filmed',higgsfield:'A found picture brought to life as a moving shot',elevenlabs:'Exact words, so the cut finds your retakes',gemini:"Reads a creator's look when it analyses them",zernio:'Does the posting for cooked.'};
 const OKTICK=ic('check',14,2.6);
 function stKey(k){
   const st=S.keys[k.id]||{},u=ui.keys[k.id]||{},c=st.check,editing=u.edit||!st.set;
@@ -3003,7 +3004,7 @@ function vSettings(){
   if(window.studioSettingsView)return studioSettingsView();   // studio: Settings in sections, connections as integrations
   return `<div class="pgc"><div class="ph"><h1>Settings</h1><p>Keys, updates, where your videos live, and the look.</p></div><div class="sgrid">
     <div class="scol">${window.studioClaudeCard?studioClaudeCard():''/* studio: the Claude account */}<div class="scd" style="gap:16px"><div class="hd"><b>Keys</b><span class="st-lock">${ic('lock',14)}Saved on this computer only</span></div>${KEYS.map(stKey).join('')}${stModal()}</div>
-      <div class="scd" style="gap:16px"><div class="hd"><b>Connections for new videos</b><span class="st-lock">${ic('lock',14)}Saved on this computer only</span></div><div class="sub" style="font-size:13px;line-height:19px">Optional. ElevenLabs above gives the most natural narrator. These add footage: Pexels is free; Runway, Google and Higgsfield make AI-generated shots and charge your account with them for each one. Google uses the Gemini key above.</div>${STUDIO_KEYS.map(stKey).join('')}</div>${stPost()}</div>
+      <div class="scd" style="gap:16px"><div class="hd"><b>Connections for new videos</b><span class="st-lock">${ic('lock',14)}Saved on this computer only</span></div><div class="sub" style="font-size:13px;line-height:19px">Optional. ElevenLabs above gives the most natural narrator. These add footage: Pexels is free; Muapi, Runway, Google and Higgsfield make AI-generated shots and charge your account with them for each one. Google uses the Gemini key above.</div>${STUDIO_KEYS.map(stKey).join('')}</div>${stPost()}</div>
     <div class="scol">${stUpdate()}${stSupport()}${stFolder()}${stLook()}${stKeys()}${stAlerts()}
       <div class="scd"><label class="srow" style="cursor:pointer"><div><div>Recent clips</div><div class="t2">From Movies, Desktop and Downloads</div></div><input type="checkbox" class="st-check" ${R&&R.scan_home?'checked':''} onchange="scanHome(this.checked)"></label>
         ${toolsRow()}</div></div></div></div>`;

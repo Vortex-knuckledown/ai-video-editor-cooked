@@ -53,6 +53,7 @@ from studio import jload, jsave, duration  # noqa: E402
 import streamclips  # noqa: E402  (yt-dlp, the cover image)
 import motionkit  # noqa: E402  (graphics with depth, glass and light, rendered as clips)
 import motionkit3d  # noqa: E402  (the same graphics in real 3D: chrome, glass, a mirror floor)
+import genshot  # noqa: E402  (AI-generated shots through Muapi: the model for a quality, its price, the generation)
 import storytools  # noqa: E402  (the subjects' real material, the watched videos measured)
 
 MEDIA = ("clip", "stock", "photo", "own", "ai", "bite")
@@ -317,9 +318,12 @@ def cmd_check(edit):
             print(f"FIX  {kinds['ai']} ai shots: {MAX_AI} at most (each is paid for)")
             return 1
         rate = AI_RATE.get(prov[0])
-        print(f"ai   {kinds['ai']} shots of {AI_SECONDS} s on {prov[0].title()}: " +
-              (f"about ${kinds['ai'] * AI_SECONDS * rate:.2f} on the user's account" if rate else "priced by Higgsfield, from the user's balance") +
-              ". Ask before `find`.")
+        if prov[0] == "muapi":
+            print(ai_muapi_line(b, [sh for sh in shots if sh["kind"] == "ai"], prov[1]))
+        else:
+            print(f"ai   {kinds['ai']} shots of {AI_SECONDS} s on {prov[0].title()}: " +
+                  (f"about ${kinds['ai'] * AI_SECONDS * rate:.2f} on the user's account" if rate else "priced by Higgsfield, from the user's balance") +
+                  ". Ask before `find`.")
     mode = visuals_of(edit)
     if kinds["motion"] > (MAX_MOTION_ANIMATED if mode == "animated" else MAX_MOTION):
         print(f"FIX  {kinds['motion']} motion shots: {MAX_MOTION_ANIMATED if mode == 'animated' else MAX_MOTION} at most. Keep them for the ideas a flat graphic cannot show")
@@ -798,13 +802,33 @@ def ai_provider():
     try:
         studio.use_editor()
         from ai_editor import keys
-        for name in ("runway", "higgsfield", "gemini"):
+        for name in ("muapi", "runway", "higgsfield", "gemini"):
             k = keys.get(name)[0]
             if k:
                 return name, k
     except ImportError:
         pass
     return None
+
+
+def ai_quality(b, sh):
+    q = str(sh.get("quality") or b.get("ai_quality") or "good").lower()
+    return q if q in genshot.TIERS else "good"
+
+
+def ai_muapi_line(b, ai_shots, key):
+    """`check`'s line for Muapi: each shot priced by Muapi's own free estimate, the total, and the balance when known."""
+    sz = studio.SIZES.get(b.get("aspect"), studio.SIZES["9:16"])
+    wide, total, unknown, models = sz[0] >= sz[1], 0.0, 0, set()
+    for sh in ai_shots:
+        got = genshot.pick(ai_quality(b, sh))
+        c = genshot.estimate(got[0], genshot.payload(got[1], sh.get("prompt") or "", wide, AI_SECONDS, sh.get("camera") or "")) if got else None
+        models.add(got[0] if got else "no model")
+        total, unknown = total + (c or 0), unknown + (c is None)
+    bal = genshot.balance(key)
+    return (f"ai   {len(ai_shots)} shots of {AI_SECONDS} s on Muapi ({', '.join(sorted(models))}): ${total:.2f} on the user's account" +
+            (f", {unknown} not priced" if unknown else "") + (f"; their balance is ${bal:.2f}" if bal is not None else "") +
+            (". The balance is too low: say so." if bal is not None and bal < total else "") + ". Ask before `find`.")
 
 
 def http_json(url, headers, body=None, timeout=60):
@@ -1095,7 +1119,9 @@ def fetch_ai(edit, key, sh, need, w, h):
     raw = edit / "shots" / f"{key}.ai.mp4"
     prompt = str(sh["prompt"]) + " Cinematic, natural light, realistic, no text, no captions, no logos."
     try:
-        if prov[0] == "runway":
+        if prov[0] == "muapi":
+            genshot.generate(prov[1], prompt, raw, w >= h, AI_SECONDS, ai_quality(studio.brief_of(edit), sh), sh.get("camera") or "")
+        elif prov[0] == "runway":
             gen_runway(prompt, raw, w >= h, prov[1])
         elif prov[0] == "higgsfield":
             gen_higgsfield(prompt, raw, w >= h, prov[1], sh.get("image_url"))
@@ -3161,9 +3187,16 @@ def demo():
         jsave(e / "scenes.json", ai)
         assert any("fallback" in x for x in check(e)), check(e)
         jsave(e / "scenes.json", good)
+        keep = (genshot.pick, genshot.estimate, genshot.balance)      # Muapi's price line, with a stand-in for its three calls
+        genshot.pick, genshot.estimate, genshot.balance = (lambda q, cat=None: (q + "-model", ["prompt"])), (lambda m, body: 0.36), (lambda k: 0.5)
+        try:
+            ln = ai_muapi_line({"aspect": "16:9", "ai_quality": "best"}, [{"prompt": "a"}, {"prompt": "b", "quality": "draft"}, {"prompt": "c", "quality": "nonsense"}], "k")
+        finally:
+            genshot.pick, genshot.estimate, genshot.balance = keep
+        assert "3 shots" in ln and "$1.08" in ln and "best-model, draft-model" in ln and "balance is $0.50" in ln and "too low" in ln, ln
         assert title_score({"title": "Tokyo 4K drone footage", "duration": 300}) > title_score({"title": "Tokyo explained | podcast", "duration": 300})
         assert fit_cmd("a", "b", 1920, 1080)[-1] == "b" and "-t" in fit_cmd("a", "b", 1920, 1080, 3.0)
-    assert storytools.demo() == 0 and motionkit.demo() == 0
+    assert storytools.demo() == 0 and motionkit.demo() == 0 and genshot.cmd_demo() == 0
     print("longvideo demo ok")
     return 0
 

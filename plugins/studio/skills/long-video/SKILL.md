@@ -103,11 +103,11 @@ script, and a fresh agent's `critique.md` (story.md, step 3a). `check` refuses a
     a claim comes from, with the sentence that matters, in its own words. `title` (`text`, `sub`): a section's
     opening, or the close. More in `${CLAUDE_SKILL_DIR}/references/graphics.md` (read it): `tier`, `paper`, `chart3d`,
     `word`, `versus`, `timeline`, `place`, `line`, a `stamp` on footage, a photo's `make` (an AI image), and 4K.
-  - `ai` (`prompt`, `fallback`): a shot generated on the user's own Runway, Higgsfield or Google account, only when
-    brief.json `ai` is true: for what nobody filmed and no photo shows (a scene from before cameras, a thing too
-    small or too far to film). `prompt`: one sentence of what is in the frame and how the camera moves, no text in
-    it, no real person by name. `fallback`: a `clip`, `stock` or `photo` shot fetched if the generation fails. 6 at
-    most. Each costs the user money: `check` prints how many and about how much. Before `find`, ask in the
+  - `ai` (`prompt`, `fallback`): a shot generated on the user's own Muapi, Runway, Higgsfield or Google account,
+    only when brief.json `ai` is true: for what nobody filmed and no photo shows (before cameras, too small, too
+    far). `prompt`: one sentence of what is in the frame, no text in it, no real person by name. On Muapi also
+    `camera` (static, push, pull, orbit, track, crane, drone, handheld, macro) and `quality` (draft, good, best).
+    `fallback`: a `clip`, `stock` or `photo` shot fetched if it fails. 6 at most. `check` prints the price. Before `find`, ask in the
     question box "Generate N AI shots for about $X on your <vendor> account?" with "Yes, generate them"
     (recommended) and "Use footage instead" (then change them to their fallbacks). Never generate without that yes.
   - `motion` (`visual`, `data`, `fallback`): an animated graphic built for this video by its own agent, with depth,
@@ -243,7 +243,7 @@ section as a vertical clip, into exports); `python3 "$PY" "$L" shorts EDIT` does
 - A found clip is a few seconds, with its own sound off, under the user's narration, and credited in the kit. Never
   a whole video, never a clip as the point of the video.
 - Pictures come only from Wikimedia Commons, Openverse and Pexels (free to reuse, credited in the kit).
-- Pexels, Runway, Higgsfield and ElevenLabs are connected by the user in the app's Settings (Connections for new
+- Pexels, Muapi, Runway, Higgsfield and ElevenLabs are connected by the user in the app's Settings (Connections for new
   videos), never in the chat. A generated shot is credited in the kit as AI-generated.
 - Nothing is uploaded or posted, and no API key is ever pasted or asked for in the chat.
 

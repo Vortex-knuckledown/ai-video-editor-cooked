@@ -24,7 +24,7 @@ shows at a glance which lines are ours:
   Claude is only listening for the next video.
 - `links.py`: a download that times out on a network with broken IPv6 runs once more on IPv4.
 - `askhook.py`: a hidden Claude's question waits for the next page that opens instead of its unseen Terminal.
-- `keys.py`: three more key names (`pexels`, `runway`, `higgsfield`) and their free checks, for the studio's connections.
+- `keys.py`: more key names (`pexels`, `runway`, `higgsfield`, `muapi`) and their free checks, for the studio's connections.
 - `home.py` and `home.html` also carry the voice picker (`/studio/voices`, `/studio/voice/preview`) and the
   Connections card in Settings.
 

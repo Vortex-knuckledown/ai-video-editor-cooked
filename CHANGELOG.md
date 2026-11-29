@@ -4,6 +4,14 @@ What changed for every user, newest first.
 
 ## Unreleased (studio)
 
+- **AI-generated shots through Muapi.** A fourth generator beside Runway, Higgsfield and Google: one Muapi key
+  (Settings > Connections > AI video) reaches Seedance, Kling, Veo and Wan. A long video's `ai` shot can name a
+  `camera` move and a `quality` (draft, good, best: about $0.15, $0.36 and $0.60 for 5 seconds today). `check`
+  prints the exact total from Muapi's own free price estimate and the account's balance, and a shot priced over $3
+  is never sent. The request shapes were read from the MIT-licensed Open Generative AI studio; none of its code is
+  included. Not yet run with a paid key: the price estimate and the model list are live-tested, the generation
+  itself only against a stand-in server.
+
 - **Real models, type and icons, fetched on each computer.** Setup now also downloads, from their publishers into
   `~/.ai-video-editor`: a rigged human with 250 animations and 29 looks plus animals (Mesh2Motion, CC0), ten world
   kits in one style (KayKit, CC0), about 1,500 low-poly models (Quaternius, CC0, from a mirror of his packs), nine
