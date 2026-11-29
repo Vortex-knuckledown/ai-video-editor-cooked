@@ -36,7 +36,7 @@ def _glob(pat):
 PACKS = [
     {"id": "craft", "name": "Craft library", "about": "Open-source video skills the builders learn from", "mb": 200, "base": False,
      "from": "about 94 projects on GitHub, each under its own licence (listed in craft-ext/INDEX.md); for this team's use only",
-     "ready": lambda: (home() / "craft-ext" / "INDEX.md").is_file() and _glob("craft-ext/*/.fetched")},
+     "ready": lambda: (home() / "craft-ext" / "INDEX.md").is_file() and (home() / "craft-ext" / ".extras-1").is_file()},
     {"id": "cutout", "name": "Thumbnail tools", "about": "The cut-out model and the headline font", "mb": 180, "base": False,
      "from": "IS-Net general (DIS, Apache-2.0) from the rembg project; Anton (SIL Open Font Licence) from Google Fonts",
      "ready": lambda: (home() / "models" / "isnet-general-use.onnx").is_file() and (home() / "fonts" / "Anton-Regular.ttf").is_file()},
@@ -52,6 +52,21 @@ PACKS = [
     {"id": "kit", "name": "3D kit", "about": "Earth, skies, materials and animated figures", "mb": 230, "base": True,
      "from": "NASA imagery (public domain), Poly Haven (CC0), three.js examples (MIT), two Mixamo figures (free to use, not to pass on)",
      "ready": lambda: (home() / "kit3d" / "kit.json").is_file() and (home() / "library3d" / "figure.js").is_file()},
+    {"id": "people", "name": "Characters", "about": "A rigged human with 250 animations and 29 looks, and animals", "mb": 50, "base": False,
+     "from": "Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+     "ready": lambda: (home() / "assets3d" / "people" / ".fetched").is_file()},
+    {"id": "kaykit", "name": "World kits", "about": "A city, interiors, a dungeon, a space base, adventurers", "mb": 135, "base": False,
+     "from": "KayKit by Kay Lousberg (CC0), github.com/KayKit-Game-Assets",
+     "ready": lambda: (home() / "assets3d" / "kaykit" / ".fetched").is_file()},
+    {"id": "quaternius", "name": "Model library", "about": "1,500 low-poly models: animals, buildings, nature, ships, vehicles", "mb": 190, "base": False,
+     "from": "Quaternius packs (CC0), from the mirror github.com/trebeljahr/quaternius-showcase",
+     "ready": lambda: (home() / "assets3d" / "quaternius" / ".fetched").is_file()},
+    {"id": "fonts", "name": "Titling fonts", "about": "Nine open type families for titles and numbers", "mb": 4, "base": False,
+     "from": "Google Fonts (SIL Open Font Licence 1.1), github.com/google/fonts",
+     "ready": lambda: (home() / "fonts" / ".open-fonts").is_file()},
+    {"id": "icons", "name": "Icons", "about": "Phosphor icons in six weights", "mb": 7, "base": False,
+     "from": "Phosphor Icons (MIT), npm @phosphor-icons/core",
+     "ready": lambda: (home() / "icons" / "phosphor" / ".fetched").is_file()},
     {"id": "sfx", "name": "Sound effects", "about": "Recorded whooshes, hits and clicks", "mb": 4, "base": True,
      "from": "CC0 recordings",
      "ready": lambda: (home() / "sfx" / "manifest.json").is_file()},
@@ -67,7 +82,8 @@ def command(pid):
             "pocket": run + [str(HERE / "studio.py"), "pocket-setup"],
             "three": run + [str(HERE / "studio.py"), "three-setup"],
             "kit": run + [str(HERE / "studio.py"), "kit-setup"],
-            "sfx": run + [str(LONG / "longvideo.py"), "sfx-setup"]}[pid]
+            "sfx": run + [str(LONG / "longvideo.py"), "sfx-setup"],
+            **{k: [sys.executable, str(HERE / "assets3d.py"), "setup", k] for k in ("people", "kaykit", "quaternius", "fonts", "icons")}}[pid]
 
 
 def base_ready():
@@ -195,7 +211,7 @@ def demo():
         (home() / "sfx" / "manifest.json").write_text("{}", encoding="utf-8")
         assert [r["id"] for r in status()["packs"] if r["ready"]] == ["sfx"]
         assert setup(["sfx"]) == 1 and "Sound effects" in (home() / "SOURCES.md").read_text(encoding="utf-8")   # nothing to fetch; the others still missing
-        assert setup(["three"], wait_base=0) == 1 and "first setup" in status()["packs"][4]["error"]
+        assert setup(["three"], wait_base=0) == 1 and "first setup" in next(r for r in status()["packs"] if r["id"] == "three")["error"]
         assert all(Path(command(p["id"])[1]).is_file() for p in PACKS)
     print("resources demo ok")
     return 0

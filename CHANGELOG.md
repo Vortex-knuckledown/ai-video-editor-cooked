@@ -4,6 +4,12 @@ What changed for every user, newest first.
 
 ## Unreleased (studio)
 
+- **Real models, type and icons, fetched on each computer.** Setup now also downloads, from their publishers into
+  `~/.ai-video-editor`: a rigged human with 250 animations and 29 looks plus animals (Mesh2Motion, CC0), ten world
+  kits in one style (KayKit, CC0), about 1,500 low-poly models (Quaternius, CC0, from a mirror of his packs), nine
+  open titling families (Google Fonts, OFL), Phosphor icons (MIT), and five more three.js and character skill sets
+  for the craft library (MIT). About 2,500 models are indexed (`assets3d.py find ship`); every 3D scene has them
+  linked in with how to load and pose them, and the director names one model family and one pair of fonts per film.
 - **A new first run.** A new splash screen, and one "Set up Framewise" button that installs every missing tool and
   Claude Code in turn. Inside the app the editor's own setup and the studio's downloads start by themselves the first
   time, into the one `~/.ai-video-editor` folder.

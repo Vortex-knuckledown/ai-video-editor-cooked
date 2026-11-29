@@ -41,7 +41,12 @@ Write `direction.md`, a page a stranger could build from:
 - **Colour.** A ground, a second surface, the text colour, ONE accent, one colour for danger or contrast when the
   story needs it, as hex values. Say what each is for. Check the text on the ground is easy to read.
 - **Type.** One display face for headlines and numbers, one text face for labels, with sizes as a share of the
-  frame's height (a label is never under 2.4% of it).
+  frame's height (a label is never under 2.4% of it). Open families are in `~/.ai-video-editor/fonts` when setup has
+  run (Inter, Bricolage Grotesque, Space Grotesk, Archivo, Fraunces, Playfair Display, Instrument Serif, Bebas Neue,
+  Anton, JetBrains Mono): pick the pair that fits the topic and load them with `@font-face` from a copy in `direction/`.
+- **Models, when the film is 3D.** `~/.ai-video-editor/assets3d/INDEX.md` lists free models (a rigged human with 250
+  animations, animals, buildings, interiors, nature, ships, vehicles). Name ONE family for the film and the models
+  each scene uses, so people and places are real models, not boxes. Icons: `~/.ai-video-editor/icons/phosphor`.
 - **Shapes and surfaces.** How a panel looks (corner, edge, fill, shadow), how a line is drawn (weight, ends), how
   depth is shown (blur, haze, light), what texture sits over everything (grain, none).
 - **Light and camera.** Where the light comes from. How the camera moves (slow push, orbit, track) and how fast.

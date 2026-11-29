@@ -25,6 +25,12 @@ from pathlib import Path
 
 LIST = "https://raw.githubusercontent.com/zhuyansen/awesome-claude-video-skills/main/data/skills.json"
 MIN_STARS = 300
+# more, by name: three.js scene building, characters and worlds, written for agents (all MIT). Text only, as the rest.
+EXTRA = [("scottstts/Threejs-Awesome-Graphics-Agent-Skills", "3d", "Ocean, clouds, sky, terrain, vegetation, architecture, camera direction and grading for three.js scenes"),
+         ("CloudAI-X/threejs-skills", "3d", "three.js by area: loaders, animation, materials, lights, post-processing, shaders"),
+         ("mromidev/claude-animated-shorts", "character", "2D characters in a 3D world, a style bible, measured reference shorts"),
+         ("viettranx/3dviz-pro-max", "3d", "Recipes for three.js visualisation scenes"),
+         ("majidmanzarpour/threejs-game-skills", "3d", "Graphics and effects builder skills for three.js")]
 TEXT = (".md", ".html", ".css", ".js", ".mjs", ".ts", ".tsx", ".py", ".json", ".txt", ".yaml", ".yml", ".svg", ".glsl")
 SKIP = re.compile(r"(^|/)(node_modules|dist|build|vendor|\.git|__pycache__|\.next|coverage|fixtures|locales|i18n)/|\.min\.(js|css)$|package-lock\.json$|pnpm-lock|yarn\.lock$|\.map$", re.I)
 MAX_FILES = 500           # a project: its skills and their references, not its whole application
@@ -177,6 +183,8 @@ def main(argv):
         limit = int(argv[argv.index("--limit") + 1]) if "--limit" in argv else 120
         home().mkdir(parents=True, exist_ok=True)
         todo = wanted()[:limit]
+        have = {x["repo"] for x in todo}
+        todo += [{"repo": r, "stars": 0, "license": "MIT", "kind": k, "about": a} for r, k, a in EXTRA if r not in have]
         for k, x in enumerate(todo, 1):
             try:
                 got = fetch(x)
@@ -184,6 +192,8 @@ def main(argv):
                 got = f"not fetched ({type(e).__name__})"
             print(f"{k}/{len(todo)} {x['repo']}: {got}", flush=True)
         r, s = index()
+        if all((home() / r_.replace("/", "__") / ".fetched").is_file() for r_, _, _ in EXTRA):
+            (home() / ".extras-1").write_text("ok", encoding="utf-8")
         print(f"CRAFT {r} projects, {s} skills indexed in {home() / 'INDEX.md'}")
         return 0
     if cmd == "index":

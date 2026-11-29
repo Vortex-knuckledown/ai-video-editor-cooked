@@ -1078,7 +1078,8 @@ KIT_SKIES = {"sky/day.hdr": "kloofendal_48d_partly_cloudy_puresky", "sky/sunset.
 KIT_PBR = {"brick": "red_brick_03", "asphalt": "asphalt_02", "concrete": "brushed_concrete", "sand": "coast_sand_01", "rock": "aerial_rocks_02"}
 KIT_JSM = ["loaders/GLTFLoader.js", "loaders/RGBELoader.js", "loaders/HDRLoader.js", "utils/BufferGeometryUtils.js", "utils/SkeletonUtils.js",
            "loaders/FBXLoader.js", "libs/fflate.module.js", "curves/NURBSCurve.js", "curves/NURBSUtils.js",   # FBX: what Mixamo exports
-           "postprocessing/Pass.js", "objects/Reflector.js", "environments/RoomEnvironment.js"]   # for the finish: a pass base, a mirror floor, a studio light
+           "postprocessing/Pass.js", "objects/Reflector.js", "environments/RoomEnvironment.js",
+           "libs/meshopt_decoder.module.js", "objects/Water.js", "objects/Sky.js", "math/ImprovedNoise.js"]   # for the finish: a pass base, a mirror floor, a studio light
 # the finish that makes 3D read as produced, from npm in the motion folder: bloom, depth of field, vignette and grain in one
 # pass (pmndrs/postprocessing, Zlib), contact shadows (n8ao, ISC), sharp 3D type (troika-three-text and what it needs, MIT)
 KIT_VENDOR = {"postprocessing.js": "postprocessing/build/index.js", "n8ao.js": "n8ao/dist/N8AO.js",
@@ -1143,13 +1144,54 @@ def kit_into(d):
     k = kit_dir()
     if not (k / "kit.json").is_file():
         return False
+    try:      # loaders added to the kit after this computer fetched it: copied from three.js beside the motion tools
+        use_editor()
+        import motion
+        jsm = motion.home() / "motion" / "node_modules" / "three" / "examples" / "jsm"
+        for rel in KIT_JSM:
+            if not (k / "jsm" / rel).is_file() and (jsm / rel).is_file():
+                (k / "jsm" / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(jsm / rel, k / "jsm" / rel)
+    except Exception:   # noqa: BLE001
+        pass
     link = Path(d) / "assets" / "kit"
     if not link.exists():
         try:
             link.symlink_to(k, target_is_directory=True)
         except OSError:
             shutil.copytree(k, link)
+    models_into(d)
     return True
+
+
+def models_into(d):
+    """The free model library (assets3d.py) linked into a clip as assets/models, when it is on this computer."""
+    m = k_home() / "assets3d"
+    link = Path(d) / "assets" / "models"
+    if m.is_dir() and not link.exists():
+        try:
+            link.symlink_to(m, target_is_directory=True)
+        except OSError:
+            pass
+
+
+def k_home():
+    import os
+    h = os.environ.get("AI_EDITOR_HOME", "").strip()
+    return Path(h) if h else Path.home() / ".ai-video-editor"
+
+
+def assets3d_note():
+    """One line for a brief when free 3D models are on this computer (assets3d.py setup), else nothing."""
+    try:
+        import assets3d
+        n = assets3d.note()
+        return n and n + ("  To load one, the page needs this import map before its module script (the loaders are in the kit): "
+                          '`<script type="importmap">{"imports":{"three":"./assets/three.module.js","three/addons/":"./assets/kit/jsm/"}}</script>`, then '
+                          '`import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"` and `import { MeshoptDecoder } from '
+                          '"three/addons/libs/meshopt_decoder.module.js"`; call `loader.setMeshoptDecoder(MeshoptDecoder)` before loading (some files are packed).\n')
+    except Exception:   # noqa: BLE001
+        return ""
 
 
 IMPORTMAP = ('<script type="importmap">{"imports":{"three":"./assets/three.module.js","three/addons/":"./assets/kit/jsm/",'
@@ -1411,6 +1453,8 @@ def cmd_briefs(edit):
             shutil.copy(CRAFT / "motionmaxxing" / "runtime" / "motion.js", d / "assets" / "motion.js")
         jsave(d / "beat.json", beat)
         three = THREE_NOTE if three_assets(d) else ""
+        if three:
+            kit_into(d)      # the loaders and the free model library, beside three.js
         if sc.get("style3d") and s.get("world"):       # a shot in one of the video's worlds
             scaffold3d(d, edit)
             wd = next((x for x in sc.get("worlds") or [] if x.get("id") == s["world"]), {})
@@ -1423,7 +1467,7 @@ def cmd_briefs(edit):
             say=beat["line"], before=beat["before"], after=beat["after"], words=json.dumps(beat["words"]),
             n=k + 1, total=len(rows), first=" The first scene: it hooks in the first second." if k == 0 else "",
             last=" The last scene: it lands the idea and holds its final state." if k + 1 == len(rows) else "",
-            start=motion_note(root / "lib" / "ai_editor" / "run.py", edit, r["id"], beat["dur"]) + craft_ext_note() + "- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
+            start=motion_note(root / "lib" / "ai_editor" / "run.py", edit, r["id"], beat["dur"]) + assets3d_note() + craft_ext_note() + "- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
             env=f'AI_EDITOR_HOME="{os.environ["AI_EDITOR_HOME"]}" ' if os.environ.get("AI_EDITOR_HOME") else "",
             run=root / "lib" / "ai_editor" / "run.py", motion=root / "skills" / "motion" / "scripts" / "motion.py",
             rounds=motion.ROUNDS), encoding="utf-8")

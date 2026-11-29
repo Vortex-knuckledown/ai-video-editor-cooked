@@ -1953,12 +1953,14 @@ def cmd_briefs(edit):
              " This is one shot inside a documentary cut from real footage: it must look designed and deep (layers, light, a moving camera,"
              " easing), not a slide. The captions sit in the bottom fifth: keep that calm.")
         three = studio.THREE_NOTE if studio.three_assets(d) else ""
+        if three:
+            studio.kit_into(d)      # the loaders and the free model library, beside three.js
         (d / "brief.md").write_text(three.join(studio.BRIEF.split("\n{start}Build:", 1)[:1] + ["\n{start}Build:" + studio.BRIEF.split("\n{start}Build:", 1)[1]]).format(
             id=key, card=root / "skills" / "motion" / "references" / "clip-brief-card.md", dir=d, w=w, h=h, dur=dur,
             title=sc.get("title") or "", prompt=b.get("prompt") or "", look=json.dumps(look),
             visual=visual + (DIRECTION_NOTE.format(md=ddir / "direction.md", frames=", ".join(str(f) for f in frames[:5]), key=key) if frames else ""),
             say=beat["line"], before=beat["before"], after=beat["after"], words=json.dumps(mine), n=n, total=len(todo), first="", last="",
-            start=studio.motion_note(root / "lib" / "ai_editor" / "run.py", edit, key, dur) + studio.craft_ext_note() + "- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
+            start=studio.motion_note(root / "lib" / "ai_editor" / "run.py", edit, key, dur) + studio.assets3d_note() + studio.craft_ext_note() + "- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
             env=f'AI_EDITOR_HOME="{os.environ["AI_EDITOR_HOME"]}" ' if os.environ.get("AI_EDITOR_HOME") else "",
             run=root / "lib" / "ai_editor" / "run.py", motion=root / "skills" / "motion" / "scripts" / "motion.py",
             rounds=motion.ROUNDS), encoding="utf-8")
