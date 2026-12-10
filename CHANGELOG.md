@@ -4,6 +4,13 @@ What changed for every user, newest first.
 
 ## Unreleased (studio)
 
+- **The freeze, found.** The renderer starts several Chromes for one clip by itself (5 on a 16 GB Mac, each
+  budgeted 1.5 GB) and expects one render at a time; clip builders run together, so three clips were 15 Chromes
+  and twelve were 60, all drawing 3D. The Mac froze within seconds of the renders starting and its watchdog
+  restarted it, three times in one day. Every clip on a computer now shares one budget: on 16 GB, two clips at
+  once with two Chromes each. Measured with four checks asked at once: 2.1 GB at the peak, 65% of memory free.
+  The earlier limit of three clips at once did not help, because each still started five Chromes.
+
 - **A build that died is picked up again, and scenes no longer render all at once.** Twelve scenes rendering at
   the same time (each a Chrome drawing 3D) froze a 16 GB Mac until it restarted itself; the app then showed
   "Animating" for hours because nothing noticed the build was gone. Now only a few clips are checked and rendered

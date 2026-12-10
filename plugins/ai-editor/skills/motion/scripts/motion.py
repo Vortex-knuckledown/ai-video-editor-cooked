@@ -465,15 +465,31 @@ def panel_fill(video, ground, tol=10, min_fill=0.55):
     return not msgs, "; ".join(msgs) or f"corners on the ground, ink band {fill:.0%} of the panel"
 
 
-# fork: only a few clips are checked and rendered at once, however many builders ask. Each one is a Chrome drawing
-# the scene; twelve at once froze a 16 GB Mac until its watchdog restarted it. One for every 5 GB of memory (3 on
-# 16 GB, 6 at most), or FRAMEWISE_RENDER_SLOTS. A slot is a locked file, so a builder that dies frees its own.
-def render_slots():
+# fork: the renderer starts several Chromes for ONE clip (its "auto": half the memory at 1.5 GB a Chrome, 5 on a 16 GB
+# Mac) and says itself to render one job at a time. Clip builders run together, so three clips meant 15 Chromes and
+# twelve meant 60, each drawing 3D on the graphics chip: a 16 GB Mac froze within seconds and its watchdog restarted
+# it, three times. So the same budget is shared by every clip on this computer: RENDER_CHROMES at most in all (5 on
+# 16 GB), over a few clips at once (2 on 16 GB), each told how many workers it may start. A slot is a locked file,
+# so a builder that dies frees its own. FRAMEWISE_RENDER_SLOTS and FRAMEWISE_RENDER_WORKERS override.
+def render_budget():
+    """(clips checked at once, Chrome workers each)."""
     try:
-        n = int(os.environ.get("FRAMEWISE_RENDER_SLOTS") or 0) or (os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")) // (5 * 1024 ** 3)
+        gb = (os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")) / 1024 ** 3
     except (ValueError, OSError, AttributeError):
-        n = 3
-    return max(1, min(6, n))
+        gb = 16
+    chromes = max(1, int(gb * 0.5 / 1.5))
+    slots = max(1, min(3, chromes // 2))
+    workers = max(1, min(4, chromes // slots))
+    try:
+        slots = max(1, min(6, int(os.environ.get("FRAMEWISE_RENDER_SLOTS") or slots)))
+        workers = max(1, min(8, int(os.environ.get("FRAMEWISE_RENDER_WORKERS") or workers)))
+    except ValueError:
+        pass
+    return slots, workers
+
+
+def render_slots():
+    return render_budget()[0]
 
 
 def check(clip_dir):
@@ -524,7 +540,8 @@ def check_now(clip_dir):
         g["layout"] = [rc == 0, last(out, 6)]
         if g["lint"][0]:
             (d / "renders").mkdir(exist_ok=True)
-            rc, out = run([hf, "render", str(d), "-o", str(render), "--quality", "looks", "--quiet"], timeout=1800)
+            rc, out = run([hf, "render", str(d), "-o", str(render), "--quality", "looks", "--quiet",
+                           "--workers", str(render_budget()[1])], timeout=1800)   # fork: its share of the Chromes, not "auto"
             g["render"] = [rc == 0 and render.exists(), last(out, 3) if rc else str(render)]
     if g.get("render", [False])[0]:
         rc, out = run([sys.executable, HERE / "check_motion.py", render, d / "index.html"])
