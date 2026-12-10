@@ -2,7 +2,7 @@
 
 What changed for every user, newest first.
 
-## Unreleased (studio)
+## studio 0.19.0 (this fork, 2026-12-10)
 
 - **Six more skill sets in the craft library**, fetched on each computer by setup (all MIT, reading material
   only): machine-skill and factory-skill (AirsupHQ), teardown (elvarofficial), anatomy (wheresryan22), anima
