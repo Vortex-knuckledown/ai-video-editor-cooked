@@ -30,7 +30,14 @@ EXTRA = [("scottstts/Threejs-Awesome-Graphics-Agent-Skills", "3d", "Ocean, cloud
          ("CloudAI-X/threejs-skills", "3d", "three.js by area: loaders, animation, materials, lights, post-processing, shaders"),
          ("mromidev/claude-animated-shorts", "character", "2D characters in a 3D world, a style bible, measured reference shorts"),
          ("viettranx/3dviz-pro-max", "3d", "Recipes for three.js visualisation scenes"),
-         ("majidmanzarpour/threejs-game-skills", "3d", "Graphics and effects builder skills for three.js")]
+         ("majidmanzarpour/threejs-game-skills", "3d", "Graphics and effects builder skills for three.js"),
+         # machines, factories, biology and diagrams that explain how a thing works (all MIT), added 2026-12
+         ("AirsupHQ/machine-skill", "3d", "A photoreal machine in three.js from one line: real proportions, PBR materials, studio light, moving parts driven by a small solver, and the film of it"),
+         ("AirsupHQ/factory-skill", "3d", "A factory as a tilt-shift 3D miniature driven by a real discrete event simulation: stations, belts, buffers, shifts"),
+         ("elvarofficial/teardown", "3d", "A machine as a 3D simulator that comes apart: subsystems, cutaways, camera tour, recorded frame by frame with sound"),
+         ("wheresryan22/anatomy", "diagram", "Detailed isometric SVG figures of real machines and systems: many small solid parts, four-tone shading, calm eased motion"),
+         ("Garinmckayl/anima", "diagram", "Isometric figures of anatomy, cells, drugs and molecular biology with sourced numbers"),
+         ("Aryanutkarsh/SeeCode", "diagram", "Animated diagrams in 45 types (flow, sequence, timeline, sankey, treemap, isometric, exploded view) from a short JSON spec")]
 TEXT = (".md", ".html", ".css", ".js", ".mjs", ".ts", ".tsx", ".py", ".json", ".txt", ".yaml", ".yml", ".svg", ".glsl")
 SKIP = re.compile(r"(^|/)(node_modules|dist|build|vendor|\.git|__pycache__|\.next|coverage|fixtures|locales|i18n)/|\.min\.(js|css)$|package-lock\.json$|pnpm-lock|yarn\.lock$|\.map$", re.I)
 MAX_FILES = 500           # a project: its skills and their references, not its whole application
@@ -193,7 +200,7 @@ def main(argv):
             print(f"{k}/{len(todo)} {x['repo']}: {got}", flush=True)
         r, s = index()
         if all((home() / r_.replace("/", "__") / ".fetched").is_file() for r_, _, _ in EXTRA):
-            (home() / ".extras-1").write_text("ok", encoding="utf-8")
+            (home() / ".extras-2").write_text("ok", encoding="utf-8")
         print(f"CRAFT {r} projects, {s} skills indexed in {home() / 'INDEX.md'}")
         return 0
     if cmd == "index":

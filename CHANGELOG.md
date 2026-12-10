@@ -4,6 +4,12 @@ What changed for every user, newest first.
 
 ## Unreleased (studio)
 
+- **Six more skill sets in the craft library**, fetched on each computer by setup (all MIT, reading material
+  only): machine-skill and factory-skill (AirsupHQ), teardown (elvarofficial), anatomy (wheresryan22), anima
+  (Garinmckayl) and SeeCode (Aryanutkarsh): photoreal machines, factories as simulations, machines that come
+  apart, isometric figures, biology, and animated diagrams in 45 types. Left out: Tinycharts (april-zhu.com),
+  whose free licence forbids commercial work and products.
+
 - **The freeze, found.** The renderer starts several Chromes for one clip by itself (5 on a 16 GB Mac, each
   budgeted 1.5 GB) and expects one render at a time; clip builders run together, so three clips were 15 Chromes
   and twelve were 60, all drawing 3D. The Mac froze within seconds of the renders starting and its watchdog
