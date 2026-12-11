@@ -16,7 +16,7 @@ The few lines added inside the original are marked `studio:` or `fork:` in the c
 shows at a glance which lines are ours:
 
 - `home.py` and `home.html`: the cards for the kinds of video on New video, their side panels and their jobs
-  (`animated`, `streamclips`, `subtitles`, `longvideo`, `ugc`); Export all on a stream video's card (`/studio/export`); the subtitles
+  (`animated`, `streamclips`, `subtitles`, `longvideo`, `ugc`, `viewertest`); the thumbnail and title test's routes (`/studio/test`); Export all on a stream video's card (`/studio/export`); the subtitles
   dialog in a video's menu.
 - `start/references/home.md`: which skill takes each new job.
 - `launcher.py` and `review.py`: Claude runs hidden in the background (no Terminal windows); Show Claude reveals it.
@@ -68,6 +68,7 @@ from the script's numbers. It ends in the editor with three thumbnails and a pub
 | studio 0.17.0 | Framewise: the rebrand, a one-box Home, Library and Settings as sections, a notification bell, Claude connected in the app, a native window; 4K, tier lists, research pages, 3D charts, OpenAI images, split-screen Shorts (released 2026-11-19, tag `studio-v0.17.0`) |
 | studio 0.18.0 | Long videos built the way edited channels build them: graphics on the footage (data card, ring, article cutting, a readout that stays), footage that is what was asked for, a finished video always opens, the editor carries the Framewise look (released 2026-11-19, tag `studio-v0.18.0`) |
 | studio 0.19.0 | AI-generated shots through Muapi (one key for Seedance, Kling, Veo and Wan, the price shown before spending); a build that died is picked up where it stopped; clips share one render budget so a 16 GB Mac no longer freezes; real 3D models, fonts and icons fetched by setup; eleven more skill sets in the craft library |
+| studio 0.21.0 | The thumbnail and title test: 50 simulated viewers pick among a video's thumbnails and titles, shares shown in a side panel and in the publishing kit (the `viewer-test` skill) |
 | studio 0.20.0 | A redesigned interface (warm neutrals, one flat accent, serif headings, no glows); ten Narrator voices that run on the Mac; the voice packages a fresh setup had dropped are checked and restored; the splash's last row tells the truth |
 | studio 0.13.0 | Natural free voices (edge-tts); real 3D in animated shots (three.js); sound bites that show the speaker (released 2026-11-19, tag `studio-v0.13.0`) |
 | studio 0.12.0 | Long video picks the matching moment of each clip, passes over subtitled clips, and checks the render at every cut (released 2026-11-19, tag `studio-v0.12.0`) |

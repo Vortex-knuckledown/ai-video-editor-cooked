@@ -499,7 +499,7 @@ def stream_clips(edit):
         return 0
 
 
-JOBS = ("teardown", "skill", "video", "modal", "modal-test", "setup", "style-change", "update", "skill-change", "skill-new", "animated", "streamclips", "subtitles", "longvideo", "ugc")   # studio: "animated" is Create from a prompt, "streamclips" Clip a stream
+JOBS = ("teardown", "skill", "video", "modal", "modal-test", "setup", "style-change", "update", "skill-change", "skill-new", "animated", "streamclips", "subtitles", "longvideo", "ugc", "viewertest")   # studio: "animated" is Create from a prompt, "streamclips" Clip a stream
 TAKE = ("captions", "pace", "graphics", "sound")          # the page's parts; editplan.py --take names
 # The page's "graphics" box is her visuals as a whole: what she shows, how it moves in and where it sits.
 EDITPLAN_PARTS = {"graphics": ("graphics", "entrances", "layout")}
@@ -2170,6 +2170,8 @@ def job_line_of(j, root):
         return f"JOB longvideo edit={a['edit']} brief={a['brief']} aspect={a['aspect']} root={root}"
     if j["type"] == "subtitles":   # studio: the studio plugin's subtitles skill takes it
         return f"JOB subtitles edit={a['edit']} langs={a['langs']} root={root}"
+    if j["type"] == "viewertest":   # studio: the studio plugin's viewer-test skill takes it
+        return f"JOB viewertest edit={a['edit']} root={root}"
     if j["type"] == "skill-change":
         return f"JOB skill-change {a['skill']} path={a['path']} text={a['text']}"
     if j["type"] == "skill-new":
@@ -2593,6 +2595,7 @@ def make_handler(token):
                     v["exported"] = max((f.stat().st_mtime for f in (Path(v["dir"]) / "exports").glob("*.mp4")), default=None)   # review.py Export
                     v["clips"] = stream_clips(v["dir"])   # studio: a Clip a stream video's finished clips, for Export all
                     v["long"] = (Path(v["dir"]) / "render.mp4").is_file() and (Path(v["dir"]) / "shots.json").is_file()   # studio: a finished Long video, for Make Shorts
+                    v["rendered"] = any((Path(v["dir"]) / n).is_file() for n in ("render.mp4", "final.mp4"))   # studio: has a finished file, for the thumbnail and title test
                 for v, m in zip(vids, ms):
                     a = (raw.get(v["dir"]) or {}).get("args", {}).get("aspect")
                     v["duration"] = m.get("duration") if v["status"] in ("ready", "done") else None
@@ -2649,6 +2652,24 @@ def make_handler(token):
                 return self.send(200, studio_craftx())
             if path == "/studio/clips":   # studio: the clip downloader's clips
                 return self.send(200, studio_clips())
+            if path in ("/studio/test", "/studio/test/img"):   # studio: the thumbnail and title test of a video: its result, its pictures
+                d = Path(q.get("dir", [""])[0]).resolve()
+                if d not in library.edit_dirs():
+                    return self.send(404, {})
+                if path.endswith("/img"):
+                    n = q.get("name", [""])[0]
+                    f = d / "exports" / n
+                    if not re.fullmatch(r"thumbnail-\d{1,2}\.jpg", n) or not f.is_file():
+                        return self.send(404, {})
+                    return self.send(200, f.read_bytes(), "image/jpeg", cache="private, max-age=60")
+                try:
+                    res = json.loads((d / "test" / "result.json").read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    res = None
+                job = next((j for j in reversed(read()["jobs"]) if j["type"] == "viewertest" and (j.get("args") or {}).get("edit") == str(d)), None)
+                return self.send(200, {"result": res, "running": bool(job and job["state"] in ("queued", "taken")),
+                                       "failed": (job or {}).get("error") if job and job["state"] == "failed" else None,
+                                       "step": ((job or {}).get("steps") or [{}])[-1].get("text") if job else None})
             if path == "/studio/pocket":   # studio: is the Studio voice installed
                 return self.send(200, studio_pocket())
             if path == "/studio/claude":   # studio: whose Claude account does the editing (claude auth status), for Settings
@@ -3296,6 +3317,8 @@ def make_handler(token):
                 return self.longvideo(b, d)
             elif kind == "subtitles":   # studio: subtitles in other languages for a finished video (plugins/studio, subtitles skill)
                 return self.subtitles(b, d)
+            elif kind == "viewertest":   # studio: the thumbnail and title test (plugins/studio, viewer-test skill)
+                return self.viewertest(b, d)
             elif kind == "update":   # Settings, Update: the window runs it itself (run_home), no Claude needed
                 if update_info()["fork"]:
                     return self.send(409, {"error": "Your editor is your own copy (a fork). Ask Claude Code: update my editor."})
@@ -3580,6 +3603,20 @@ def make_handler(token):
             (edit / "brief.json").write_text(json.dumps(brief, indent=1), encoding="utf-8")
             self.placeholder(edit, aspect, prompt[:60] or "From your voiceover")
             j = update(lambda d: queue(d, "longvideo", {"edit": str(edit), "brief": str(edit / "brief.json"), "aspect": aspect}))
+            claude_for(j["id"])
+            return self.send(200, {"id": j["id"], "ids": [j["id"]], "edits": [str(edit)]})
+
+        def viewertest(self, b, d):   # studio: the thumbnail and title test
+            """Which of a finished video's thumbnails and titles would be clicked: one JOB viewertest for its own Claude,
+            which shows them to 50 simulated viewers. The result is read back by /studio/test."""
+            edit = Path(str(b.get("dir") or "")).resolve()
+            if edit not in library.edit_dirs():
+                return self.send(400, {"ok": False, "msg": "Pick a finished video."})
+            if not (any((edit / n).is_file() for n in ("render.mp4", "final.mp4")) or list((edit / "review").glob("v-*.mp4"))):
+                return self.send(400, {"ok": False, "msg": "This video is not finished yet. The test needs the finished video."})
+            if any(j["type"] == "viewertest" and j["state"] in ("queued", "taken") and (j.get("args") or {}).get("edit") == str(edit) for j in read()["jobs"]):
+                return self.send(200, {"ok": True, "running": True})
+            j = update(lambda d: queue(d, "viewertest", {"edit": str(edit)}))
             claude_for(j["id"])
             return self.send(200, {"id": j["id"], "ids": [j["id"]], "edits": [str(edit)]})
 

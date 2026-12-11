@@ -2,6 +2,16 @@
 
 What changed for every user, newest first.
 
+## studio 0.21.0 (this fork, 2026-12-11)
+
+- **Thumbnail and title test.** A finished video's menu has "Test thumbnails and titles". Its thumbnails, at the
+  size a phone shows them, and its title options go in front of 50 simulated viewers, ten at a time; every group
+  sees them in a different order under different letters, so none wins by sitting first. A panel at the side of the
+  window shows each option's share, how many picked it, a few of the viewers' reasons, and how far to trust the
+  lead ("a clear lead", "a small lead", "too close to call"). The publishing kit gets the same numbers. These are a
+  model's judgement of the real pictures, not click data, and the panel says so. New skill `viewer-test`
+  (`plugins/studio/skills/viewer-test`), job `viewertest`, routes `/studio/test` and `/studio/test/img`.
+
 ## studio 0.20.0 (this fork, 2026-12-11)
 
 - **A new look, in both themes.** Warm neutral surfaces separated by hairlines, one flat accent (vermilion) kept for

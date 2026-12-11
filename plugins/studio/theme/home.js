@@ -403,4 +403,62 @@
       TABS.map(function (t) { return '<button class="' + (t[0] === cur ? 'on' : '') + '" onclick="studioSet(\'' + t[0] + '\')">' + ic(t[2], 18) + '<span>' + t[1] + '</span></button>'; }).join('') +
       '</nav><div class="fw-set-body">' + body[cur]() + '</div></div></div>';
   };
+  // ---- the thumbnail and title test: a panel at the side of the window for one video. It starts the test (a job for
+  // the video's own Claude, the viewer-test skill), follows it, and shows every option's share once it is counted.
+  var vt = { dir: null, name: '', d: null, timer: null, starting: false };
+  function vtEsc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function vtLoad() {
+    if (!vt.dir) return;
+    get('/studio/test?dir=' + encodeURIComponent(vt.dir)).then(function (d) {
+      vt.d = d; vtDraw();
+      clearTimeout(vt.timer);
+      if (d.running) vt.timer = setTimeout(vtLoad, 3000);
+    }).catch(function () { vt.d = { failed: 'The test could not be read.' }; vtDraw(); });
+  }
+  function vtBar(share, lead) { return '<span class="vt-bar"><i style="width:' + Math.max(2, share) + '%"' + (lead ? ' class="lead"' : '') + '></i></span>'; }
+  function vtDraw() {
+    var el = document.getElementById('fw-vt');
+    if (!vt.dir) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('aside'); el.id = 'fw-vt'; document.body.appendChild(el); }
+    var d = vt.d || {}, r = d.result, body;
+    var run = '<button class="b1 s" onclick="studioTestRun()"' + (d.running || vt.starting ? ' disabled' : '') + '>' + (r ? 'Test again' : 'Run the test') + '</button>';
+    if (d.running || vt.starting) {
+      body = '<div class="vt-wait"><i></i><div><b>' + vtEsc(d.step || 'Starting the test') + '</b><span>Fifty simulated viewers look at the thumbnails at phone size and pick. A few minutes. You can close this panel; the bell tells you when it is done.</span></div></div>';
+    } else if (r) {
+      var th = (r.thumbs || []).map(function (t, i) {
+        return '<div class="vt-th"><img src="/studio/test/img?dir=' + encodeURIComponent(vt.dir) + '&name=' + encodeURIComponent(t.name) + '&v=' + r.at + '" alt="">' +
+          '<div class="vt-row"><b>' + t.share + '%</b>' + vtBar(t.share, i === 0 && r.thumb_verdict !== 'too close to call') + '<em>' + t.votes + ' of ' + r.viewers + '</em></div>' +
+          ((t.why || []).length ? '<ul>' + t.why.slice(0, 3).map(function (w) { return '<li>' + vtEsc(w) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+      }).join('');
+      var ti = (r.titles || []).map(function (t, i) {
+        return '<div class="vt-ti"><span>' + vtEsc(t.name) + '</span><div class="vt-row"><b>' + t.share + '%</b>' + vtBar(t.share, i === 0 && r.title_verdict !== 'too close to call') + '<em>' + t.votes + ' of ' + r.viewers + '</em></div></div>';
+      }).join('');
+      body = (th ? '<div class="vt-h"><span>Thumbnails</span><em>' + vtEsc(r.thumb_verdict || '') + '</em></div>' + th : '') +
+        (ti ? '<div class="vt-h"><span>Titles</span><em>' + vtEsc(r.title_verdict || '') + '</em></div>' + ti : '') +
+        '<p class="vt-note">' + vtEsc(r.note || '') + '</p>';
+    } else {
+      body = (d.failed ? '<p class="vt-fail">' + vtEsc(d.failed) + '</p>' : '') +
+        '<p class="vt-lede">Shows this video\'s thumbnails and titles to 50 simulated viewers and counts which each would tap. Every group sees them in a different order, so none wins by being first.</p>' +
+        '<p class="vt-note">Simulated viewers are a model\'s judgement of the real pictures, not click data. It uses your Claude plan for a few minutes.</p>';
+    }
+    el.innerHTML = '<div class="vt-top"><div><span class="vt-cap">Thumbnail and title test</span><b>' + vtEsc(vt.name) + '</b></div><button class="vt-x" aria-label="Close" onclick="studioTest(null)">&times;</button></div>' +
+      '<div class="vt-body">' + body + '</div><div class="vt-foot">' + run + '</div>';
+  }
+  window.studioTest = function (dir, name) {
+    clearTimeout(vt.timer);
+    vt.dir = dir || null; vt.name = name || ''; vt.d = null; vt.starting = false;
+    vtDraw();
+    if (dir) vtLoad();
+  };
+  window.studioTestRun = function () {
+    if (!vt.dir || vt.starting) return;
+    vt.starting = true; vtDraw();
+    send('/job', { type: 'viewertest', dir: vt.dir }).then(function (r) {
+      vt.starting = false;
+      if (r && r.msg && r.ok === false) { vt.d = { failed: r.msg }; vtDraw(); return; }
+      vt.d = { running: true, step: 'Starting the test', result: (vt.d || {}).result }; vtDraw();
+      vt.timer = setTimeout(vtLoad, 3000);
+    }).catch(function () { vt.starting = false; vt.d = { failed: 'The test did not start.' }; vtDraw(); });
+  };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && vt.dir) window.studioTest(null); });
 })();

@@ -408,3 +408,11 @@ A first run opens this page before anything is installed (setup skill step 0), t
 with `--done`, or `--failed "<the fixes>"`. Each step also refreshes the page's tool rows. Install
 anything else (ffmpeg, Node) the same way: `status setup --step "..."`, then run `install-all --report`
 again. A `JOB video` waits for `Ready.`; the page says so too.
+
+### `JOB viewertest edit=<dir> root=<dir>` (the studio plugin)
+
+The thumbnail and title test of a finished video (the card's menu in Your videos). Invoke the `studio:viewer-test`
+skill (Skill tool) on `edit=` and follow it: it shows the video's thumbnails and titles to 50 simulated viewers (one
+agent per group of ten) and counts which each would tap. Nothing is cut, styled or rendered, and no thumbnail or
+title is changed. Report with `status viewertest`. No studio skill in this session: say on the page that the studio
+plugin is not loaded (`/reload-plugins`) and mark the job `--failed`.
