@@ -691,7 +691,7 @@ SC.txSync=function(){if(!SC.on||typeof W==='undefined'||!W.length)return;const m
 document.addEventListener('pointerdown',e=>{if(!SC.on||e.button||!e.target.closest('#stage')||e.target.closest('#scover,button,input,select,textarea,[contenteditable],.pmenu')||!SC.sel.size&&!SC.crop)return;SC.edDone();SC.sel.clear();SC.crop=false;SC.show()});
 
 // the side panel's ×: closed stays closed (a pick never opens it, so the video never jumps); Properties or any rail tool opens it
-try{SC.noside=localStorage.getItem('review-scside')==='0'}catch(e){}
+try{const v=localStorage.getItem('review-scside');SC.noside=v===null?innerWidth<1280:v==='0'}catch(e){}   // fork: in a narrow window the side panel starts closed so the video has the room; your own choice is kept
 function scSide(open){SC.noside=!open;document.body.classList.toggle('scnoside',!open);try{localStorage.setItem('review-scside',open?'1':'0')}catch(e){}}
 document.body.classList.toggle('scnoside',!!SC.noside);
 const scOT=openTool;openTool=function(n){if(n==='insp'&&scPcol()){scProps(true);return}if(SC.on&&n&&SC.noside)scSide(true);const r=scOT(n);$('xbody').hidden=n!=='sctext';if(scPcol())$('ibody').hidden=false;if(n==='sctext'){$('tsht').textContent='Text';$('railtext').classList.add('on');SC.textPanel()}return r};
