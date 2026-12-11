@@ -1,28 +1,31 @@
-/* studio theme for the cooked. page: dark studio, electric blue. A layer over home.html's own styles: it changes how
+/* studio theme for the cooked. page: a cutting room: warm neutral surfaces, one flat accent (vermilion), serif headings, no glows or gradients. A layer over home.html's own styles: it changes how
    things look, never what they do. Served by review.py themed() when this file exists. */
 
 /* ---------- colour: dark is the look; light stays available from the theme switch */
 :root, :root[data-theme=dark] {
-  --accent: #3D7BFF; --accent-hi: #5C92FF; --accent-lo: #2A62E8; --accent-ink: #FFFFFF;
-  --accent-soft: rgba(61, 123, 255, .14); --accent-line: rgba(61, 123, 255, .55); --glow: 0 6px 22px rgba(61, 123, 255, .32);
-  --bg: #0A0B0E; --page: #0A0B0E; --side: #0D0F13; --panel: #13151A; --card: #14161C; --menu: #191C23; --tile: #111318;
-  --ink: #F2F4F8; --t2: rgba(232, 236, 245, .80); --t3: rgba(232, 236, 245, .56); --t4: rgba(232, 236, 245, .38);
-  --line: rgba(255, 255, 255, .075); --soft: rgba(255, 255, 255, .05); --ring: rgba(255, 255, 255, .17);
-  --onink: #0A0B0E; --ok: #34D399; --oktext: #34D399; --onok: #04261B;
-  --track: rgba(255, 255, 255, .10); --act: rgba(255, 255, 255, .06); --ract: rgba(255, 255, 255, .09);
-  --dotbg: rgba(10, 11, 14, .72); --dotfg: #F2F4F8; --skbg: #1D2028; --segon: #262A34; --inbg: rgba(255, 255, 255, .03);
-  --r-s: 10px; --r-m: 14px; --r-l: 18px; --ease: cubic-bezier(.2, .7, .2, 1);
-  --shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 10px 30px rgba(0, 0, 0, .35);
+  --accent: #FF5A1F; --accent-hi: #FF8250; --accent-lo: #FF5A1F; --accent-ink: #1A0B04;
+  --accent-soft: rgba(255, 90, 31, .12); --accent-line: rgba(255, 90, 31, .58); --glow: none;
+  --bg: #0E0E0C; --page: #0E0E0C; --side: #0E0E0C; --panel: #161614; --card: #161614; --menu: #1C1C19; --tile: #121210;
+  --ink: #F3F1EA; --t2: rgba(243, 241, 234, .78); --t3: rgba(243, 241, 234, .55); --t4: rgba(243, 241, 234, .36);
+  --line: rgba(255, 248, 232, .09); --soft: rgba(255, 248, 232, .045); --ring: rgba(255, 248, 232, .18);
+  --onink: #0E0E0C; --ok: #7CCF8E; --oktext: #7CCF8E; --onok: #06200E;
+  --track: rgba(255, 248, 232, .10); --act: rgba(255, 248, 232, .07); --ract: rgba(255, 248, 232, .10);
+  --dotbg: rgba(14, 14, 12, .72); --dotfg: #F3F1EA; --skbg: #1F1F1C; --segon: #2A2A26; --inbg: rgba(255, 248, 232, .03);
+  --r-s: 7px; --r-m: 9px; --r-l: 11px; --ease: cubic-bezier(.2, .7, .2, 1);
+  --shadow: 0 0 0 0 transparent; --lift: 0 18px 50px rgba(0, 0, 0, .5);
+  --serif: ui-serif, "New York", "Iowan Old Style", "Palatino", Georgia, serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
   color-scheme: dark;
 }
 :root[data-theme=light] {
-  --accent: #2563EB; --accent-hi: #3B76F0; --accent-lo: #1D4FD0; --accent-ink: #FFFFFF;
-  --accent-soft: rgba(37, 99, 235, .09); --accent-line: rgba(37, 99, 235, .55); --glow: 0 6px 18px rgba(37, 99, 235, .22);
-  --bg: #F6F7F9; --page: #F6F7F9; --side: #EEF0F3; --panel: #FFFFFF; --card: #FFFFFF; --menu: #FFFFFF; --tile: #FFFFFF;
-  --ink: #0E1116; --t2: #3F4654; --t3: #6A7282; --t4: #9AA1AE;
-  --line: #E3E6EB; --soft: #EDEFF3; --ring: #C9CED8; --onink: #FFFFFF;
-  --track: #E3E6EB; --act: #E4E7EC; --ract: #DADEE5; --segon: #FFFFFF; --inbg: #FFFFFF; --skbg: #FFFFFF;
-  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px rgba(16, 24, 40, .06);
+  --accent: #D43D12; --accent-hi: #BF350E; --accent-lo: #D43D12; --accent-ink: #FFFFFF;
+  --accent-soft: rgba(212, 61, 18, .08); --accent-line: rgba(212, 61, 18, .55); --glow: none;
+  --bg: #F3F1EA; --page: #F3F1EA; --side: #F3F1EA; --panel: #FBFAF5; --card: #FBFAF5; --menu: #FFFFFF; --tile: #FFFFFF;
+  --ink: #171613; --t2: #45433D; --t3: #736F66; --t4: #A29E93;
+  --line: #DDD9CE; --soft: #EAE7DD; --ring: #C5C0B3; --onink: #FBFAF5; --ok: #2E8B4A; --oktext: #24703B; --onok: #FFFFFF;
+  --track: #DDD9CE; --act: #E4E0D5; --ract: #D9D4C7; --segon: #FFFFFF; --inbg: #FFFFFF; --skbg: #FFFFFF;
+  --dotbg: rgba(243, 241, 234, .8); --dotfg: #171613;
+  --shadow: 0 0 0 0 transparent; --lift: 0 18px 50px rgba(40, 30, 10, .16);
   color-scheme: light;
 }
 
@@ -30,14 +33,13 @@
 body {
   font: 14px/21px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
   letter-spacing: -.003em; text-rendering: optimizeLegibility;
-  background: radial-gradient(1100px 520px at 62% -180px, var(--accent-soft), transparent 70%), var(--bg);
-  background-attachment: fixed;
+  background: var(--bg);
 }
-h1, .hm-top h1 { font-family: -apple-system, "SF Pro Display", "Inter", system-ui, sans-serif; font-weight: 650; letter-spacing: -.028em; }
+h1, .hm-top h1, .ph h1 { font-family: var(--serif); font-weight: 500; letter-spacing: -.022em; }
 .hm-top h1 { font-size: 34px; line-height: 40px; }
 .hm-top p { font-size: 15px; line-height: 20px; color: var(--t3); }
 .hm-hd b { font-size: 16px; font-weight: 620; letter-spacing: -.012em; }
-::selection { background: var(--accent); color: #fff; }
+::selection { background: var(--accent); color: var(--accent-ink); }
 a { color: var(--accent-hi); text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 * { scrollbar-width: thin; scrollbar-color: var(--ring) transparent; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -50,8 +52,8 @@ button, .input, input, textarea, select, .hm-card, .hm-tile, .kind, .chip, .pill
 
 /* ---------- the one button to press is blue */
 .b1, .btn.dark, .go, .sb-new, .hm-new {
-  background: linear-gradient(180deg, var(--accent-hi), var(--accent-lo)) !important; color: var(--accent-ink) !important;
-  border: 0 !important; box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, var(--glow); font-weight: 620; letter-spacing: -.005em;
+  background: var(--accent) !important; color: var(--accent-ink) !important;
+  border: 0 !important; box-shadow: none; font-weight: 620; letter-spacing: -.005em;
 }
 .b1:hover, .btn.dark:hover, .go:hover, .sb-new:hover, .hm-new:hover { opacity: 1; filter: brightness(1.08); transform: translateY(-1px); }
 .b1:active, .btn.dark:active, .go:active, .sb-new:active, .hm-new:active { transform: translateY(0); filter: brightness(.96); }
@@ -68,7 +70,7 @@ button, .input, input, textarea, select, .hm-card, .hm-tile, .kind, .chip, .pill
 
 /* ---------- the sidebar */
 .sb, .rl, .side {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--side) 92%, var(--accent) 8%) 0, var(--side) 220px) !important;
+  background: var(--side) !important;
   border-right: 1px solid var(--line);
 }
 .sb-row, .rl-it { border-radius: 9px; color: var(--t2); font-weight: 520; }
@@ -82,7 +84,7 @@ button, .input, input, textarea, select, .hm-card, .hm-tile, .kind, .chip, .pill
 .sb-fh { text-transform: uppercase; letter-spacing: .08em; font-size: 11px; color: var(--t4); }
 .sb-job { background: var(--panel) !important; border-radius: var(--r-m); box-shadow: var(--shadow); }
 .sb-add { background: var(--soft) !important; }
-.brand .mark, .sb-brand .mark { background: linear-gradient(180deg, var(--accent-hi), var(--accent-lo)); color: #fff; box-shadow: var(--glow); }
+.brand .mark, .sb-brand .mark { background: var(--accent); color: var(--accent-ink); box-shadow: var(--glow); }
 
 /* ---------- cards */
 .hm-card, .hm-tile, .kind, .sec-card, .st-col > div, .card {
@@ -132,7 +134,7 @@ button, .input, input, textarea, select, .hm-card, .hm-tile, .kind, .chip, .pill
 }
 .st-check, input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--accent); }
 .prog, .track { background: var(--track); border-radius: 99px; }
-.prog div { background: linear-gradient(90deg, var(--accent-lo), var(--accent-hi)); border-radius: 99px; }
+.prog div { background: var(--accent); border-radius: 99px; }
 
 /* ---------- menus and dialogs */
 .cmenu {
@@ -168,11 +170,11 @@ button, .input, input, textarea, select, .hm-card, .hm-tile, .kind, .chip, .pill
   background: var(--accent-soft) !important; color: var(--accent-hi) !important; box-shadow: inset 0 0 0 1px var(--accent-line); filter: none;
 }
 .vc:hover .vi .st > .b1 {
-  background: linear-gradient(180deg, var(--accent-hi), var(--accent-lo)) !important; color: #fff !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, var(--glow); transform: none;
+  background: var(--accent) !important; color: var(--accent-ink) !important;
+  box-shadow: none; transform: none;
 }
 .vi .bar { height: 3px; background: transparent; border-radius: 0; }
-.vi .bar > i { background: linear-gradient(90deg, var(--accent-lo), var(--accent-hi)); height: 3px; }
+.vi .bar > i { background: var(--accent); height: 3px; }
 .vi .bar.ok { background: var(--ok); opacity: .8; }
 
 /* ---------- everything that marks "this one" is blue, not white */
@@ -186,9 +188,9 @@ button, .input, input, textarea, select, .hm-card, .hm-tile, .kind, .chip, .pill
 .shape.on i { border-color: var(--accent-hi) !important; }
 .btile.on .ck, .ctile.on .ck, .like.on .box, .pick.on .box, .obn.on, .sw.on, .sp-sw.on, .clip .num, .sdot, .mk i,
 .on > .radio::after, .radio.on::after, .live.on::before, .bars .on, .small.dark, .csend, .clr .acts button.go, .rl-new .ic, #side .sb-updb {
-  background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important;
+  background: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-ink) !important;
 }
-.cs .bar > i, .strip .bar div, .trk > i, .aup > div { background: linear-gradient(90deg, var(--accent-lo), var(--accent-hi)) !important; }
+.cs .bar > i, .strip .bar div, .trk > i, .aup > div { background: var(--accent) !important; }
 #toast {
   background: color-mix(in srgb, var(--menu) 92%, transparent) !important; color: var(--ink) !important; border: 1px solid var(--ring);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-radius: 12px; box-shadow: 0 16px 44px rgba(0, 0, 0, .5);
@@ -238,9 +240,9 @@ button, .input, input, textarea, select, .hm-card, .hm-tile, .kind, .chip, .pill
 .pgc { max-width: 1240px; margin-left: auto; margin-right: auto; width: 100%; }
 
 /* ============================================================ Framewise: the mark, a tidier sidebar, fields, the bell */
-:root { --fw-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%235C92FF'/%3E%3Cstop offset='1' stop-color='%232A62E8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%23fff' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%23fff'/%3E%3C/svg%3E"); }
+:root { --fw-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FF5A1F'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%231A0B04' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%231A0B04'/%3E%3C/svg%3E"); }
 .brand .mark, .sb-brand .mark, .rl-pan {
-  background: var(--fw-logo) center / contain no-repeat !important; box-shadow: 0 6px 18px rgba(61, 123, 255, .35); border-radius: 9px;
+  background: var(--fw-logo) center / contain no-repeat !important; box-shadow: none; border-radius: 8px;
 }
 .brand .mark svg, .sb-brand .mark svg, .rl-pan svg { visibility: hidden; }
 .rl-pan { width: 36px; height: 36px; border: 0; }
@@ -257,7 +259,7 @@ button, .input, input, textarea, select, .hm-card, .hm-tile, .kind, .chip, .pill
 .rl-it.on .ic { background: var(--accent-soft); color: var(--accent-hi); box-shadow: inset 0 0 0 1px var(--accent-line); }
 .rl-it:hover { background: none; }
 .rl-it:hover .ic { background: var(--act); }
-.rl-new .ic { background: linear-gradient(180deg, var(--accent-hi), var(--accent-lo)) !important; box-shadow: var(--glow); border-radius: 12px; }
+.rl-new .ic { background: var(--accent) !important; box-shadow: var(--glow); border-radius: 12px; }
 
 /* fields: one height, one font, room to read */
 .input, .sec > .input, input.input { font: 14.5px/20px -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif !important; height: 44px !important; padding: 0 14px; flex: none; }
@@ -281,7 +283,7 @@ textarea.input { height: auto !important; padding: 12px 14px !important; line-he
 #fw-bell { position: fixed; z-index: 70; left: 0; bottom: 0; width: 0; height: 0; }
 .fw-bellb { position: relative; }
 .fw-bellb .ic { position: relative; }
-.fw-badge { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff;
+.fw-badge { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink);
   font: 600 10.5px/17px -apple-system, system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--side); }
 .fw-badge.in { position: static; box-shadow: none; margin-left: auto; }
 .fw-bellb.ring svg { animation: fwring 2.4s var(--ease) infinite; transform-origin: 50% 10%; color: var(--accent-hi); }
@@ -326,7 +328,7 @@ body.fw-ask #askq.on { display: flex !important; }
 
 /* ---------- the Claude account card */
 .fw-acct { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.fw-ava { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; flex-shrink: 0; font-weight: 650; color: #fff; background: linear-gradient(180deg, var(--accent-hi), var(--accent-lo)); }
+.fw-ava { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; flex-shrink: 0; font-weight: 650; color: var(--accent-ink); background: var(--accent); }
 
 /* Settings: this is your own build, so the original's updater and its support ask are not shown */
 .scd:has([onclick="supportGo()"]), .scd:has([onclick="stCheckUpd()"]) { display: none !important; }
@@ -453,3 +455,91 @@ body.fw-app a, body.fw-app button { cursor: default; }
 .cf-idea span { display: block; margin-top: 3px; font-size: 12px; color: var(--muted, #8b93a1); }
 .cf-idea-msg { margin: 10px 2px 0; font-size: 12px; color: var(--muted, #8b93a1); }
 @media (max-width: 720px) { .cf-ideas { grid-template-columns: 1fr; } }
+
+/* ============================================================ the cutting room (0.20): what the look is made of.
+   Flat surfaces separated by hairlines, not shadows. One accent, used for the one thing to press and for "this one".
+   Headings in the system serif, small facts (lengths, counts, states) in mono. Nothing glows, lifts or fades to a gradient. */
+.hm-card:hover, .hm-card:focus-visible, .hm-tile:hover, .kind:hover, .btile:hover, .ctile:hover, .scard:hover, .lb-card:hover, .cf-kind:hover,
+.vc:hover .vi, .vc:focus-visible .vi, .b1:hover, .btn.dark:hover, .go:hover, .sb-new:hover, .hm-new:hover { transform: none; }
+.b1, .btn.dark, .go, .sb-new, .hm-new { font-weight: 600; letter-spacing: 0; }
+.b1:hover, .btn.dark:hover, .go:hover, .sb-new:hover, .hm-new:hover { filter: brightness(1.07); }
+.hm-card:hover, .hm-card:focus-visible, .hm-tile:hover, .lb-card:hover { background: var(--panel); border-color: var(--ring); }
+.vc:hover .vi, .vc:focus-visible .vi { border-color: var(--ring); box-shadow: none; }
+.vc:hover .vi .st > .b1 { box-shadow: none; }
+.kind.on, .btile.on, .ctile.on, .like.on, .oc.on, .opt.on, .pc.on, .rd.on, .scard.on, .shape.on, .sp-cap.on, .sp-opt.on, .fw-int.open { box-shadow: none; }
+.kind.on { background: var(--accent-soft); }
+.input:focus, textarea:focus, .st-in:focus-within, .cbox:focus-within { border-color: var(--ink); box-shadow: none; }
+.seg button.on, .tabs button.on, .st-seg button.on, .step.on, .lb-tabs button.on { box-shadow: none; }
+.cmenu, .fw-pop, #toast, .modal, #askq .aq-card { box-shadow: var(--lift) !important; }
+.modal { border-radius: 14px; }
+h1 { font-size: 34px; line-height: 40px; }
+.fw-sec-h h2 { font-family: var(--serif); font-weight: 500; font-size: 26px; line-height: 32px; letter-spacing: -.018em; }
+.sb-fh, .cf-lab, .fw-pop-h, .fw-grp-h b { font-family: var(--mono); font-size: 10.5px; letter-spacing: .09em; font-weight: 500; }
+.vi .mt, .lb-card em, .fw-pill, .fw-badge { font-family: var(--mono); letter-spacing: 0; }
+.fw-pill { font-size: 11.5px; }
+
+/* the sidebar: where you are is ink on a quiet tile; the accent is kept for New */
+.sb-row.on, .rl-it.on { background: none; box-shadow: none; color: var(--ink); }
+.sb-row.on { background: var(--act); }
+.sb-row.on svg, .rl-it.on svg { color: var(--ink); }
+.rl-it.on .ic { background: var(--act); color: var(--ink); box-shadow: none; }
+.rl-it { color: var(--t3); } .rl-it.on { color: var(--ink); }
+.rl-it .ic, .rl-job .ic { border-radius: 8px; }
+.rl-new .ic { border-radius: 8px !important; box-shadow: none !important; }
+.fw-set-nav { background: none; border: 0; padding: 0; }
+.fw-set-nav button.on { background: var(--act); box-shadow: none; }
+.fw-set-nav button.on svg { color: var(--ink); }
+.fw-ava { border-radius: 8px; }
+
+/* chips and pills: a chosen one is ink, like a pressed key */
+.chip, .pill { border-radius: 6px; border: 1px solid var(--line); background: none; }
+.chip.on, .pill.on, .st-chip.on { background: var(--ink); border-color: var(--ink); color: var(--onink); font-weight: 600; }
+.cf-lens .pill { font-family: var(--mono); font-size: 12px; padding: 6px 10px; }
+.pill.on { padding: 6px 10px; }
+.cf-add { border-radius: 6px; background: none; }
+.seg, .tabs, .st-seg, .steps, .lb-tabs { border-radius: 9px; }
+.lb-tabs button { border-radius: 6px; }
+
+/* Home: a page with a left edge, not a centred hero. The question, the box, then the formats as a ruled index. */
+.cf-home .cf { align-items: stretch; text-align: left; width: min(920px, 100%); margin: 0 auto; padding: 0 0 4vh; }
+.cf h1 { font-family: var(--serif); font-weight: 480; font-size: 54px; line-height: 58px; letter-spacing: -.03em; background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--ink); }
+.cf-lede { margin: 12px 0 26px; font-size: 16px; line-height: 23px; color: var(--t3); }
+.cf-box { width: 100%; border-radius: 12px; padding: 16px 16px 12px; box-shadow: none; border-color: var(--ring); background: var(--panel); }
+.cf-box:focus-within { border-color: var(--ink); box-shadow: none; }
+.cf-box.over { box-shadow: none; }
+.cf-box textarea { font-size: 18px; line-height: 27px; min-height: 84px; padding: 2px 4px 12px; }
+.cf-row { border-top: 1px solid var(--line); padding-top: 12px; }
+.cf-go { height: 40px; border-radius: 8px; padding: 0 18px; }
+.cf-drop { border-radius: 12px; }
+.cf-wait { align-self: flex-start; border-radius: 8px; background: none; }
+.cf-wait span { border-radius: 5px; }
+.cf-ideabox { max-width: none; margin-left: 0; border-radius: 12px; background: var(--panel); border-color: var(--line); }
+.cf-idea { border-radius: 8px; border-color: var(--line); }
+.cf-kinds { width: 100%; counter-reset: fk; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; margin-top: 44px; }
+.cf-kinds::before { content: "Or start from a format"; grid-column: 1 / -1; font-family: var(--mono); font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--t4); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.cf-kind { counter-increment: fk; position: relative; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 16px 22px 18px 34px; gap: 4px; }
+.cf-kind::before { content: "0" counter(fk); position: absolute; left: 0; top: 18px; font-family: var(--mono); font-size: 11px; color: var(--t4); }
+.cf-kind::after { content: "\2192"; position: absolute; right: 2px; top: 15px; color: var(--accent-hi); opacity: 0; transform: translateX(-4px); transition: opacity .16s var(--ease), transform .16s var(--ease); }
+.cf-kind:hover { background: none; border-color: var(--ring); }
+.cf-kind:hover::after { opacity: 1; transform: none; }
+.cf-kind:hover::before { color: var(--accent-hi); }
+.cf-art { display: none; }
+.cf-kind b { font-size: 15px; line-height: 21px; font-weight: 600; }
+.cf-sub { font-size: 13px; line-height: 19px; }
+@media (max-width: 900px) { .cf-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cf h1 { font-size: 40px; line-height: 44px; } }
+@media (max-width: 560px) { .cf-kinds { grid-template-columns: 1fr; } }
+
+/* New video: the kinds and option tiles, flat */
+.kind .art, .kind.on .art { background: var(--tile); border: 1px solid var(--line); }
+.lb-pic { background: var(--tile); border-bottom: 1px solid var(--line); }
+.lb-pic span { font-family: var(--serif); font-weight: 500; color: var(--t3); }
+.fw-int-logo { border-radius: 8px; }
+.fw-int-logo b { font-family: var(--serif); font-weight: 500; color: var(--ink); }
+.prog div, .cs .bar > i, .strip .bar div, .trk > i, .aup > div, .vi .bar > i { border-radius: 0; }
+
+/* one accent button per view: the many small actions in lists (Connect, Manage, New video in a card) are ink outlines */
+.fw-int .b1.s, .fw-int .b1, .scd .b1.s { background: none !important; color: var(--ink) !important; border: 1px solid var(--ring) !important; }
+.fw-int .b1.s:hover, .fw-int .b1:hover, .scd .b1.s:hover { background: var(--act) !important; filter: none; }
+.b1:disabled, .btn.dark:disabled, .go:disabled { background: var(--act) !important; color: var(--t4) !important; filter: none; }
+.pill, .chip { white-space: nowrap; }
+.sec > .between { flex-wrap: wrap; gap: 8px 12px; }

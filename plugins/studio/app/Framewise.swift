@@ -48,54 +48,54 @@ func sh(_ args: [String], env: [String: String]? = nil, cwd: String? = nil, onLi
 let SETUP_HTML = """
 <!doctype html><html><head><meta charset="utf-8"><style>
 :root{color-scheme:dark}*{box-sizing:border-box}
-body{margin:0;color:#F2F4F8;font:14.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;height:100vh;overflow:hidden;
-background:#07080B;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+body{margin:0;color:#F3F1EA;font:14.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;height:100vh;overflow:hidden;
+background:#0E0E0C;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
 /* left: the mark on a slow field of light; right: what is being set up */
-.art{position:relative;overflow:hidden;background:radial-gradient(700px 520px at 30% 20%,rgba(61,123,255,.30),transparent 62%),radial-gradient(620px 460px at 82% 88%,rgba(126,87,255,.22),transparent 60%),#090B10;border-right:1px solid rgba(255,255,255,.06)}
-.art i{position:absolute;left:-20%;right:-20%;height:1px;background:linear-gradient(90deg,transparent,rgba(140,175,255,.5),transparent);animation:sl 7s linear infinite}
+.art{position:relative;overflow:hidden;background:#141412;border-right:1px solid rgba(255,248,232,.09)}
+.art i{position:absolute;left:-20%;right:-20%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,248,232,.16),transparent);animation:sl 7s linear infinite}
 .art i:nth-child(1){top:22%}.art i:nth-child(2){top:48%;animation-duration:9s;animation-delay:-3s}.art i:nth-child(3){top:74%;animation-duration:11s;animation-delay:-6s}
 @keyframes sl{from{transform:translateX(-30%)}to{transform:translateX(30%)}}
-.mark{position:absolute;left:56px;bottom:56px}.logo{width:72px;height:72px;filter:drop-shadow(0 14px 34px rgba(61,123,255,.5))}.logo svg{width:100%;height:100%;display:block}
-.mark h1{font-size:46px;font-weight:680;letter-spacing:-.035em;margin:22px 0 6px}.mark p{color:rgba(232,236,245,.62);margin:0;max-width:340px;font-size:15.5px}
+.mark{position:absolute;left:56px;bottom:56px}.logo{width:64px;height:64px}.logo svg{width:100%;height:100%;display:block}
+.mark h1{font:480 56px/1 ui-serif,\"New York\",Georgia,serif;letter-spacing:-.03em;margin:24px 0 10px}.mark p{color:rgba(243,241,234,.62);margin:0;max-width:340px;font-size:15.5px}
 .frames{position:absolute;right:-40px;top:70px;display:grid;gap:14px;transform:rotate(-8deg);opacity:.9}
-.frames b{display:block;width:250px;height:140px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(140deg,rgba(255,255,255,.10),rgba(255,255,255,.02));box-shadow:0 20px 50px rgba(0,0,0,.5);animation:fl 6s ease-in-out infinite}
+.frames b{display:block;width:250px;height:140px;border-radius:6px;border:1px solid rgba(255,248,232,.14);background:#1A1A17;animation:fl 6s ease-in-out infinite}
 .frames b:nth-child(2){margin-left:60px;animation-delay:-2s}.frames b:nth-child(3){margin-left:10px;animation-delay:-4s}
 @keyframes fl{50%{transform:translateY(-10px)}}
 main{align-self:center;justify-self:center;width:min(440px,86%)}
-h2{font-size:22px;font-weight:650;letter-spacing:-.02em;margin:0 0 6px}#sub{color:rgba(232,236,245,.62);margin:0 0 22px;min-height:44px}
-.bar{height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:18px}.bar u{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#5C92FF,#8E7BFF);transition:width .5s ease}
+h2{font:500 28px/1.2 ui-serif,\"New York\",Georgia,serif;letter-spacing:-.02em;margin:0 0 8px}#sub{color:rgba(243,241,234,.62);margin:0 0 22px;min-height:44px}
+.bar{height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:18px}.bar u{display:block;height:100%;width:0;border-radius:99px;background:#FF5A1F;transition:width .5s ease}
 .r{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
-.r:last-child{border-bottom:0}.r b{font-weight:600}.r small{display:block;color:rgba(232,236,245,.42);font-size:13px}
-.r span{color:rgba(232,236,245,.56);text-align:right;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.r:last-child{border-bottom:0}.r b{font-weight:600}.r small{display:block;color:rgba(243,241,234,.42);font-size:13px}
+.r span{color:rgba(243,241,234,.56);text-align:right;font:12px ui-monospace,Menlo,monospace;display:flex;align-items:center;gap:8px}
 .r span::before{content:"";width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22)}
-.ok span{color:#34D399}.ok span::before{background:#34D399}.bad span{color:#FF8A7A}.bad span::before{background:#FF8A7A}
-.busy span::before{background:#5C92FF;animation:pu 1s ease-in-out infinite}@keyframes pu{50%{opacity:.3}}
-button{font:inherit;font-weight:620;color:#fff;border:0;border-radius:11px;padding:12px 22px;margin-top:22px;cursor:pointer;
-background:linear-gradient(180deg,#5C92FF,#2A62E8);box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 8px 26px rgba(61,123,255,.34)}
+.ok span{color:#7CCF8E}.ok span::before{background:#7CCF8E}.bad span{color:#FF8A7A}.bad span::before{background:#FF8A7A}
+.busy span::before{background:#FF5A1F;animation:pu 1s ease-in-out infinite}@keyframes pu{50%{opacity:.3}}
+button{font:inherit;font-weight:600;color:#1A0B04;border:0;border-radius:8px;padding:11px 20px;margin-top:22px;cursor:pointer;
+background:#FF5A1F}
 button:hover{filter:brightness(1.08)}button[disabled]{opacity:.5;cursor:default;box-shadow:none}
-button.b2{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);box-shadow:none;margin-left:8px}
-#note{margin-top:14px;color:rgba(232,236,245,.5);font-size:13px;min-height:20px}
+button.b2{background:none;color:#F3F1EA;border:1px solid rgba(255,248,232,.18);margin-left:8px}
+#note{margin-top:14px;color:rgba(243,241,234,.5);font-size:13px;min-height:20px}
 @media (max-width:820px){body{grid-template-columns:1fr}.art{display:none}}
 </style></head><body>
 <div class="art"><i></i><i></i><i></i><div class="frames"><b></b><b></b><b></b></div>
-<div class="mark"><div class="logo"><svg viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5C92FF"/><stop offset="1" stop-color="#2A62E8"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#g)"/><path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/><path d="M27.5 24.5 40 32l-12.5 7.5z" fill="#fff"/></svg></div>
+<div class="mark"><div class="logo"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#FF5A1F"/><path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" stroke="#1A0B04" stroke-width="4.2" stroke-linecap="round"/><path d="M27.5 24.5 40 32l-12.5 7.5z" fill="#1A0B04"/></svg></div>
 <h1>Framewise</h1><p>One sentence in. A researched, narrated, animated video out.</p></div></div>
 <main><h2 id="hd">Starting</h2><p id="sub">Checking this Mac…</p><div class="bar"><u id="bar"></u></div><div id="rows"></div>
 <div id="btns"></div><div id="note"></div></main>
 <script>
 const NAMES={python:['Python','runs the editor'],node:['Node','renders the video'],ffmpeg:['ffmpeg','cuts and joins video'],
   ffprobe:['ffprobe','reads video files'],claude:['Claude Code','does the editing'],account:['Your Claude account','signed in on Claude\\'s own page'],
-  studio:['Voices, 3D kit and craft library','download in the background once the editor opens']};
+  studio:['Voices, 3D kit and craft library','fetched once, in the background, while you work']};
 let st={};
 function send(m){window.webkit.messageHandlers.app.postMessage(m)}
 function draw(){
   const keys=Object.keys(NAMES).filter(k=>k in st);
   document.getElementById('rows').innerHTML=keys.map(k=>{
     const s=st[k],c=s==='ok'?'ok':(s==='missing'||s.startsWith('failed'))?'bad':s==='later'?'':'busy';
-    return `<div class="r ${s==='missing'?'':c}"><div><b>${NAMES[k][0]}</b><small>${NAMES[k][1]}</small></div><span>${s==='ok'?'Ready':s==='missing'?'To install':s==='later'?'After this':s}</span></div>`}).join('');
+    return `<div class="r ${s==='missing'?'':c}"><div><b>${NAMES[k][0]}</b><small>${NAMES[k][1]}</small></div><span>${s==='ok'?'Ready':s==='missing'?'To install':s==='later'?'Downloads next':s}</span></div>`}).join('');
   const need=keys.filter(k=>st[k]!=='later'),done=need.filter(k=>st[k]==='ok').length;
   document.getElementById('bar').style.width=(need.length?Math.round(100*done/need.length):0)+'%'}
-function setState(o){st=Object.assign({},o,{studio:'later'});draw()}
+function setState(o){st=Object.assign({studio:'later'},o);draw()}
 function setRow(k,v){st[k]=v;draw()}
 function head(t){document.getElementById('hd').textContent=t}
 function sub(t){document.getElementById('sub').textContent=t}
@@ -246,6 +246,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 let p = line.split(separator: " ", maxSplits: 2).map(String.init)
                 if p.count >= 2 { st[p[1]] = p[0] == "ok" ? "ok" : "missing"; if p[1] == "python" && p.count == 3 { self.python = p[2] } }
             }
+            // the downloads (voices, 3D kit, craft library): Ready once a past run fetched them all, else they come next
+            let home = (self.env["AI_EDITOR_HOME"].flatMap { $0.isEmpty ? nil : $0 }) ?? (NSHomeDirectory() + "/.ai-video-editor")
+            if let d = FileManager.default.contents(atPath: home + "/resources.json"),
+               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+               (o["todo"] as? [Any])?.isEmpty == true, (o["failed"] as? [String: Any])?.isEmpty == true, o["busy"] is NSNull,
+               FileManager.default.fileExists(atPath: home + "/craft-ext/INDEX.md") { st["studio"] = "ok" }
             DispatchQueue.main.async { self.show(st) }
         }
     }

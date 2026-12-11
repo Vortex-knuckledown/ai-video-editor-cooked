@@ -137,9 +137,9 @@
     redraw();
   });
   // the mark: a frame with a play head cut out of it
-  var LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="fwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5C92FF"/><stop offset="1" stop-color="#2A62E8"/></linearGradient></defs>' +
-    '<rect width="64" height="64" rx="15" fill="url(#fwg)"/><path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/>' +
-    '<path d="M27.5 24.5 40 32l-12.5 7.5z" fill="#fff"/></svg>';
+  var LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FF5A1F"/>' +
+    '<path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" stroke="#1A0B04" stroke-width="4.2" stroke-linecap="round"/>' +
+    '<path d="M27.5 24.5 40 32l-12.5 7.5z" fill="#1A0B04"/></svg>';
   window.studioLogo = LOGO;
 
   // ---- Library: a section of the app, not a window

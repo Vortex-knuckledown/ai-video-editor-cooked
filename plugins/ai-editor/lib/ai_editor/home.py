@@ -116,6 +116,9 @@ def voice_of(b):
         return {"voice_engine": "eleven", "voice_id": vid}
     if eng == "edge" and re.fullmatch(r"[a-z]{2}-[A-Z]{2}-[A-Za-z]{3,40}Neural", vid):
         return {"voice_engine": "edge", "voice_id": vid}
+    if eng == "narrator" and re.fullmatch(r"[a-z]{3,20}", vid):       # studio: the Narrator voices (on this Mac)
+        sp = b.get("voice_speed")
+        return {"voice_engine": "narrator", "voice_id": vid, **({"voice_speed": float(sp)} if isinstance(sp, (int, float)) and 0.8 <= sp <= 1.25 and sp != 1 else {})}
     if eng == "pocket" and re.fullmatch(r"[a-z_]{3,20}", vid):       # studio: the Pocket TTS voices
         sp = b.get("voice_speed")
         return {"voice_engine": "pocket", "voice_id": vid, **({"voice_speed": float(sp)} if isinstance(sp, (int, float)) and 0.8 <= sp <= 1.25 and sp != 1 else {})}
@@ -139,7 +142,11 @@ def studio_voices():
     pocket = re.findall(r'\("([a-z_]+)", "(\w+)", "([^"]+)"\)', src.split("POCKET_VOICES = [", 1)[1].split("]\n", 1)[0]) if "POCKET_VOICES = [" in src else []
     pk = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor") / "pocket"
     mine = [{"id": "mine", "name": "My voice", "desc": "Yours"}] if (pk.parent / "voices" / "mine.wav").is_file() and keys.get("huggingface")[0] else []
-    out = {"pocket": {"ready": any(pk.glob("lib/python*/site-packages/pocket_tts")), "voices": mine + [{"id": i, "name": n, "desc": d} for i, n, d in pocket]},   # studio
+    narr = re.findall(r'\("([a-z]+)", "(\w+)", "([^"]+)"\)', src.split("NARRATOR_VOICES = [", 1)[1].split("]\n", 1)[0]) if "NARRATOR_VOICES = [" in src else []
+    nd = pk.parent / "voice-mlx"
+    out = {"narrator": {"ready": bool(narr) and any(nd.glob("hf/hub/models--mlx-community--ZONOS3-Mini/snapshots/*/model.safetensors")) and any(nd.glob("lib/python*/site-packages/mlx_audio")),
+                        "voices": [{"id": i, "name": n, "desc": d} for i, n, d in narr]},   # studio
+           "pocket": {"ready": any(pk.glob("lib/python*/site-packages/pocket_tts")), "voices": mine + [{"id": i, "name": n, "desc": d} for i, n, d in pocket]},   # studio
            "edge": {"ready": edge_ok, "voices": [{"id": i, "name": n, "desc": d} for i, n, d in edge]},
            "kokoro": {"ready": ready, "voices": [{"id": v, "name": v[3:].title(), "desc": kind[v[:2]]} for v in ids]},
            "eleven": {"ready": False, "voices": []}}
@@ -2666,12 +2673,14 @@ def make_handler(token):
                 vid, eng = q.get("id", [""])[0], q.get("engine", ["kokoro"])[0]
                 t = studio_script("animated-video", "studio.py")
                 okid = re.fullmatch(r"[a-z]{2}-[A-Z]{2}-[A-Za-z]{3,40}Neural", vid) if eng == "edge" else re.fullmatch(r"[ab][fm]_[a-z]{2,12}", vid)
+                if eng == "narrator":   # studio
+                    okid = re.fullmatch(r"[a-z]{3,20}", vid)
                 if eng == "pocket":     # studio
                     okid = re.fullmatch(r"[a-z_]{3,20}", vid)
                     if vid == "mine":   # the sample may be replaced: its preview is keyed by the sample's own time
                         mv = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor") / "voices" / "mine.wav"
                         vid = f"mine-{int(mv.stat().st_mtime)}" if mv.is_file() else vid
-                if not t or eng not in ("kokoro", "edge", "pocket") or not okid:
+                if not t or eng not in ("kokoro", "edge", "pocket", "narrator") or not okid:
                     return self.send(404, {})
                 f = home() / "voice-previews" / f"{eng}-{vid}.wav"
                 if not f.is_file():

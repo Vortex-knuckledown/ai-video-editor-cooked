@@ -321,7 +321,7 @@ def tts_mac(text, out, voice, rate=None):
     aiff.unlink()
 
 
-KOKORO_VOICE = "am_michael"     # a calm narrator; the others: am_fenrir, af_heart, bm_george, bf_emma (kokoro voices lists all)
+KOKORO_VOICE = "af_heart"       # the model card grades its voices: af_heart A, af_bella A-, the men C+ at best (am_michael, am_fenrir), bm_george C
 _KOKORO = []
 
 
@@ -477,8 +477,78 @@ def tts_pocket(text, out, voice, speed=1.0):
     raw.unlink()
 
 
-KOKORO_VOICES = ["am_michael", "am_fenrir", "am_adam", "am_echo", "am_eric", "am_liam", "am_onyx", "am_puck",
-                 "af_heart", "af_bella", "af_nicole", "af_sarah", "af_sky", "af_nova", "af_river", "af_jessica", "af_kore", "af_alloy", "af_aoede",
+# The Narrator voice (ZONOS3-Mini by Zyphra, Apache 2.0): a 44.1 kHz voice model on this computer, run with mlx-audio, so
+# Apple silicon only. Measured on a 16 GB M4: 17 s of speech in under 4 s, about 3.5 GB of memory while it speaks. It
+# lives in its own Python with its model beside it (~/.ai-video-editor/voice-mlx, about 2 GB): nothing is sent anywhere.
+NARRATOR_VOICE = "rupert"
+NARRATOR_VOICES = [("rupert", "Rupert", "British · man"), ("wyatt", "Wyatt", "American · man"), ("cillian", "Cillian", "Irish · man"),
+                   ("thaddeus", "Thaddeus", "Announcer · man"), ("jett", "Jett", "Energetic · man"),
+                   ("imogen", "Imogen", "British · woman"), ("savannah", "Savannah", "American · woman"), ("willow", "Willow", "Soft · woman"),
+                   ("arjun", "Arjun", "Hindi · man"), ("ananya", "Ananya", "Hindi · woman")]
+NARRATOR_MODEL = "mlx-community/ZONOS3-Mini"
+_NARRATOR = []
+
+
+def narrator_py():
+    import os
+    home = os.environ.get("AI_EDITOR_HOME", "").strip()
+    return (Path(home) if home else Path.home() / ".ai-video-editor") / "voice-mlx" / "bin" / "python"
+
+
+def narrator_env():
+    import os
+    return {**os.environ, "HF_HOME": str(narrator_py().parents[1] / "hf"), "HF_HUB_DISABLE_TELEMETRY": "1"}
+
+
+def narrator_can():
+    import platform
+    return sys.platform == "darwin" and platform.machine() == "arm64"
+
+
+def narrator_ready():
+    d = narrator_py().parents[1]
+    return narrator_py().is_file() and any(d.glob("lib/python*/site-packages/mlx_audio")) and any(d.glob("hf/hub/models--mlx-community--ZONOS3-Mini/snapshots/*/model.safetensors"))
+
+
+def cmd_narrator_setup():
+    """The Narrator voice, once: its own Python with mlx-audio (about 630 MB), then its model (about 1.3 GB)."""
+    if not narrator_can():
+        print("narrator: this voice needs a Mac with Apple silicon; the other voices are used here")
+        return 0
+    if not narrator_ready():
+        import venv
+        d = narrator_py().parents[1]
+        if not narrator_py().is_file():
+            venv.create(d, with_pip=True)
+        subprocess.run([str(narrator_py()), "-m", "pip", "install", "-q", "mlx-audio"], check=True)
+        subprocess.run([str(narrator_py()), "-c", "from huggingface_hub import snapshot_download as g; g(%r)" % NARRATOR_MODEL], check=True, env=narrator_env())
+    print("narrator ready" if narrator_ready() else "ERROR: the Narrator voice did not install")
+    return 0 if narrator_ready() else 1
+
+
+def tts_narrator(text, out, voice, speed=1.0):
+    """One passage in a Narrator voice (a name from NARRATOR_VOICES). The model keeps one voice across a long passage."""
+    if not _NARRATOR or _NARRATOR[0].poll() is not None:
+        _NARRATOR[:] = [subprocess.Popen([str(narrator_py()), str(Path(__file__).with_name("narrator_say.py"))], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL, text=True, env=narrator_env())]
+        if not json.loads(_NARRATOR[0].stdout.readline() or "{}").get("ready"):
+            raise RuntimeError("the Narrator voice did not start")
+    raw = Path(out).with_suffix(".n.wav")
+    _NARRATOR[0].stdin.write(json.dumps({"text": text, "out": str(raw), "voice": voice}) + "\n")
+    _NARRATOR[0].stdin.flush()
+    got = json.loads(_NARRATOR[0].stdout.readline() or '{"error": "no answer"}')
+    if not got.get("ok"):
+        raise RuntimeError(got.get("error") or "the Narrator voice failed")
+    sp = max(0.75, min(1.3, float(speed or 1.0)))
+    if abs(sp - 1.0) >= 0.02:   # the same voice, stretched without changing its pitch
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", f"atempo={sp:.3f}", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", str(out)], check=True)
+    else:
+        to_wav(raw, out)
+    raw.unlink()
+
+
+KOKORO_VOICES = ["af_heart", "af_bella", "af_nicole", "af_sarah", "af_sky", "af_nova", "af_river", "af_jessica", "af_kore", "af_alloy", "af_aoede",
+                 "am_michael", "am_fenrir", "am_puck", "am_adam", "am_echo", "am_eric", "am_liam", "am_onyx",
                  "bm_george", "bm_daniel", "bm_fable", "bm_lewis", "bf_emma", "bf_alice", "bf_isabella", "bf_lily"]
 PREVIEW_LINE = "This is how I sound when I tell your story. One fact at a time, at a pace you can follow."
 
@@ -488,6 +558,10 @@ def cmd_preview(engine, voice, out):
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     if engine == "edge" and voice in [v[0] for v in EDGE_VOICES] and edge_ready():
         tts_edge(PREVIEW_LINE, out, voice)
+        print(out)
+        return 0
+    if engine == "narrator" and voice in [v[0] for v in NARRATOR_VOICES] and narrator_ready():
+        tts_narrator(PREVIEW_LINE, out, voice)
         print(out)
         return 0
     if engine == "pocket" and voice.startswith("mine") and pocket_ready() and my_voice().is_file():
@@ -511,8 +585,8 @@ KOKORO_FILES = {"kokoro-v1.0.onnx": "https://github.com/thewh1teagle/kokoro-onnx
 
 def cmd_kokoro_setup():
     """The free neural voice, once: its package into this Python (the editor's venv) and its model (about 350 MB)."""
-    if not kokoro_ready():
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kokoro-onnx", "soundfile"], check=True)
+    if not kokoro_ready() or not edge_ready():    # the Microsoft voices' small library rides along: both live in the editor's Python
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kokoro-onnx", "soundfile", "edge-tts"], check=True)
         use_editor()
         from ai_editor import net
         d = kokoro_dir()
@@ -542,6 +616,11 @@ def engine_for(want):
         key, _ = keys.get("elevenlabs")
     except Exception:   # noqa: BLE001  no editor lib: no key
         key = None
+    if want in ("auto", "narrator"):     # the best voice on this computer comes first: free, offline, and no key that can be refused mid-video
+        if narrator_ready():
+            return "narrator", None
+        if want == "narrator":
+            sys.exit("The Narrator voice is not installed: studio.py narrator-setup (about 2 GB, once, Apple silicon), or use --engine kokoro.")
     if want in ("auto", "eleven") and key:
         return "eleven", key
     if want == "eleven":
@@ -585,7 +664,7 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
         sys.exit("ERROR: scenes.json: " + "; ".join(errs))
     b, scenes = brief_of(edit), jload(edit / "scenes.json")["scenes"]
     want = str(b.get("voice_engine") or "")       # the page's voice picker: "kokoro" or "eleven" with brief voice_id
-    if engine == "auto" and want in ("kokoro", "eleven", "edge", "pocket"):
+    if engine == "auto" and want in ("kokoro", "eleven", "edge", "pocket", "narrator"):
         try:
             eng, key = engine_for(want if b["voice"] else "none")
         except SystemExit:                         # that engine is not there any more (a removed key): the best there is
@@ -596,7 +675,8 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
     if not voice and str(b.get("voice_id") or "").strip():
         vid = str(b["voice_id"]).strip()
         if (eng == "kokoro" and vid in KOKORO_VOICES) or (eng == "eleven" and want == "eleven" and re.fullmatch(r"[A-Za-z0-9]{12,40}", vid)) \
-                or (eng == "edge" and vid in [v[0] for v in EDGE_VOICES]) or (eng == "pocket" and (vid in [v[0] for v in POCKET_VOICES] or vid == "mine")):
+                or (eng == "edge" and vid in [v[0] for v in EDGE_VOICES]) or (eng == "pocket" and (vid in [v[0] for v in POCKET_VOICES] or vid == "mine")) \
+                or (eng == "narrator" and vid in [v[0] for v in NARRATOR_VOICES]):
             voice = vid
     like = jload(edit / "like" / "like.json", {}) if b.get("like") else {}
     if fit is None and like:
@@ -627,6 +707,8 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
                         tts_kokoro(text, out, KOKORO_VOICE, (rate or 100) / 100.0)
                 elif eng == "kokoro":
                     tts_kokoro(text, out, voice or KOKORO_VOICE, (rate or 100) / 100.0)
+                elif eng == "narrator":
+                    tts_narrator(text, out, voice or NARRATOR_VOICE, (rate or 100) / 100.0)
                 elif eng == "pocket":       # brief "voice_sample": a recording in the edit folder to copy the voice of
                     sample = edit / str(b.get("voice_sample") or "-")
                     if voice == "mine" and not sample.is_file() and b.get("voice_sample") != "":
@@ -655,6 +737,8 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
             tts_edge(text, out, voice or EDGE_VOICE, (rate or 100) / 100.0)
         elif eng == "kokoro":
             tts_kokoro(text, out, voice or KOKORO_VOICE, (rate or 100) / 100.0)
+        elif eng == "narrator":
+            tts_narrator(text, out, voice or NARRATOR_VOICE, (rate or 100) / 100.0)
         elif eng == "pocket":
             sample = my_voice() if voice == "mine" else None
             tts_pocket(text, out, str(sample) if sample and sample.is_file() else (POCKET_VOICE if voice in (None, "mine") else voice), (rate or 100) / 100.0)
@@ -667,7 +751,7 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
         # silence was added after each to reach the length, so the narration stopped and started 11 times in a minute.
         # The whole script is now spoken in as few breaths as the engine allows, then cut only in its own pauses.
         rate = None
-        if b.get("voice_speed") and eng in ("kokoro", "edge", "pocket"):
+        if b.get("voice_speed") and eng in ("kokoro", "edge", "pocket", "narrator"):
             try:
                 rate = round(100 * max(0.8, min(1.25, float(b["voice_speed"]))))
                 speed = rate / 100.0
@@ -691,7 +775,7 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
             if abs(sum(vds) - want) > 0.05 * want:        # say's own pace differs a voice to a voice: one correction
                 rate = max(round(MAC_RATE * SLOWEST * 0.9), round(rate * sum(vds) / want))
                 vds = speak(rate)
-        elif eng in ("kokoro", "edge", "pocket") and (fit or b.get("voice_speed")):   # these take a speed: slower when short, a little faster when long
+        elif eng in ("kokoro", "edge", "pocket", "narrator") and (fit or b.get("voice_speed")):   # these take a speed: slower when short, a little faster when long
             total = LEAD_S + sum(vds) + len(scenes) * TAIL_S
             speed = round(max(SLOWEST + 0.05, min(1.12, total / fit if total > fit else sum(vds) / (fit * 0.9))), 2) if fit else 1.0
             if b.get("voice_speed"):        # the user's own pace for the narrator (0.8 slow to 1.25 fast) wins
@@ -1849,6 +1933,7 @@ def main(argv):
     sub.add_parser("demo")
     sub.add_parser("kokoro-setup")
     sub.add_parser("pocket-setup")
+    sub.add_parser("narrator-setup")
     sub.add_parser("three-setup")
     sub.add_parser("kit-setup")
     sub.add_parser("lib").add_argument("args", nargs="*")
@@ -1860,7 +1945,7 @@ def main(argv):
         sub.add_parser(name).add_argument("edit")
     v = sub.add_parser("voice")
     v.add_argument("edit")
-    v.add_argument("--engine", default="auto", choices=("auto", "eleven", "edge", "kokoro", "mac", "none"))
+    v.add_argument("--engine", default="auto", choices=("auto", "eleven", "edge", "kokoro", "narrator", "mac", "none"))
     v.add_argument("--voice")
     v.add_argument("--fit", type=float, help="seconds to reach: the voice slows a little, then each line gets air")
     m = sub.add_parser("music")
@@ -1884,6 +1969,8 @@ def main(argv):
         return cmd_like(a.edit, a.src, a.cookies_from_browser)
     if a.cmd == "kokoro-setup":
         return cmd_kokoro_setup()
+    if a.cmd == "narrator-setup":
+        return cmd_narrator_setup()
     if a.cmd == "pocket-setup":
         return cmd_pocket_setup()
     if a.cmd == "three-setup":

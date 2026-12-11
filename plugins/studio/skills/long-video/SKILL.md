@@ -37,7 +37,7 @@ Say every step in the editor too: `python3 "$R" EDIT status "Researching"`. The 
 
 `EDIT/brief.json`: `{"prompt", "minutes", "aspect": "16:9"|"9:16", "voice": true, "text", "music",
 "footage": {"youtube": true|false, "photos": true|false}, "own": "<a folder of the user's clips>"|null,
-"voice_engine": "kokoro"|"eleven"|"edge"|"pocket", "voice_id", "ai": true|false, "voiceover": "<the user's own recording>"|null}`.
+"voice_engine": "narrator"|"kokoro"|"eleven"|"edge"|"pocket", "voice_id", "ai": true|false, "voiceover": "<the user's own recording>"|null}`.
 `voice_engine` and `voice_id` are the narrator the user picked on the page: `voice` reads them itself. `visuals`:
 `auto` (you decide from the topic: write `direction/mode.json` BEFORE the script, by direction.md step 1), or the
 user's choice. `check` enforces it: `animated` (no footage or photos: one `motion` shot a line), `real` (only

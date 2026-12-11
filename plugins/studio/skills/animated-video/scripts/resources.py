@@ -40,9 +40,15 @@ PACKS = [
     {"id": "cutout", "name": "Thumbnail tools", "about": "The cut-out model and the headline font", "mb": 180, "base": False,
      "from": "IS-Net general (DIS, Apache-2.0) from the rembg project; Anton (SIL Open Font Licence) from Google Fonts",
      "ready": lambda: (home() / "models" / "isnet-general-use.onnx").is_file() and (home() / "fonts" / "Anton-Regular.ttf").is_file()},
-    {"id": "kokoro", "name": "Narrator voice", "about": "The free neural voice", "mb": 350, "base": True,
+    {"id": "kokoro", "name": "Kokoro voice", "about": "The small free voice, on any computer", "mb": 350, "base": True,
      "from": "Kokoro v1.0 (Apache-2.0) from the kokoro-onnx project",
-     "ready": lambda: (home() / "models" / "kokoro" / "kokoro-v1.0.onnx").is_file() and (home() / "models" / "kokoro" / "voices-v1.0.bin").is_file()},
+     # its packages too: the editor's Python is rebuilt by a fresh setup, and on 30 Nov that left the model files without them,
+     # so every video fell back to a worse voice while this pack still said Ready
+     "ready": lambda: (home() / "models" / "kokoro" / "kokoro-v1.0.onnx").is_file() and (home() / "models" / "kokoro" / "voices-v1.0.bin").is_file()
+     and (not (home() / "venv").is_dir() or all(_glob(f"venv/lib/python*/site-packages/{m}") or _glob(f"venv/Lib/site-packages/{m}") for m in ("kokoro_onnx", "soundfile", "edge_tts")))},
+    {"id": "narrator", "name": "Narrator voices", "about": "Ten natural narrators, on this Mac", "mb": 2000, "base": True, "arm": True,
+     "from": "ZONOS3-Mini by Zyphra (Apache-2.0) from Hugging Face, run with mlx-audio (MIT) from PyPI",
+     "ready": lambda: _glob("voice-mlx/hf/hub/models--mlx-community--ZONOS3-Mini/snapshots/*/model.safetensors") and _glob("voice-mlx/lib/python*/site-packages/mlx_audio")},
     {"id": "pocket", "name": "Studio voice", "about": "The voice that can copy your own", "mb": 960, "base": True,
      "from": "Pocket TTS by Kyutai (CC BY 4.0), from PyPI and Hugging Face",
      "ready": lambda: _glob("pocket/lib/python*/site-packages/pocket_tts") or (home() / "pocket" / "Lib" / "site-packages" / "pocket_tts").is_dir()},
@@ -71,6 +77,8 @@ PACKS = [
      "from": "CC0 recordings",
      "ready": lambda: (home() / "sfx" / "manifest.json").is_file()},
 ]
+import platform   # noqa: E402
+PACKS = [p for p in PACKS if not p.get("arm") or (sys.platform == "darwin" and platform.machine() == "arm64")]   # the Narrator voices need Apple silicon
 BY = {p["id"]: p for p in PACKS}
 
 
@@ -80,6 +88,7 @@ def command(pid):
             "cutout": [sys.executable, str(Path(__file__).resolve()), "cutout"],
             "kokoro": run + [str(HERE / "studio.py"), "kokoro-setup"],
             "pocket": run + [str(HERE / "studio.py"), "pocket-setup"],
+            "narrator": run + [str(HERE / "studio.py"), "narrator-setup"],
             "three": run + [str(HERE / "studio.py"), "three-setup"],
             "kit": run + [str(HERE / "studio.py"), "kit-setup"],
             "sfx": run + [str(LONG / "longvideo.py"), "sfx-setup"],

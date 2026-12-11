@@ -2,6 +2,24 @@
 
 What changed for every user, newest first.
 
+## studio 0.20.0 (this fork, 2026-12-11)
+
+- **A new look, in both themes.** Warm neutral surfaces separated by hairlines, one flat accent (vermilion) kept for
+  the one thing to press, headings in the system serif, small facts in mono. No gradients, glows, lifted cards or
+  blue. Home has a left edge: the question, the box, then the six formats as a numbered index. The splash, the
+  editor page, the mark and the app icon follow. The theme is `plugins/studio/theme/home.css` (tokens at the top).
+- **Narrator voices.** Ten natural voices that run on the Mac (ZONOS3-Mini, Apache 2.0, through mlx-audio, Apple
+  silicon): Rupert, Wyatt, Cillian, Thaddeus, Jett, Imogen, Savannah, Willow, and Arjun and Ananya in Hindi. Measured
+  on a 16 GB M4: 17 s of speech in under 4 s, about 3.5 GB of memory; a test paragraph transcribed back word for
+  word. Fetched once by setup (about 2 GB) into `~/.ai-video-editor/voice-mlx`. They are first in the voice picker
+  and what a video uses when none is chosen. Qwen3-TTS 1.7B was tried and left out: slower than real time, 7 GB.
+- **Why the voice had got worse, fixed.** A fresh setup on 30 Nov rebuilt the editor's Python without the Kokoro and
+  Microsoft voice packages; their pack still said Ready (it only looked for the model files), so videos fell to a
+  worse voice. The pack now checks its packages and reinstalls them. Kokoro's fallback voice is `af_heart` (graded A
+  on its model card; `bm_george` is a C).
+- **Splash:** the last row said "After this" on every start. It now says Ready once the downloads are there, and
+  "Downloads next" on a first run.
+
 ## studio 0.19.1 (this fork, 2026-12-11)
 
 - **The app can no longer be replaced by the original's update.** Inside the Mac app, Settings > Update ran the
