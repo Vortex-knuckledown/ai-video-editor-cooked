@@ -270,8 +270,9 @@ def note(text="", engine="html"):
     got = pick(text, engine) if text else []
     first = ""
     if got:
-        first = ("- **Read these first** (the skills in the craft library that fit this scene; read each file in full before you design, and "
-                 "take its techniques, numbers and structures):\n" +
+        first = ("- **Read these first, every time** (the skills in the craft library that fit this scene). Read each file in full before you "
+                 "design, take its techniques, numbers and structures, and write `skills-used.md` in your folder before your first render: one "
+                 "line a file, what you took from it and where it is in the scene. A scene with no `skills-used.md` is sent back:\n" +
                  "".join(f"  - {g['name']} ({g['repo']}): {g['desc'][:150]}\n    `{g['path']}`\n" for g in got))
     return first + (f"- **More craft, on this computer.** `{s['index']}` lists the skills of {s['projects']} open-source video projects (motion, explainers, "
             "editing, Shorts, story). Before you design, grep it for what this scene is and read the two or three skills that fit. Reference only: "

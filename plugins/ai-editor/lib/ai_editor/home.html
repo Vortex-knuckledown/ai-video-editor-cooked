@@ -1610,7 +1610,7 @@ function pickVoice(engine,id,preview){
 }
 function voiceSec(){
   if(!VO){loadVoices();return ''}
-  if(VO.loading)return `<div class="sec"><div class="h">Narrator</div><div class="muted">Loading the voices...</div></div>`;
+  if(VO.loading)return `<div class="sec"><div class="h">Voice actor</div><div class="muted">Loading the voices...</div></div>`;
   const ed=VO.edge||{ready:false,voices:[]},na=VO.narrator||{ready:false,voices:[]};   /* studio: the Narrator voices, on this Mac, come first when installed */
   nv.voice=nv.voice||(na.ready&&na.voices.length?{engine:'narrator',id:na.voices[0].id}:VO.eleven.ready&&VO.eleven.voices.length?{engine:'eleven',id:VO.eleven.voices[0].id}:ed.ready&&ed.voices.length?{engine:'edge',id:ed.voices[0].id}:{engine:'kokoro',id:'af_heart'});
   nv.vtab=nv.vtab||(na.ready&&na.voices.length?'narrator':VO.eleven.ready&&VO.eleven.voices.length?'eleven':ed.ready?'edge':'kokoro');
@@ -1621,7 +1621,7 @@ function voiceSec(){
   const groups=['Yours','American · man','American · woman','British · man','British · woman','Irish · man','Announcer · man','Energetic · man','Soft · woman','Hindi · man','Hindi · woman','Indian · man','Indian · woman','Australian · man','Australian · woman'].map(g=>[g,src.voices.filter(v=>v.desc===g)]).filter(x=>x[1].length);
   const body=tab==='eleven'?(el.voices.length?`<div class="row" style="flex-wrap:wrap;gap:8px">${el.voices.map(v=>pill('eleven',v)).join('')}</div>`:`<div class="muted">${esc(el.msg||'No voices in your ElevenLabs account yet.')}</div>`)
     :groups.map(([g,vs])=>`<div class="muted" style="font-size:12px;margin-top:2px">${g}</div><div class="row" style="flex-wrap:wrap;gap:8px">${vs.map(v=>pill(eng,v)).join('')}</div>`).join('');
-  return `<div class="sec"><div class="between"><span class="h">Narrator</span><div class="row" style="gap:6px">${na.ready?`<button class="pill ${tab==='narrator'?'on':''}" onclick="nv.vtab='narrator';render()">Natural</button>`:''}${ed.ready?`<button class="pill ${tab==='edge'?'on':''}" onclick="nv.vtab='edge';render()">Microsoft</button>`:''}${pk.ready?`<button class="pill ${tab==='pocket'?'on':''}" onclick="nv.vtab='pocket';render()">Studio</button>`:''}<button class="pill ${tab==='kokoro'?'on':''}" onclick="nv.vtab='kokoro';render()">Offline</button><button class="pill ${tab==='eleven'?'on':''}" onclick="nv.vtab='eleven';render()">ElevenLabs</button></div></div>
+  return `<div class="sec"><div class="between"><span class="h">Voice actor</span><div class="row" style="gap:6px">${na.ready?`<button class="pill ${tab==='narrator'?'on':''}" onclick="nv.vtab='narrator';render()">Natural</button>`:''}${ed.ready?`<button class="pill ${tab==='edge'?'on':''}" onclick="nv.vtab='edge';render()">Microsoft</button>`:''}${pk.ready?`<button class="pill ${tab==='pocket'?'on':''}" onclick="nv.vtab='pocket';render()">Studio</button>`:''}<button class="pill ${tab==='kokoro'?'on':''}" onclick="nv.vtab='kokoro';render()">Offline</button><button class="pill ${tab==='eleven'?'on':''}" onclick="nv.vtab='eleven';render()">ElevenLabs</button></div></div>
     ${tab==='eleven'&&!el.ready?`<div class="sub" style="font-size:13px;line-height:19px">The most natural voices, from your own ElevenLabs account (paid to ElevenLabs). <button class="hlink" style="font-size:13px" onclick="rgo('settings')">Connect it in Settings</button>, then pick a voice here.</div>`:body}
     <div class="muted faint" style="line-height:18px">${tab==='narrator'?`Click a voice to hear it. The most natural voices that run on this Mac: offline, free, nothing sent anywhere. Pace: ${[[0.92,'Slower'],[1,'Normal'],[1.08,'Faster']].map(([v,n])=>`<button class="hlink" style="font-size:12px;${(nv.pace||1)===v?'font-weight:700':''}" onclick="nv.pace=${v};render()">${n}</button>`).join(' · ')}`:tab==='edge'?'Click a voice to hear it. Free Microsoft voices: your script\'s words are sent to Microsoft to be spoken, so they need the internet.':tab==='pocket'?`Click a voice to hear it. Studio voices run on your computer, offline, and cost nothing. Pace: ${[[0.9,'Slower'],[1,'Normal'],[1.1,'Faster']].map(([v,n])=>`<button class="hlink" style="font-size:12px;${(nv.pace||1)===v?'font-weight:700':''}" onclick="nv.pace=${v};render()">${n}</button>`).join(' · ')}`:tab==='kokoro'?(ko.ready?'Click a voice to hear it. These run on your computer, offline, and cost nothing.':'These install on your first video (a 350 MB download, once).'):el.ready?'Click a voice to hear its sample. Each video uses your ElevenLabs plan.':''}</div></div>`;
 }
@@ -1634,6 +1634,7 @@ function longSide(){
     <div class="sec"><div class="between"><span class="h">Long video</span><button class="hlink" style="font-size:13px" onclick="nv.long=null;render()">Close</button></div>
       <div class="sub">Say what the video is about. Claude researches it, writes the script for you to approve, records the voice and edits the whole video.</div>
       <textarea id="slong" class="input" style="min-height:110px;padding:10px;font-family:inherit;resize:vertical" placeholder="For example: why honey never spoils, for a curious general audience, calm documentary tone" oninput="nv.long.text=this.value;longReady()">${esc(P.text)}</textarea></div>
+    ${P.voiceover.trim()?'':voiceSec()}
     <div class="sec"><div class="h">Length</div><div class="row">${[2,3,5,8,10,15].map(n=>`<button class="pill ${P.minutes===n?'on':''}" onclick="nv.long.minutes=${n};render()">${n} min</button>`).join('')}</div>
       <div class="muted faint" style="line-height:18px">About ${P.minutes*4} minutes to make and ${P.minutes*2} to render.</div></div>
     <div class="sec"><div class="h">Shape</div><div class="row">${[['16:9','Wide · 16:9'],['9:16','Tall · 9:16']].map(([a,t])=>`<button class="pill ${P.shape===a?'on':''}" onclick="nv.long.shape='${a}';render()">${t}</button>`).join('')}</div></div>
@@ -1652,7 +1653,6 @@ function longSide(){
       ${tick('caption','Captions','Every word, as it is said.')}
       ${tick('music','Music and sound','A real track chosen for this video, kept quiet under the voice, and a sound where something lands.')}
 </div></div>
-    ${P.voiceover.trim()?'':voiceSec()}
     <div class="sec"><div class="h">Your own voiceover <span class="muted">(optional)</span></div>
       <input class="input" style="height:38px;min-height:38px;padding:0 10px;font-family:inherit" placeholder="A recording's path, like ~/Desktop/voiceover.m4a" value="${esc(P.voiceover)}" oninput="nv.long.voiceover=this.value;longReady()" onchange="render()">
       <div class="muted faint" style="line-height:18px">Record yourself reading your script and put the file's path here. The video is cut to your words, so no script is written and no AI voice is used.</div></div>
@@ -1678,15 +1678,17 @@ function promptSide(){
     <div class="sec"><div class="between"><span class="h">Create from a prompt</span><button class="hlink" style="font-size:13px" onclick="nv.prompt=null;render()">Close</button></div>
       <div class="sub">Say what the video is about. Claude writes a script in scenes, animates every scene and puts it in the editor.</div>
       <textarea id="sprompt" class="input" style="min-height:110px;padding:10px;font-family:inherit;resize:vertical" placeholder="For example: a 30 second explainer on how a black hole forms, for curious teenagers" oninput="nv.prompt.text=this.value;promptReady()">${esc(P.text)}</textarea></div>
+    ${P.voice?voiceSec():''/* fork: the voice actor is the second thing on the form, not the last */}
+    <div class="sec"><div class="h">Style</div><div class="row">${[['3d','3D'],['2d','Flat 2D'],['auto','Let Claude pick']].map(([a,t])=>`<button class="pill ${(P.style||'3d')===a?'on':''}" onclick="nv.prompt.style='${a}';render()">${t}</button>`).join('')}</div>
+      <div class="muted faint" style="line-height:18px">${(P.style||'3d')==='3d'?'Lit 3D scenes built from the Library\'s worlds, characters and props. Takes longer to make.':(P.style||'3d')==='2d'?'Flat drawn graphics and charts. Quicker.':'Claude picks what suits the topic.'}</div></div>
     <div class="sec"><div class="h">A video to copy the look of <span class="muted">(optional)</span></div>
       <textarea class="input" style="min-height:54px;padding:10px;font-family:inherit;resize:vertical" placeholder="Paste links, one a line. Only their style is measured, never their footage." oninput="nv.prompt.refs=this.value">${esc(P.refs)}</textarea></div>
     <div class="sec"><div class="h">Shape</div><div class="row">${[['9:16','Tall · 9:16'],['16:9','Wide · 16:9']].map(([a,t])=>`<button class="pill ${aspectOf()===a?'on':''}" onclick="nv.aspect='${a}';nv.aspectSet=1;render()">${t}</button>`).join('')}</div></div>
     <div class="sec"><div class="h">Length</div><div class="row">${[15,30,60,90,180,300].map(n=>`<button class="pill ${P.length===n?'on':''}" onclick="nv.prompt.length=${n};render()">${n} s</button>`).join('')}</div></div>
     <div class="sec"><div class="h">Include</div><div style="display:flex;flex-direction:column;gap:8px">
-      ${tick('voice','AI voiceover','The narrator you pick below.')}
+      ${tick('voice','AI voiceover','The voice actor you pick above.')}
       ${tick('caption','On-screen text','Word-timed captions of what is said.')}
       ${tick('music','Music','Made for this video, so nothing to licence. It dips under the voice.')}</div></div>
-    ${P.voice?voiceSec():''}
     ${P.msg?`<div class="sec"><div class="msg bad">${CROSS}<span>${esc(P.msg)}</span></div></div>`:''}
     <div class="sec stick" style="margin-top:auto;padding:18px 24px 22px"><div class="between"><span class="sub" style="font-size:13px">${aspectOf()==='9:16'?'Tall':'Wide'} ${aspectOf()} · ${P.length} s · ${['voice','caption','music'].filter(k=>P[k]).map(k=>({voice:'Voice',caption:'Text',music:'Music'})[k]).join(', ')||'Pick at least one'}</span></div>
       <button class="go" id="make" ${ok?'':'disabled'} onclick="makeAnimated()">Make my video</button>
@@ -1695,7 +1697,7 @@ function promptSide(){
 function promptReady(){const P=nv.prompt,b=$('#make');if(b)b.disabled=!(P.text.trim().length>=8&&(P.voice||P.caption||P.music))}
 async function makeAnimated(){
   const P=nv.prompt,b=$('#make');if(b)b.disabled=true;
-  const r=await post('/job',{type:'animated',prompt:P.text,refs:P.refs.split(/\s+/).filter(u=>/^https?:\/\//.test(u)),aspect:aspectOf(),length:P.length,voice:!!P.voice,text:!!P.caption,music:!!P.music,...voiceBody()});
+  const r=await post('/job',{type:'animated',style:P.style||'3d',prompt:P.text,refs:P.refs.split(/\s+/).filter(u=>/^https?:\/\//.test(u)),aspect:aspectOf(),length:P.length,voice:!!P.voice,text:!!P.caption,music:!!P.music,...voiceBody()});
   if(!r._ok){nv.prompt.msg=r.msg||r.error||'That did not work.';render();return}
   nv.prompt=null;await load();toEditor(r);
 }

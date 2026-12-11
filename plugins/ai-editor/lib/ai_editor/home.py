@@ -3530,7 +3530,7 @@ def make_handler(token):
             if like and b.get("aspect") not in ("9:16", "16:9"):
                 aspect = "auto"   # the liked video's own shape; the placeholder is tall until it is measured
             edit = new_edit(Path(d["root"]), " ".join(prompt.split()[:6]) or ("like a video" if like else "animated"))
-            brief = {"prompt": prompt, "refs": refs, "aspect": aspect, "length": length, **opts, **({"like": like} if like else {}), **voice_of(b), "research": True}   # studio: researched first, a thread and sounds asked for (studio.check_scenes)
+            brief = {"prompt": prompt, "refs": refs, "aspect": aspect, "length": length, **opts, **({"like": like} if like else {}), **voice_of(b), "research": True, **({"style": b["style"]} if b.get("style") in ("3d", "2d") else {})}   # studio: researched first, a thread and sounds asked for (studio.check_scenes)
             (edit / "brief.json").write_text(json.dumps(brief, indent=1), encoding="utf-8")
             w, h = (1920, 1080) if aspect == "16:9" else (1080, 1920)
             ph = edit / "placeholder.mp4"

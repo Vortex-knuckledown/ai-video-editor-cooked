@@ -278,6 +278,18 @@ def check_scenes(edit):
         if not sc.get("style3d") and len(" ".join(str(sc.get("thread") or "").split())) < 40:
             errs.append("scenes.json has no \"thread\": what stays the same in every scene (the one object the video follows and exactly how it "
                         "is drawn: flat or 3D, its colours, its scale), in a sentence or two. Every scene is built alone from it")
+        if b.get("style") == "3d" and not sc.get("style3d"):
+            errs.append("the user picked 3D on the form: write a 3D script (references/worlds.md): \"style3d\": true, 2 to 6 \"worlds\" from the "
+                        "Library (`lib list`), a \"world\" on every scene, and a \"hud\"")
+        if b.get("style") == "2d" and sc.get("style3d"):
+            errs.append("the user picked flat 2D on the form: no \"style3d\" and no worlds")
+        cr = Path(edit) / "critique.md"
+        if not errs and not (cr.is_file() and re.search(r"^verdict:\s*pass\b", cr.read_text(encoding="utf-8"), re.I | re.M)
+                             and cr.stat().st_mtime >= (Path(edit) / "scenes.json").stat().st_mtime - 2):
+            errs.append("no passing critique.md for this draft: give a FRESH agent only the `say` lines in order and the critic's rubric in "
+                        "long-video/references/story.md (step 3a); it writes critique.md with a mark out of 5 for each rubric line, the weakest lines "
+                        "quoted with a better version, ending `verdict: pass` (every mark 4 or 5) or `verdict: rewrite`. Rewrite until it passes; "
+                        "a script the critic has not passed is never shown to the user")
         if sc.get("sounds") is not False and not any(isinstance(x, dict) and x.get("sounds") for x in sc["scenes"]):
             errs.append("no scene has \"sounds\": name what is heard where something on screen makes a sound "
                         "([{\"what\": \"coins dropping\", \"on\": \"<the word it lands on>\", \"level\": \"hit\"}], or \"under\" for rain, a crowd, a room), "
@@ -449,9 +461,35 @@ def my_voice():
     return pocket_py().parents[2] / "voices" / "mine.wav"
 
 
+_SAY1 = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_SAY10 = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def _two(n):
+    return _SAY1[n] if n < 20 else _SAY10[n // 10 - 2] + ("-" + _SAY1[n % 10] if n % 10 else "")
+
+
+def say_years(text):
+    """A year as a voice says it: 1964 -> "nineteen sixty-four". Measured: the Narrator voice read "In 1964" as "in one ten
+    thousand nine hundred sixty". Only a bare four-digit number from 1100 to 2099 that is not money, a percentage, a
+    measurement or part of a longer number."""
+    def year(m):
+        n = int(m.group(0))
+        hi, lo = divmod(n, 100)
+        if not 1100 <= n <= 2099:
+            return m.group(0)
+        if lo == 0:
+            return "two thousand" if n == 2000 else _two(hi) + " hundred"
+        if 2001 <= n <= 2009:
+            return "two thousand " + _SAY1[lo]
+        return _two(hi) + " " + ("oh-" + _SAY1[lo] if lo < 10 else _two(lo))
+    return re.sub(r"(?<![\w$£€.,])\d{4}(?![\w%]|[.,]\d|\s*(?:percent|dollars|euros|pounds|people|years|km|kg|m\b|miles|metres|meters|feet|times|x\b))", year, str(text))
+
+
 def pronounce(text):
     """The text as it should be SPOKEN: ~/.ai-video-editor/pronounce.json maps a word or name to how to say it
     ({"Kyutai": "cue tie", "GIF": "jif"}). Whole words, any case. The script and the captions keep the real spelling."""
+    text = say_years(text)
     try:
         m = json.loads((pocket_py().parents[2] / "pronounce.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -957,6 +995,33 @@ def join_voice(edit, tm):
 
 
 # ---------------------------------------------------------------- the words on screen
+def script_words(script, heard):
+    """The SCRIPT's words with the times the voice said them: [(word, start, end)]. The transcription gives the timing
+    only: what it heard is not what is shown (it wrote "In 1 Ten thousand nine hundred sixty f - For scientists" for
+    "In 1964, scientists", and "Petricor" for "petrichor"). Words both agree on keep their own time; a stretch they
+    differ on is shared out over the time the voice took for it."""
+    import difflib
+    if not heard:
+        return []
+    if not script:
+        return [(w["text"].strip(), w["start"], w["end"]) for w in heard]
+    key = lambda t: re.sub(r"[^a-z0-9]", "", str(t).lower())       # noqa: E731
+    a, b = [key(w) for w in script], [key(w["text"]) for w in heard]
+    out = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            out += [(script[i], heard[j]["start"], heard[j]["end"]) for i, j in zip(range(i1, i2), range(j1, j2))]
+            continue
+        if i2 == i1:
+            continue                                         # the voice added a sound the script does not have: not shown
+        t0 = heard[j1]["start"] if j2 > j1 else (out[-1][2] if out else heard[0]["start"])
+        t1 = heard[j2 - 1]["end"] if j2 > j1 else (heard[j2]["start"] if j2 < len(heard) else heard[-1]["end"])
+        t1 = max(t1, t0 + 0.08 * (i2 - i1))
+        step = (t1 - t0) / (i2 - i1)
+        out += [(script[i], t0 + k * step, t0 + (k + 1) * step) for k, i in enumerate(range(i1, i2))]
+    return out
+
+
 def cmd_words(edit):
     """words.json, [{"w", "start", "end"}] on the video's clock, for the captions and each clip's WORDS."""
     edit = Path(edit)
@@ -977,10 +1042,10 @@ def cmd_words(edit):
                 print(r.stdout[-800:] + r.stderr[-800:])
                 sys.exit("ERROR: the voice did not transcribe. Run the setup skill (the transcription model).")
             end = row["start"] + row["dur"] - 0.05
-            for w in jload(raw):
-                if w.get("type", "word") == "word" and w["text"].strip():
-                    a = min(end - 0.1, row["vo_at"] + w["start"])
-                    words.append({"w": w["text"].strip(), "start": round(a, 3), "end": round(min(end, max(a + 0.08, row["vo_at"] + w["end"])), 3)})
+            heard = [w for w in jload(raw) if w.get("type", "word") == "word" and w["text"].strip()]
+            for txt, st, en in script_words(words_in(scenes[row["id"]].get("say")), heard):
+                a = min(end - 0.1, row["vo_at"] + st)
+                words.append({"w": txt, "start": round(a, 3), "end": round(min(end, max(a + 0.08, row["vo_at"] + en)), 3)})
     else:
         words = []
         for r in tm["scenes"]:

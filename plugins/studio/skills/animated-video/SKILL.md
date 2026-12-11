@@ -110,7 +110,7 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
 - About one scene per 4-6 s of the asked length. Each `say` is one sentence of at most 16 words (a voice reads about
   2.6 words a second); longer: split it into two scenes. The first scene hooks in its first second with a question
   or a surprising claim; the last lands the one idea the viewer keeps.
-- **A video of 60 s or more is also shaped** by `${CLAUDE_SKILL_DIR}/../long-video/references/story.md`, step 3: a hook that
+- **Every script is shaped and then marked by a critic**, by `${CLAUDE_SKILL_DIR}/../long-video/references/story.md`, step 3: a hook that
   talks to the viewer, an intro that says why it matters and what they will know by the end, a story in 3 to 5 parts
   each holding something real from the research (a name, a date, a number, a moment), and an ending that returns to
   the opening and answers it. Sentences lead into each other like someone telling it; the narration is recorded as
@@ -126,7 +126,10 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
 - Facts must be true. Unsure of a fact: leave it out or say it less precisely. No names of real people unless the
   user's prompt names them.
 
-`python3 "$PY" "$T" check-scenes EDIT` prints each scene with its length; fix every FIX line.
+`python3 "$PY" "$T" check-scenes EDIT` prints each scene with its length; fix every FIX line. The brief's `style` is the
+user's pick on the form: `3d` means a 3D video (below), `2d` flat graphics; unset, choose what suits the topic. When
+a scene's agent is back, its folder must hold `skills-used.md` (what it took from the skills its brief named): send
+back a scene without one.
 
 Show the script on the page: one AskUserQuestion call, the question listing each scene as `1. <say>` (or its text),
 options "Looks good, make it" (recommended), "Change it" (the user types what). On a change, edit scenes.json and

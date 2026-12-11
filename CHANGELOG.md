@@ -2,6 +2,21 @@
 
 What changed for every user, newest first.
 
+## studio 0.24.1 (this fork, 2026-12-11)
+
+- **The voice actor is the second thing on the form**, right under what the video is about, on both "Create from a
+  prompt" and "Long video". It was the last section, below the fold, where it was not found.
+- **3D or flat 2D is your pick** on "Create from a prompt" (3D first). A script that does not match it is refused.
+- **Every script is marked by a critic before you see it**, whatever its length: a fresh reader marks the lines
+  against the story rubric (the hook, one question, told not listed, said not written, the ending) and the script is
+  rewritten until it passes. Before, only videos of a minute or more were.
+- **A year is said as a year.** The Narrator voice read "In 1964" as "one ten thousand nine hundred sixty"; years are
+  now spoken as "nineteen sixty-four".
+- **Captions show the script's words**, timed by the voice. They showed what the transcriber heard ("Petricor",
+  "In 1 Ten").
+- **Scene builders record the skills they used**: each scene's folder holds `skills-used.md`, what it took from the
+  craft library skills its brief named, or the scene is sent back.
+
 ## studio 0.24.0 (this fork, 2026-12-11)
 
 - **No background music unless you ask for it.** Music was ticked by default on every form and laid under every
