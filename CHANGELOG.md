@@ -23,6 +23,9 @@ What changed for every user, newest first.
 - **Thumbnails: six layouts instead of three** (subject left or right, whole frame, a band along the foot, type
   alone, a split of two moments), tall covers for vertical videos, frames taken from the video before its captions
   were drawn on, and the corner where YouTube shows the length kept clear.
+- Found by making a test video: a long video's thumbnails and kit are made as soon as its preview is in the
+  editor, not left for the final render; a thumbnail with no words keeps its whole picture; the kit's file names
+  the video's full folder.
 - Not in this version: uploading and scheduling, generated thumbnail images, a channel page. Stream clips keep
   their own cover and caption for each clip and do not use the Publish page.
 

@@ -219,8 +219,10 @@ a time): for each row it searches, pastes the URL and the sentence that supports
 Build with what is found (animated graphics not built yet show their simple fallback), render a draft
 (`studio.py render EDIT --draft`), and put it in the editor:
 `review.py EDIT round --video EDIT/render.mp4 --stage edit --note "Preview: check the pictures and the sound, then
-approve for the final render."` Wait for the notes. Only on approval: build the animated graphics and charts, render
-in full (4K if asked), run `qa`, and hand over with the thumbnails and the kit. Notes on a preview are cheap to act
+approve for the final render."` As soon as the preview is in the editor, make the package (the publish skill from
+its step 2: the thumbnails and the kit), so the Publish page is complete while the user watches; a thumbnail is
+made again only if its moment of the video changes. Then wait for the notes. Only on approval: build the animated
+graphics and charts, render in full (4K if asked), run `qa`, and hand over. Notes on a preview are cheap to act
 on; notes on a final render cost the whole render again.
 
 ## 6. Sound

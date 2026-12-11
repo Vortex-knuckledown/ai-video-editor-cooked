@@ -227,8 +227,8 @@ EDIT`: `FIX` for a black or empty frame, `EDIT/sheets/qa-N.jpg` with every shot'
 python3 "$R" EDIT round --video EDIT/render.mp4 --stage edit
 ```
 
-Then the package, by the `../publish` skill from its step 2 (thumbnails made and looked at, `kit.json` finished,
-`kit EDIT` and `check` until no `FIX`). Then `status longvideo --result ... --done`, `python3 "$R" EDIT wait` in the
+The package is made by the `../publish` skill from its step 2 as soon as the first render (the preview) is in the
+editor, thumbnails included, never left for the final render. Then `status longvideo --result ... --done`, `python3 "$R" EDIT wait` in the
 background, and one line on the page: the video is in the editor, its titles, thumbnails and kit on its Publish page.
 
 On notes (`SEND`): each note has a time; `EDIT/timing.json` says which line it falls in, and that line's shots share

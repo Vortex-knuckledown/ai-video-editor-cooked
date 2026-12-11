@@ -171,11 +171,13 @@ def make(frame, words, out, layout="right", accent="#4D8DFF", mark=None, second=
         im = Image.new("RGB", (W, H), GROUND)
         if layout == "frame":
             bg = ImageEnhance.Contrast(cover(src, (W, H), 0.86)).enhance(1.1)
-            shade = Image.new("L", (W, H), 0)
-            ImageDraw.Draw(shade).rectangle((0, 0, int(W * 0.62), H), fill=205)
-            shade = shade.filter(ImageFilter.GaussianBlur(170))
-            im = Image.composite(Image.new("RGB", (W, H), GROUND), bg, shade)
-            draw_words(im, words, (56, 70, int(W * 0.6), H - 70), acc, mark)
+            im = bg
+            if has:      # the left is darkened only to carry words: a picture with none is kept whole
+                shade = Image.new("L", (W, H), 0)
+                ImageDraw.Draw(shade).rectangle((0, 0, int(W * 0.62), H), fill=205)
+                shade = shade.filter(ImageFilter.GaussianBlur(170))
+                im = Image.composite(Image.new("RGB", (W, H), GROUND), bg, shade)
+                draw_words(im, words, (56, 70, int(W * 0.6), H - 70), acc, mark)
         elif layout == "band":
             im = ImageEnhance.Contrast(cover(src, (W, H))).enhance(1.08)
             top = int(H * 0.72)
@@ -238,6 +240,8 @@ def demo():
         for lay, want in (("band", "band"), ("type", "type"), ("split", "split"), ("nope", "frame")):
             assert make(im, "time stops now", Path(t) / f"{lay}.jpg", layout=lay, mark="STOPS", second=two) == want, lay
             assert Image.open(Path(t) / f"{lay}.jpg").size == (W, H) and (Path(t) / f"{lay}.jpg").stat().st_size < 2_000_000
+        make(im, "", Path(t) / "plain.jpg", layout="frame")      # no words: the left of the picture is not darkened
+        assert sum(Image.open(Path(t) / "plain.jpg").convert("RGB").getpixel((40, 180))) > sum(Image.open(Path(t) / "a.jpg").convert("RGB").getpixel((40, 180))) + 60
         assert make(im, "", Path(t) / "b.jpg", layout="band") == "frame" and make(im, "x", Path(t) / "s.jpg", layout="split") == "frame"
         assert make(im, "tall one", Path(t) / "v.jpg", layout="type", size=(1080, 1920)) == "type"
         assert Image.open(Path(t) / "v.jpg").size == (1080, 1920) and (W, H) == (1280, 720)

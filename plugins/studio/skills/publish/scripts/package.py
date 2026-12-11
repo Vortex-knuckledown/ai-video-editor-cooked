@@ -432,7 +432,7 @@ def full_description(kit, edit):
 
 def state(edit):
     """Everything the app's Publish view shows, and what is still missing."""
-    edit = Path(edit)
+    edit = Path(edit).resolve()      # the skills run it with a path relative to the library; the kit's file names the real folder
     kit, idea, thumb = jload(edit / "kit.json") or {}, jload(edit / "idea.json") or {}, jload(edit / "thumb.json") or {}
     ex = edit / "exports"
     thumbs = sorted(f.name for f in ex.glob("thumbnail-*.jpg")) if ex.is_dir() else []
