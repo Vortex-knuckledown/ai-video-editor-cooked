@@ -1600,7 +1600,12 @@ let VO=null,VOA=null;
 async function loadVoices(){if(VO)return;VO={loading:1};try{VO=await (await fetch('/studio/voices')).json()}catch(e){VO={kokoro:{ready:false,voices:[]},eleven:{ready:false,voices:[]}}}render()}
 function pickVoice(engine,id,preview){
   nv.voice={engine,id};
-  try{if(VOA)VOA.pause();VOA=new Audio(engine==='eleven'?preview:'/studio/voice/preview?engine='+engine+'&id='+encodeURIComponent(id));VOA.play().catch(()=>{})}catch(e){}
+  // fork: the sample is fetched by the page (which is signed in) and played from memory. Given the address, the Mac app's
+  // media player asks for it itself, without the page's cookie and in byte ranges, and the server refuses: no sound, no error.
+  try{if(VOA)VOA.pause();const a=VOA=new Audio(),bad=()=>{if(VOA===a)toast('That voice sample could not be played.')};
+    if(engine==='eleven'){a.src=preview;a.play().catch(bad)}
+    else fetch('/studio/voice/preview?engine='+engine+'&id='+encodeURIComponent(id),{credentials:'same-origin'}).then(r=>r.ok?r.blob():Promise.reject(r.status))
+      .then(b=>{if(VOA!==a)return;a.src=URL.createObjectURL(b);return a.play()}).catch(bad)}catch(e){}
   render();
 }
 function voiceSec(){

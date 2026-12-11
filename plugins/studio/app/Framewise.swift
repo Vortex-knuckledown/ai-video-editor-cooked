@@ -129,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let cfg = WKWebViewConfiguration()
         cfg.userContentController.add(self, name: "app")
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = true
+        cfg.mediaTypesRequiringUserActionForPlayback = []      // a voice sample plays when its row is pressed, after the page has fetched it
         // tells the page it is inside the app: it leaves room for the window buttons and stops behaving like a web page
         cfg.userContentController.addUserScript(WKUserScript(source: "window.FW_APP=true;document.addEventListener('DOMContentLoaded',function(){document.body.classList.add('fw-app')});",
                                                              injectionTime: .atDocumentStart, forMainFrameOnly: true))

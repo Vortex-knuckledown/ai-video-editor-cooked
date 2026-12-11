@@ -2,6 +2,14 @@
 
 What changed for every user, newest first.
 
+## studio 0.22.1 (this fork, 2026-12-11)
+
+- **Voice samples play in the app.** Pressing a voice in the picker did nothing in the Mac app: the app's media
+  player asked for the sample itself, without the page's sign-in and in byte ranges, and the server refused. The
+  page now fetches the sample and plays it from memory, and says so when a sample cannot be played instead of
+  staying silent. The voices themselves were recording correctly all along.
+- The Studio voice can be named on the command line (`voice --engine pocket`).
+
 ## studio 0.22.0 (this fork, 2026-12-11)
 
 - **Scenes written in Remotion.** The final render already went through Remotion; now a scene's own picture can be

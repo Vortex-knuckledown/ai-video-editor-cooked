@@ -1955,7 +1955,7 @@ def main(argv):
         sub.add_parser(name).add_argument("edit")
     v = sub.add_parser("voice")
     v.add_argument("edit")
-    v.add_argument("--engine", default="auto", choices=("auto", "eleven", "edge", "kokoro", "narrator", "mac", "none"))
+    v.add_argument("--engine", default="auto", choices=("auto", "eleven", "edge", "kokoro", "narrator", "pocket", "mac", "none"))
     v.add_argument("--voice")
     v.add_argument("--fit", type=float, help="seconds to reach: the voice slows a little, then each line gets air")
     m = sub.add_parser("music")
