@@ -340,6 +340,73 @@ def studio_revive(force=False, launch=None, live=None):
     return ids
 
 
+_PKG = {}
+
+
+def studio_package():
+    """studio: the publish skill's package.py, loaded once: one set of checks for the skills and for the Publish page."""
+    if "m" not in _PKG:
+        f = studio_script("publish", "package.py")
+        m = None
+        if f:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("studio_package", f)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+        _PKG["m"] = m
+    return _PKG["m"]
+
+
+def studio_publish(d, jobs=None):
+    """studio: a video's publishing package for its Publish page: the titles, thumbnails, description, tags, what is
+    still missing, and whether Claude is making it now."""
+    pk = studio_package()
+    if not pk:
+        return {"ok": False}
+    st = pk.state(d)
+    job = next((j for j in reversed(read()["jobs"] if jobs is None else jobs) if j["type"] == "publish" and (j.get("args") or {}).get("edit") == str(d)), None)
+    st.update(ok=True, running=bool(job and job["state"] in ("queued", "taken")), auto=bool(read().get("autopublish", True)),
+              step=((job or {}).get("steps") or [{}])[-1].get("text") if job else None,
+              failed=(job or {}).get("error") if job and job["state"] == "failed" and not st["has"] else None)
+    return st
+
+
+_AUTOPUB_AT = [0.0]
+
+
+def studio_autopublish(force=False, launch=None, now=time.time):
+    """studio: a finished edit of the user's own footage gets its publishing package without being asked (the videos made
+    from a prompt make theirs as their last step). One job a video, only for an edit finished in the last two days
+    that has a finished file and no kit yet, and only while Settings, Publishing has it switched on. The ids started."""
+    if not force and (not STUDIO_AUTO or now() - _AUTOPUB_AT[0] < 60):
+        return []
+    _AUTOPUB_AT[0] = now()
+    pk = studio_package()
+    if not pk or not read().get("autopublish", True):
+        return []
+    if not force:
+        import launcher
+        if not launcher.hidden():
+            return []
+
+    def mark(d):
+        out, busy = [], {(j.get("args") or {}).get("edit") for j in d["jobs"] if j["type"] == "publish"}
+        for j in list(d["jobs"]):
+            ed = (j.get("args") or {}).get("edit") if isinstance(j.get("args"), dict) else None
+            if j["type"] != "video" or j["state"] != "done" or not ed or ed in busy or now() - (j.get("finished") or 0) > 2 * 86400:
+                continue
+            e = Path(str(ed))
+            if not e.is_dir() or (e / "kit.json").exists() or pk.video_of(e) is None:
+                continue
+            busy.add(ed)
+            out.append(queue(d, "publish", {"edit": str(e)})["id"])
+        return out
+    ids = update(mark)
+    for jid in ids:
+        (launch or claude_for)(jid)
+    return ids
+
+
 _ACCESS = {"state": "wait", "root": ""}   # studio: can the videos folder be read yet
 _STUCK = {}   # studio: /state and /library requests in flight, id -> when each began
 
@@ -582,7 +649,7 @@ def stream_clips(edit):
         return 0
 
 
-JOBS = ("teardown", "skill", "video", "modal", "modal-test", "setup", "style-change", "update", "skill-change", "skill-new", "animated", "streamclips", "subtitles", "longvideo", "ugc", "viewertest")   # studio: "animated" is Create from a prompt, "streamclips" Clip a stream
+JOBS = ("teardown", "skill", "video", "modal", "modal-test", "setup", "style-change", "update", "skill-change", "skill-new", "animated", "streamclips", "subtitles", "longvideo", "ugc", "viewertest", "publish")   # studio: "animated" is Create from a prompt, "streamclips" Clip a stream
 TAKE = ("captions", "pace", "graphics", "sound")          # the page's parts; editplan.py --take names
 # The page's "graphics" box is her visuals as a whole: what she shows, how it moves in and where it sits.
 EDITPLAN_PARTS = {"graphics": ("graphics", "entrances", "layout")}
@@ -2255,6 +2322,8 @@ def job_line_of(j, root):
         return f"JOB subtitles edit={a['edit']} langs={a['langs']} root={root}"
     if j["type"] == "viewertest":   # studio: the studio plugin's viewer-test skill takes it
         return f"JOB viewertest edit={a['edit']} root={root}"
+    if j["type"] == "publish":   # studio: the studio plugin's publish skill takes it
+        return f"JOB publish edit={a['edit']} root={root}"
     if j["type"] == "skill-change":
         return f"JOB skill-change {a['skill']} path={a['path']} text={a['text']}"
     if j["type"] == "skill-new":
@@ -2640,6 +2709,8 @@ def make_handler(token):
             if path in ("/state", "/library"):   # studio: so the access check can see one that is stuck
                 _STUCK[id(self)] = time.time()
             if path == "/state":
+                studio_autopublish()   # studio: an own-footage edit that just finished gets its publishing package
+            if path == "/state":
                 studio_revive()   # fork: a build whose Claude is gone is picked up again (checked once a minute)
                 d = read()
                 d["listening"], d["keys"], d["theme"] = listening(), key_rows(d), theme()
@@ -2685,6 +2756,7 @@ def make_handler(token):
                     v["clips"] = stream_clips(v["dir"])   # studio: a Clip a stream video's finished clips, for Export all
                     v["long"] = (Path(v["dir"]) / "render.mp4").is_file() and (Path(v["dir"]) / "shots.json").is_file()   # studio: a finished Long video, for Make Shorts
                     v["made"] = ("Long video" if (Path(v["dir"]) / "shots.json").is_file() else "Animated" if (Path(v["dir"]) / "scenes.json").is_file() else "")   # studio: a video made from a prompt is not an "edit" of footage
+                    v["pack"] = (Path(v["dir"]) / "exports" / "publish.json").is_file() or (Path(v["dir"]) / "kit.json").is_file()   # studio: has a publishing package, for the Publish page
                     v["rendered"] = any((Path(v["dir"]) / n).is_file() for n in ("render.mp4", "final.mp4"))   # studio: has a finished file, for the thumbnail and title test
                 for v, m in zip(vids, ms):
                     a = (raw.get(v["dir"]) or {}).get("args", {}).get("aspect")
@@ -2762,6 +2834,13 @@ def make_handler(token):
                 return self.send(200, {"result": res, "running": bool(job and job["state"] in ("queued", "taken")),
                                        "failed": (job or {}).get("error") if job and job["state"] == "failed" else None,
                                        "step": ((job or {}).get("steps") or [{}])[-1].get("text") if job else None})
+            if path == "/studio/publish":   # studio: a video's publishing package, for its Publish page
+                if "auto" in q:   # Settings: only the switch
+                    return self.send(200, {"auto": bool(read().get("autopublish", True))})
+                d = Path(q.get("dir", [""])[0]).resolve()
+                if d not in library.edit_dirs():
+                    return self.send(404, {})
+                return self.send(200, studio_publish(d))
             if path == "/studio/pocket":   # studio: is the Studio voice installed
                 return self.send(200, studio_pocket())
             if path == "/studio/claude":   # studio: whose Claude account does the editing (claude auth status), for Settings
@@ -3002,6 +3081,24 @@ def make_handler(token):
                 return self.send(200, studio_pocket("install"))
             if path == "/studio/claude":   # studio: sign in to Claude (the browser opens) or sign out
                 return self.send(200, studio_claude_do((body or {}).get("do") if isinstance(body, dict) else None))
+            if path == "/studio/publish":   # studio: the Publish page's own two changes: the title to use, and the switch
+                b_ = body if isinstance(body, dict) else {}
+                if "auto" in b_:
+                    update(lambda d: d.__setitem__("autopublish", bool(b_["auto"])))
+                    return self.send(200, {"ok": True, "auto": bool(b_["auto"])})
+                d = Path(str(b_.get("dir") or "")).resolve()
+                pk, title = studio_package(), str(b_.get("title") or "").strip()
+                kit = load(d / "kit.json") if d in library.edit_dirs() and (d / "kit.json").is_file() else None
+                if not pk or not isinstance(kit, dict) or title not in [str(t) for t in kit.get("titles") or []]:
+                    return self.send(400, {"ok": False, "msg": "Pick one of this video's titles."})
+                kit["title"] = title
+                save(d / "kit.json", kit)
+                if kit.get("description"):      # the kit's files follow the choice
+                    import contextlib
+                    import io
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        pk.cmd_kit(d)
+                return self.send(200, studio_publish(d))
             if path == "/studio/pack":   # studio: the export pack of a finished Long video: thumbnails, the publishing kit, Shorts, the video itself, in its exports folder
                 d = Path(str(body.get("dir") or "")).resolve() if isinstance(body, dict) else Path("/")
                 t = studio_script("long-video", "longvideo.py")
@@ -3419,6 +3516,8 @@ def make_handler(token):
                 return self.subtitles(b, d)
             elif kind == "viewertest":   # studio: the thumbnail and title test (plugins/studio, viewer-test skill)
                 return self.viewertest(b, d)
+            elif kind == "publish":   # studio: the publishing package of a finished video (plugins/studio, publish skill)
+                return self.publish(b, d)
             elif kind == "update":   # Settings, Update: the window runs it itself (run_home), no Claude needed
                 if update_info()["fork"]:
                     return self.send(409, {"error": "Your editor is your own copy (a fork). Ask Claude Code: update my editor."})
@@ -3704,6 +3803,20 @@ def make_handler(token):
             (edit / "brief.json").write_text(json.dumps(brief, indent=1), encoding="utf-8")
             self.placeholder(edit, aspect, prompt[:60] or "From your voiceover")
             j = update(lambda d: queue(d, "longvideo", {"edit": str(edit), "brief": str(edit / "brief.json"), "aspect": aspect}))
+            claude_for(j["id"])
+            return self.send(200, {"id": j["id"], "ids": [j["id"]], "edits": [str(edit)]})
+
+        def publish(self, b, d):   # studio: the publishing package
+            """A finished video's titles, thumbnails, description and tags: one JOB publish for its own Claude. Read back by /studio/publish."""
+            edit = Path(str(b.get("dir") or "")).resolve()
+            pk = studio_package()
+            if edit not in library.edit_dirs() or not pk:
+                return self.send(400, {"ok": False, "msg": "Pick a finished video."})
+            if pk.video_of(edit) is None:
+                return self.send(400, {"ok": False, "msg": "This video is not finished yet. The package is made from the finished video."})
+            if any(j["type"] == "publish" and j["state"] in ("queued", "taken") and (j.get("args") or {}).get("edit") == str(edit) for j in read()["jobs"]):
+                return self.send(200, {"ok": True, "running": True})
+            j = update(lambda d: queue(d, "publish", {"edit": str(edit)}))
             claude_for(j["id"])
             return self.send(200, {"id": j["id"], "ids": [j["id"]], "edits": [str(edit)]})
 
@@ -5287,6 +5400,53 @@ def demo():
         post("/scanhome", {"on": False})
     finally:
         globals()["trash"] = real_trash
+    # studio: the publishing package. A finished video's page reads it, the user picks a title, and an own-footage edit
+    # that just finished gets one job (never two, never for a video that has a kit, never with the switch off)
+    pe = Path(read()["root"]) / "edits" / "pub-test"
+    (pe / "exports").mkdir(parents=True)
+    (pe / "render.mp4").write_bytes(b"x")
+    save(pe / "review.json", {"folder": str(pe), "name": "Pub test", "comments": [], "events": [], "stage": "edit", "round": 1})
+    assert pe.resolve() in [Path(x).resolve() for x in library.edit_dirs()], "the test video is not in the library"
+    q0 = "/studio/publish?dir=" + quote(str(pe))
+    st0 = get(q0)
+    assert st0["ok"] and not st0["has"] and st0["video"] and st0["auto"] is True and not st0["running"] and st0["gaps"]["titles"], st0
+    was_cf, pubs = globals()["claude_for"], []
+    globals()["claude_for"] = pubs.append
+    n0 = len(pubs)
+    r = post("/job", {"type": "publish", "dir": str(pe)})
+    assert r.get("id") and len(pubs) == n0 + 1 and get(q0)["running"], r
+    assert post("/job", {"type": "publish", "dir": str(pe)}).get("running") and len(pubs) == n0 + 1      # not twice
+    assert job_line(next(j for j in read()["jobs"] if j["id"] == r["id"]), read()["root"]).startswith(f"JOB publish edit={pe.resolve()} root=")
+    update(lambda d: [j.update(state="done", finished=time.time()) for j in d["jobs"] if j["type"] == "publish"])
+    save(pe / "kit.json", {"titles": ["How a lighthouse lens works", "Why one small lamp reaches 30 km", "The lens that saved ships"],
+                           "title": "How a lighthouse lens works", "description": "One line.\nA second line.\nWhat it covers.",
+                           "tags": ["lighthouse", "fresnel lens", "optics", "ships", "history"], "pinned": "Have you been inside one?"})
+    st1 = post("/studio/publish", {"dir": str(pe), "title": "The lens that saved ships"})
+    assert st1["title"] == "The lens that saved ships" and st1["has"] and "What it covers." in st1["description"], st1
+    assert "## Title\nThe lens that saved ships" in (pe / "exports" / "publish.md").read_text(encoding="utf-8")
+    try:
+        post("/studio/publish", {"dir": str(pe), "title": "Not one of them"})
+        raise AssertionError("a title that is not the video's was taken")
+    except urllib.error.HTTPError as e:
+        assert e.code == 400
+    assert next(v for v in get("/library")["videos"] if v["dir"] == str(pe.resolve()) or v["dir"] == str(pe))["pack"] is True
+    pa = Path(read()["root"]) / "edits" / "pub-auto"
+    pa.mkdir()
+    (pa / "final.mp4").write_bytes(b"x")
+    update(lambda d: queue(d, "video", {"edit": str(pa), "as": "mine"}).update(state="done", finished=time.time()))
+    update(lambda d: queue(d, "video", {"edit": str(pe), "as": "mine"}).update(state="done", finished=time.time()))      # has a kit: left alone
+    update(lambda d: queue(d, "video", {"edit": str(pa.with_name("gone")), "as": "mine"}).update(state="done", finished=time.time()))
+    assert post("/studio/publish", {"auto": False}) == {"ok": True, "auto": False} and studio_autopublish(force=True, launch=pubs.append) == []
+    assert post("/studio/publish", {"auto": True})["auto"] is True
+    assert get("/studio/publish?auto=1") == {"auto": True}
+    got = studio_autopublish(force=True, launch=pubs.append)
+    assert len(got) == 1 and next(j for j in read()["jobs"] if j["id"] == got[0])["args"]["edit"] == str(pa), got
+    assert studio_autopublish(force=True, launch=pubs.append) == []      # one job a video
+    update(lambda d: d.__setitem__("jobs", [j for j in d["jobs"] if (j.get("args") or {}).get("edit") not in (str(pe), str(pa), str(pe.resolve()), str(pa.with_name("gone")))]))
+    globals()["claude_for"] = was_cf
+    shutil.rmtree(pe)
+    shutil.rmtree(pa)
+
     # studio: the folder-access check answers at once while a listing is stuck, then says how it went
     def settle(want):
         for _ in range(150):

@@ -33,8 +33,9 @@ on a failure `--failed "<one line why>"`. Say each step in the editor too: `pyth
 Open `link` if there is one (WebFetch) for what the product is and what it really claims. Write
 `EDIT/exports/ugc-script.md`:
 
-- **Hooks**: 5, each one spoken line of at most 12 words that works with the sound off as a caption. One of each
-  kind: a problem said plainly, a result with a number the product page supports, a doubt ("I didn't think this
+- **Hooks**: first the `../idea` skill (`EDIT/idea.json`: who the ad is for and the one promise), then 5 hooks by
+  the `../hook` skill's rules for a short vertical video, each one spoken line of at most 12 words that works with
+  the sound off as a caption. One of each kind: a problem said plainly, a result with a number the product page supports, a doubt ("I didn't think this
   would work"), a direct address to the audience, a curiosity line.
 - **Script**: 20 to 30 seconds (55 to 80 words) in the first person, the way a friend says it: the problem, the
   moment they tried it, what changed, one concrete detail, the ask. No superlatives, no "game changer".
@@ -97,7 +98,9 @@ python3 "$PY" "$U" export EDIT                                    # exports/01 <
 python3 "$R" EDIT wait                                            # in the background
 ```
 
-Then mark the job done and say in one line: N versions are in the editor, one tab each, and in the exports folder.
+Then the `../publish` skill from its step 1 for the ad as a whole (its captions as the three titles, a tall cover
+from version A, the description and hashtags to post with), mark the job done and say in one line: N versions are
+in the editor, one tab each, and in the exports folder, with what to post them with on the video's Publish page.
 On notes: the tab names the version; change that version's parts or hook in plan.json, build, render it, `round`
 and `alt` again.
 

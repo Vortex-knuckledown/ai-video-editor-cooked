@@ -987,7 +987,7 @@ body.making #making{display:flex}
 </div>
 <div id="toast" role="status"></div>
 <dialog id="learnov" class="ov" aria-label="teach your style"></dialog>
-<div id="moremenu" class="pmenu" popover role="menu"><button id="nsopen" role="menuitem">New style from this video</button><button id="scdup" role="menuitem" hidden>Duplicate this timeline</button><button id="clcnew" role="menuitem" hidden>Start a new Claude</button></div>
+<div id="moremenu" class="pmenu" popover role="menu"><button id="pubopen" role="menuitem" onclick="goHome('publish/'+encodeURIComponent(S.folder))">Publish: titles and thumbnails</button><!-- studio: this video's Publish page in the app --><button id="nsopen" role="menuitem">New style from this video</button><button id="scdup" role="menuitem" hidden>Duplicate this timeline</button><button id="clcnew" role="menuitem" hidden>Start a new Claude</button></div>
 <div id="rpop" class="rpop" popover role="dialog" aria-label="make this a rule"><b>Make this a rule</b>
  <label>Rule<input id="rptext" class="lname rin" maxlength="160"></label>
  <label>Save to<select id="rpto" class="rsel"></select></label>
@@ -1064,7 +1064,7 @@ async function goHome(view){if(goHome.busy)return;goHome.busy=true;const m=docum
 document.getElementById('homebtn').onclick=()=>goHome('videos');
 // the rail: the home window's views at its address; without one, the items that cannot work are hidden
 function renderRail(){
-  document.body.classList.toggle('nohome',!S.home);
+  document.body.classList.toggle('nohome',!S.home);$('pubopen').hidden=!S.home||!S.folder;   // studio
   document.querySelectorAll('.rail [data-view]').forEach(a=>{a.href=S.home?S.home+'#'+a.dataset.view:'#'});
   // Updates: always in the rail. Update to <version> when one is out (the window installs it), else Check for updates
   const u=S.update||{},ub=$('railupd'),inst=u.newer||u.busy||u.error||updating;

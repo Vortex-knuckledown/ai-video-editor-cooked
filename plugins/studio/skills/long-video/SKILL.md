@@ -60,8 +60,11 @@ run. Read `${CLAUDE_SKILL_DIR}/references/voiceover.md` and follow it, then go o
 WebSearch, then WebFetch 5 to 8 pages from at least 3 sites. `EDIT/research.md`: the angle, the one question the
 video answers, every fact as `- <fact> [Source](url)`. Then `subjects EDIT` (who it is about: their real photos and
 videos, `subjects.md`), `models EDIT "<topic>"` (the most-watched videos measured, `models.md`), `EDIT/beats.md`, the
-script, and a fresh agent's `critique.md` (story.md, step 3a). `check` refuses a script without them; after approval
-`claims EDIT`, a fresh agent verifies it, `claims EDIT --gate` must pass.
+script, and a fresh agent's `critique.md` (story.md, step 3a). Before the script, in this order, the shared skills
+beside this one: `../idea` (`idea.json`), `../title` (3 titles in `kit.json`), `../thumbnail` step 1 (`thumb.json`);
+while writing it `../story`, `../copywriting`, `../hook`. `check` refuses a script without them and prints their
+`[idea] [titles] [thumb] [hook] [copy]` lines; after approval `claims EDIT`, a fresh agent verifies it, `claims EDIT
+--gate` must pass.
 
 ## 2. The script: `EDIT/scenes.json`
 
@@ -222,14 +225,11 @@ EDIT`: `FIX` for a black or empty frame, `EDIT/sheets/qa-N.jpg` with every shot'
 
 ```bash
 python3 "$R" EDIT round --video EDIT/render.mp4 --stage edit
-python3 "$PY" "$L" thumbs EDIT --title "<the title>"   # 3 composed thumbnails from EDIT/thumb.json (story.md step 0)
 ```
 
-Write `EDIT/kit.json`: `{"titles": [3: search, browse, between; each under 60 characters], "description": "<two
-standalone opening lines under 150 characters, then what it covers>", "tags": [10 to 15]}`, then `python3 "$PY" "$L"
-kit EDIT` until it prints no `FIX` (`exports/publish.md`: titles, description, chapters, sources, credits, tags).
-Then `status longvideo --result ... --done`, `python3 "$R" EDIT wait` in the background, and one line on the page:
-the video is in the editor, the thumbnails and the kit are in its exports folder.
+Then the package, by the `../publish` skill from its step 2 (thumbnails made and looked at, `kit.json` finished,
+`kit EDIT` and `check` until no `FIX`). Then `status longvideo --result ... --done`, `python3 "$R" EDIT wait` in the
+background, and one line on the page: the video is in the editor, its titles, thumbnails and kit on its Publish page.
 
 On notes (`SEND`): each note has a time; `EDIT/timing.json` says which line it falls in, and that line's shots share
 its time in order. A shot: change it in scenes.json, `find --only <key>`, build, render. The words: change `say`,

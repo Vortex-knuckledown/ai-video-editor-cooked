@@ -1222,8 +1222,8 @@ function toEditor(r){const e=(r.edits||[])[0];if(e){location.href='/review?dir='
 // the view lives in the address (#videos, #style/@sample-50-50), so a reload stays on it; the review page's rail opens one
 const HASHV=['home','videos','mystyle','skills','claude','settings','new','brand','library'/* studio */];
 let L=null, R=null, rv=null;
-{const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('style/')){rv='stylepage';ui.sp=h.slice(6)}else if(HASHV.includes(h))rv=h}
-function setHash(){const h=rv==='stylepage'&&ui.sp?'#style/'+encodeURIComponent(ui.sp):HASHV.includes(rv)&&rv!=='home'?'#'+rv:'';if(location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h)}
+{const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('style/')){rv='stylepage';ui.sp=h.slice(6)}else if(h.startsWith('publish/')){rv='publish';ui.pub=h.slice(8)/* studio: a video's Publish page */}else if(HASHV.includes(h))rv=h}
+function setHash(){const h=rv==='publish'&&ui.pub?'#publish/'+encodeURIComponent(ui.pub)/* studio */:rv==='stylepage'&&ui.sp?'#style/'+encodeURIComponent(ui.sp):HASHV.includes(rv)&&rv!=='home'?'#'+rv:'';if(location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h)}
 const nv={sel:[],clips:{},join:true,aspect:'9:16',style:'mine',filter:'all',up:[],script:'',scriptName:'',scriptMsg:'',draft:null,assets:[],assetMsg:'',bclips:[],bmsg:'',bpick:null,bq:'',broll:[],brollAuto:true,brollAll:false,brollQ:'',note:'',reel:null,reelMsg:'',reelBusy:false,reelLogin:false};
 let BR={libraries:null,drives:[]};
 const CMD='nextwork-editor';
@@ -2778,7 +2778,7 @@ function newFolder(move,name,kind='videos'){
 }
 async function foldSaveName(e,name){const r=await post('/folder/create',{kind:e.kind,name});if(!r._ok){toast(r.error||'That did not save.');return}L.folders=r.folders;if(e.move)return moveTo(e.kind,e.move,r.id,e.name);render()}
 function sideHTML(){
-  const rail=isRail(),app=inApp(),cur=app?rv:null,vids=L?L.videos:[],st=L?L.styles:[],ji=jobInfo(),upd=S.update&&S.update.newer;
+  const rail=isRail(),app=inApp(),cur=app?(rv==='publish'?'videos'/* studio: a video's page */:rv):null,vids=L?L.videos:[],st=L?L.styles:[],ji=jobInfo(),upd=S.update&&S.update.newer;
   const onS=cur==='mystyle'||cur==='stylepage',tl=rail?'Expand the sidebar':'Collapse the sidebar';
   const tog=narrow()?'':`<button class="sb-ico" title="${tl}" aria-label="${tl}" onclick="setRail(${!rail})">${ic('panel')}</button>`;
   const thm=`<button class="sb-theme" title="${isDark()?'Light mode':'Dark mode'}" aria-label="${isDark()?'Light mode':'Dark mode'}" onclick="toggleTheme()">${ic(isDark()?'moon':'sun',16)}</button>`;
@@ -2848,7 +2848,7 @@ function subMenu(kind,item,name){
   return `<button class="hasub ${ui.sub?'on':''}" onclick="ui.sub=!ui.sub;render()">${ic('folder',16)}<span class="lb">Move to folder</span>${ic('chev',14,2)}</button>${ui.sub?`<div class="cmenu sub">${kind==='styles'?'<div class="mh">Style folders</div>':''}${F.folders.map(f=>`<button onclick="ui.cmenu=null;moveTo('${kind}',${J(item)},${J(f.id)},${J(name)})">${ic(kind==='styles'?'styles':'folder',16)}<span class="lb">${esc(f.name)}</span>${f.id===cur?ic('check',14,2.4):`<span class="n">${n(f.id)}</span>`}</button>`).join('')}${F.folders.length?'<hr>':''}<button onclick="ui.cmenu=null;${nf}">${ic('plus',16)}<span class="lb">New folder</span></button>${cf?`<button onclick="ui.cmenu=null;moveTo('${kind}',${J(item)},null,${J(name)})">${ic('minus',16)}<span class="lb">Take out of ${esc(cf.name)}</span></button>`:''}</div>`:''}`;
 }
 const vMenu=v=>dotsBtn('v:'+v.dir,'More for this video')+cMenu('v:'+v.dir,[['Rename',`renVid(${J(v.dir)},${J(v.name)})`,'pencil'],['Remove from this list',`hideEdit(${J(v.dir)})`,'minus'],ui.cmenu==='v:'+v.dir&&subMenu('videos',v.dir,v.name),
-  v.status==='done'&&v.media&&['Download',`location.href=${J(v.media)}`,'down'],v.clips&&[`Export all ${v.clips} clip${v.clips>1?'s':''}`,`exportClips(${J(v.dir)})`,'down'],v.long&&['Export pack: video, thumbnails, kit, Shorts',`makePack(${J(v.dir)})`,'down'],v.long&&['Make Shorts from this video',`makeShorts(${J(v.dir)})`,'down'],(v.rendered||v.status==='done')&&window.studioTest&&['Test thumbnails and titles',`ui.cmenu=null;studioTest(${J(v.dir)},${J(v.name)})`,'file'],(v.clips||v.status==='done'||v.media)&&['Subtitles in other languages',`ui.cmenu=null;ui.subs={dir:${J(v.dir)},name:${J(v.name)},langs:[],other:'',msg:''};render()`,'file'],v.exported&&['Show export in Finder',`post('/reveal',{export:${J(v.dir)}})`,'folder'],'hr',['Move to Trash',`askTrash(${J(v.dir)})`,'trash']]);
+  v.status==='done'&&v.media&&['Download',`location.href=${J(v.media)}`,'down'],v.clips&&[`Export all ${v.clips} clip${v.clips>1?'s':''}`,`exportClips(${J(v.dir)})`,'down'],v.long&&['Export pack: video, thumbnails, kit, Shorts',`makePack(${J(v.dir)})`,'down'],v.long&&['Make Shorts from this video',`makeShorts(${J(v.dir)})`,'down'],(v.rendered||v.status==='done'||v.pack)&&window.studioPublish&&['Publish: titles, thumbnails, description',`studioPublish(${J(v.dir)})`,'up']/* studio */,(v.rendered||v.status==='done')&&window.studioTest&&['Test thumbnails and titles',`ui.cmenu=null;studioTest(${J(v.dir)},${J(v.name)})`,'file'],(v.clips||v.status==='done'||v.media)&&['Subtitles in other languages',`ui.cmenu=null;ui.subs={dir:${J(v.dir)},name:${J(v.name)},langs:[],other:'',msg:''};render()`,'file'],v.exported&&['Show export in Finder',`post('/reveal',{export:${J(v.dir)}})`,'folder'],'hr',['Move to Trash',`askTrash(${J(v.dir)})`,'trash']]);
 // ---- folders (Your videos in the sidebar, My styles on its page): folders.json through /folder/*
 const fd=k=>(L&&L.folders||{})[k]||{folders:[],items:{}};
 const inFold=(k,item)=>{const F=fd(k),f=F.items[item];return F.folders.some(x=>x.id===f)?f:null};
@@ -3087,9 +3087,9 @@ const ZOOMILL={none:'<i class="zb"></i>',smooth:'<i class="zb dash"></i><i class
 const CUTILL={relaxed:[22,16,26,14,18],natural:[24,7,28,6,20],tight:[26,0,30,0,22]};
 function rrender(){
   if(rv==='settings'&&!(ui.diskAt>Date.now()-10000)){ui.diskAt=Date.now();loadDisk()}   // free space is live: read again every 10 s
-  let h=(rv==='stylepage'?vStylePage():rv==='new'?vNew():rv==='style'?vStyle():rv==='videos'?vVideos():rv==='mystyle'?vMyStyle():rv==='skills'?vSkills():rv==='claude'?vClaude():rv==='brand'?vBrand():rv==='settings'?vSettings():rv==='library'&&window.studioLibraryView?studioLibraryView()/* studio */:vHome());
+  let h=(rv==='stylepage'?vStylePage():rv==='new'?vNew():rv==='style'?vStyle():rv==='videos'?vVideos():rv==='mystyle'?vMyStyle():rv==='skills'?vSkills():rv==='claude'?vClaude():rv==='brand'?vBrand():rv==='settings'?vSettings():rv==='library'&&window.studioLibraryView?studioLibraryView()/* studio */:rv==='publish'&&window.studioPublishView?studioPublishView()/* studio */:vHome());
   if(rv==='home'&&askRow())h=h.replace(/^\s*(<div class="pgc[^"]*">)/,'$1'+askRow());   // Home's first row
-  $('#main').classList.toggle('pg',['home','videos','settings','mystyle','style','stylepage','skills','claude','brand','library'/* fork: the Library scrolls like every other page */].includes(rv));
+  $('#main').classList.toggle('pg',['home','videos','settings','mystyle','style','stylepage','skills','claude','brand','library'/* fork: the Library scrolls like every other page */,'publish'/* studio */].includes(rv));
   paint($('#main'),h,rv+'|'+ui.sp);$('#main').classList.toggle('spwrap',rv==='stylepage');
   if(!ui.supp&&S&&L&&!ui.create&&!ui.del&&!ui.skdel&&!ui.bconn&&suppDue()){ui.supp=true;ui.suppSeen=true}
   const md=ui.subs?subsModal():ui.skdel?skDelModal():ui.del?delModal():ui.create?createModal():ui.bconn?bconnModal():ui.supp?suppModal():'';paint($('#modal'),md,'m');document.documentElement.style.overflow=md?'hidden':'';$('#main').classList.toggle('hmain',rv==='home');
