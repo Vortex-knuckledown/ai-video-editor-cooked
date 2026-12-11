@@ -493,7 +493,8 @@ const scOpen=id=>id in scSecs?!!scSecs[id]:false,scSave=(k,o)=>{try{localStorage
 function scTabsOf(it){const m={text:'Text',shape:'Shape',video:'Video',image:'Image',card:'Card',captions:'Captions'}[it.type];
   return [...(m?[['main',m]]:[]),...(/^(video|audio)$/.test(it.type)?[['audio','Audio']]:[]),...(scVis(it)?[['anim','Animation']]:[]),...(/^(video|audio)$/.test(it.type)?[['speed','Speed']]:[])]}
 const SCI={left:'<svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h8M2 12h11"/></svg>',center:'<svg viewBox="0 0 16 16"><path d="M2 4h12M4 8h8M2.5 12h11"/></svg>',right:'<svg viewBox="0 0 16 16"><path d="M2 4h12M6 8h8M3 12h11"/></svg>'};
-SC.insp=function(){if(!SC.on||(scPcol()?SC.noprops:SC.noside))return;const ids=[...SC.sel].filter(k=>scGet(k)),B=$('ibody');
+SC.insp=function(){if(!SC.on)return;{const k=[...SC.sel].filter(x=>scGet(x)).join(','),was=SC._opk;SC._opk=k;if(k&&k!==was&&(scPcol()?SC.noprops:SC.noside))return scOpenInsp()}   // fork: a new pick opens Properties when the panel is closed; closing it with that pick still on keeps it closed
+  if(scPcol()?SC.noprops:SC.noside)return;const ids=[...SC.sel].filter(k=>scGet(k)),B=$('ibody');
   if(!ids.length){if(!scPcol()){if(tool&&tool!=='insp')return;if(tool!=='insp')openTool('insp')}const h='<p class="ihead"><b>Nothing picked</b><span>Click anything on the video or the timeline to change it here.</span></p>';if(B._h!==h)B.innerHTML=B._h=h;return}
   if(!scPcol()){if(tool&&tool!=='insp'&&!SC.pick)return;if(tool!=='insp')openTool('insp')}SC.pick=0;const t=scNow(),its=ids.map(k=>scGet(k).it),one=its[0],solo=its.length===1;
   const sh=p=>its.every(i=>scFields(i).includes(p)),val=p=>p==='volume_db'?Math.round(Math.max(SCDBMIN,scDb(one.volume??1))*10)/10:KEYP.includes(p)?scVal(one,p,t):scPath(one,p),

@@ -39,6 +39,7 @@ What changed for every user, newest first.
   Exported, not that it is waiting for you; the card's facts include its length.
 - In a narrow window the editor's side panel starts closed, so the video has the room; Properties opens it. Its back
   link says Videos, and the Claude control shows no session id in the app. Activity uses the same rows as the other lists.
+- Editor: picking something on the video or the timeline opens Properties when the side panel is closed. Closing the panel keeps it closed until you pick something else.
 - Editor: the Transcript button only shows on videos that have a transcript; Properties no longer repeats a name under itself (Captions / Captions).
 - Editor side panels: Add text is a proper button (it was a thin bar), caption colours are round, caption looks sit on neutral grey, and Properties only takes a second column in windows 1400 px or wider so the video is not crushed.
 - Starting while macOS is still asking for access to your videos folder no longer shows a blank window: the app says what it is waiting for, and what to switch on if access was refused.
