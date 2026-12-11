@@ -37,7 +37,19 @@ EXTRA = [("scottstts/Threejs-Awesome-Graphics-Agent-Skills", "3d", "Ocean, cloud
          ("elvarofficial/teardown", "3d", "A machine as a 3D simulator that comes apart: subsystems, cutaways, camera tour, recorded frame by frame with sound"),
          ("wheresryan22/anatomy", "diagram", "Detailed isometric SVG figures of real machines and systems: many small solid parts, four-tone shading, calm eased motion"),
          ("Garinmckayl/anima", "diagram", "Isometric figures of anatomy, cells, drugs and molecular biology with sourced numbers"),
-         ("Aryanutkarsh/SeeCode", "diagram", "Animated diagrams in 45 types (flow, sequence, timeline, sankey, treemap, isometric, exploded view) from a short JSON spec")]
+         ("Aryanutkarsh/SeeCode", "diagram", "Animated diagrams in 45 types (flow, sequence, timeline, sankey, treemap, isometric, exploded view) from a short JSON spec"),
+         ("haidrrrry/claude-remotion-skill", "remotion", "Remotion scenes with cinematic pacing: Ken Burns on stills, grain and vignette, checking its own frames"),
+         ("vibegameengine/video-motion-craft", "remotion", "Motion craft for Remotion: springs, easing, staggered type, camera shake"),
+         ("LottieFiles/motion-design-skill", "motion", "The principles of animation for interfaces and graphics: anticipation, overshoot, easing curves, timing"),
+         ("Moh4696/open-3d-skills", "3d", "Eight three.js skills: 60 fps scenes, scroll-driven films, cursor rigs, exploded product views"),
+         ("Impertio-Studio/Three.js-Claude-Skill-Package", "3d", "three.js in depth: WebGPU, PBR materials, HDR light, shaders, bloom and depth of field"),
+         ("awesome-skills/manim-skill", "diagram", "Manim: maths and technical diagrams animated the way 3Blue1Brown's are"),
+         ("manoletre/explainer-video", "explainer", "An explainer pipeline: Manim scenes, a local voice, word-level subtitles"),
+         ("social-media-skills/video-editing-skill", "edit", "Cutting talking footage: silence, filler words, retakes, punch-in zooms, captions"),
+         ("aimvgg/claude-video-editing-skills", "edit", "Beat-synced hype edits, shot-for-shot remakes, finding a spoken line in a long clip"),
+         ("mattypark/Motion-graphics-skill", "motion", "Directing rules for motion videos: the 3 second hook, J and L cuts, match cuts, speed ramps, sound on the cut"),
+         ("appariciojunior/video-editor-skills", "edit", "Assembling a timeline: cuts on the beat, b-roll, levelled audio")]
+LICENCES = {"aimvgg/claude-video-editing-skills": "Apache-2.0", "mattypark/Motion-graphics-skill": "none", "appariciojunior/video-editor-skills": "other"}   # every other EXTRA is MIT
 TEXT = (".md", ".html", ".css", ".js", ".mjs", ".ts", ".tsx", ".py", ".json", ".txt", ".yaml", ".yml", ".svg", ".glsl")
 SKIP = re.compile(r"(^|/)(node_modules|dist|build|vendor|\.git|__pycache__|\.next|coverage|fixtures|locales|i18n)/|\.min\.(js|css)$|package-lock\.json$|pnpm-lock|yarn\.lock$|\.map$", re.I)
 MAX_FILES = 500           # a project: its skills and their references, not its whole application
@@ -191,7 +203,7 @@ def main(argv):
         home().mkdir(parents=True, exist_ok=True)
         todo = wanted()[:limit]
         have = {x["repo"] for x in todo}
-        todo += [{"repo": r, "stars": 0, "license": "MIT", "kind": k, "about": a} for r, k, a in EXTRA if r not in have]
+        todo += [{"repo": r, "stars": 0, "license": LICENCES.get(r, "MIT"), "kind": k, "about": a} for r, k, a in EXTRA if r not in have]
         for k, x in enumerate(todo, 1):
             try:
                 got = fetch(x)
@@ -200,7 +212,7 @@ def main(argv):
             print(f"{k}/{len(todo)} {x['repo']}: {got}", flush=True)
         r, s = index()
         if all((home() / r_.replace("/", "__") / ".fetched").is_file() for r_, _, _ in EXTRA):
-            (home() / ".extras-2").write_text("ok", encoding="utf-8")
+            (home() / ".extras-3").write_text("ok", encoding="utf-8")
         print(f"CRAFT {r} projects, {s} skills indexed in {home() / 'INDEX.md'}")
         return 0
     if cmd == "index":

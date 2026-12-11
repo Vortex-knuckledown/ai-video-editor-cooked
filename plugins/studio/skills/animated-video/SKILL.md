@@ -159,6 +159,13 @@ middle distance or a figure that slides gets one note to its agent (what to add,
 when every world holds up: `briefs`, then the scene agents as below, 6 at a time. Each scene is then a camera and an
 action in a finished world, quick to build and the same in style as its neighbours.
 
+**A scene in Remotion.** A scene with `"engine": "remotion"` in scenes.json (or the whole video, at the top level)
+is written as a React component for Remotion instead of HTML: `briefs` gives it a Remotion brief and a starter
+`motion/<id>/remotion/Scene.tsx`, and its agent checks it with `rscene.py check` (the brief says how). It renders
+with the Remotion already installed, under the same render budget, and `build` picks it up like any other clip.
+Choose it when the user asks for Remotion, or the scene is kinetic type, a data story or a sequence of timed
+transitions, which Remotion's springs and sequences do well; keep HTML for 3D worlds and anything using the kit.
+
 Launch one `ai-editor:clip-builder` agent per scene, all in one message, in the background, each given only the
 full path of its `EDIT/motion/<id>/brief.md`. While they build, run the music (it needs only the timing):
 

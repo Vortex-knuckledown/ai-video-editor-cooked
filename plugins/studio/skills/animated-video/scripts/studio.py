@@ -1526,6 +1526,16 @@ def cmd_briefs(edit):
         d = mroot / r["id"]
         (d / "assets").mkdir(parents=True, exist_ok=True)
         old = jload(d / "beat.json", {}) or {}
+        if (s.get("engine") or sc.get("engine")) == "remotion":      # this scene is written in Remotion (rscene.py), not HTML
+            import rscene
+            if abs(old.get("dur", 0) - beat["dur"]) > 0.01 or (jload(d / "gates.json", {}) or {}).get("engine") != "remotion":
+                (d / "gates.json").unlink(missing_ok=True)
+            rscene.new(d, beat, look, {"title": sc.get("title") or "", "prompt": b.get("prompt") or "", "visual": s.get("visual", ""),
+                                       "before": beat["before"], "after": beat["after"], "n": k + 1, "total": len(rows),
+                                       "run": root / "lib" / "ai_editor" / "run.py", "edit": edit, "rounds": motion.ROUNDS})
+            beats.append(beat)
+            print(f"{r['id']:<24} {beat['dur']:5.2f}s  {d / 'brief.md'}   (Remotion)")
+            continue
         if not (d / "index.html").exists() or abs(old.get("dur", 0) - beat["dur"]) > 0.01:
             (d / "index.html").write_text(motion.fill_template(beat, look), encoding="utf-8")
             for f in ("gates.json",):

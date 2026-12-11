@@ -2,6 +2,20 @@
 
 What changed for every user, newest first.
 
+## studio 0.22.0 (this fork, 2026-12-11)
+
+- **Scenes written in Remotion.** The final render already went through Remotion; now a scene's own picture can be
+  a Remotion component too. A scene with `"engine": "remotion"` in scenes.json (or the whole video) gets a Remotion
+  brief and a starter `Scene.tsx`; `rscene.py check` renders it with the Remotion already installed (no second
+  copy), under the shared render budget, checks its length, size, that it is not black or still, makes a sheet of
+  five frames, and `build` picks the clip up like any other. A scene may not use timers, the clock, random numbers,
+  CSS animations or the internet: the check reads the source for them.
+- **Eleven more skill sets in the craft library** (fetched on each computer, reference only, never run): two for
+  Remotion (cinematic pacing, motion craft), LottieFiles' motion design principles, two for three.js (open-3d-skills,
+  the Three.js skill package), Manim, an explainer pipeline, three for editing footage, and a directing rule set.
+  131 projects and 682 skills are indexed. Two of the eleven publish no open licence (Motion-graphics-skill,
+  video-editor-skills): they stay on the computer and are not in this repository.
+
 ## studio 0.21.0 (this fork, 2026-12-11)
 
 - **Thumbnail and title test.** A finished video's menu has "Test thumbnails and titles". Its thumbnails, at the

@@ -36,7 +36,7 @@ def _glob(pat):
 PACKS = [
     {"id": "craft", "name": "Craft library", "about": "Open-source video skills the builders learn from", "mb": 200, "base": False,
      "from": "about 94 projects on GitHub, each under its own licence (listed in craft-ext/INDEX.md); for this team's use only",
-     "ready": lambda: (home() / "craft-ext" / "INDEX.md").is_file() and (home() / "craft-ext" / ".extras-2").is_file()},
+     "ready": lambda: (home() / "craft-ext" / "INDEX.md").is_file() and (home() / "craft-ext" / ".extras-3").is_file()},
     {"id": "cutout", "name": "Thumbnail tools", "about": "The cut-out model and the headline font", "mb": 180, "base": False,
      "from": "IS-Net general (DIS, Apache-2.0) from the rembg project; Anton (SIL Open Font Licence) from Google Fonts",
      "ready": lambda: (home() / "models" / "isnet-general-use.onnx").is_file() and (home() / "fonts" / "Anton-Regular.ttf").is_file()},
