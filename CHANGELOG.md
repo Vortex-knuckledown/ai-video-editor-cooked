@@ -17,6 +17,7 @@ What changed for every user, newest first.
   account, kept so none is paid for twice; free recordings are the fallback. A refused key now says which permission
   to switch on.
 - Connections: no letter-in-a-box tiles, no glow on status dots.
+- Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
 
 ## studio 0.24.4 (this fork, 2026-12-11)
 
