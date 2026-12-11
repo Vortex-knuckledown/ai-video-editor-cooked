@@ -2,6 +2,19 @@
 
 What changed for every user, newest first.
 
+## studio 0.23.0 (this fork, 2026-12-11)
+
+- **The craft library is used, not only stored.** Every scene's brief now names the two or three skills in the
+  library that fit that scene, with their paths, under "Read these first": matched on the scene's own description
+  (rare words count more), one per project, and never another engine's recipe (a Remotion scene gets Remotion's
+  own skills first, an HTML scene never gets a Blender one). Before, a brief only said the library existed. Animated
+  videos and long videos both.
+- **Scenes written in Manim.** The engine the 3Blue1Brown channel built for maths and diagrams. A scene with
+  `"engine": "manim"` gets a Manim brief and a starter `scene.py`; `rscene.py check` renders it in Manim's own
+  Python under the shared render budget and checks it like every other clip. Manim is a download (about 320 MB,
+  Settings, or `rscene.py manim-setup`; on a Mac it needs Homebrew for cairo and pango). Without LaTeX, formulas are
+  built from text, and the check refuses `MathTex`.
+
 ## studio 0.22.1 (this fork, 2026-12-11)
 
 - **Voice samples play in the app.** Pressing a voice in the picker did nothing in the Mac app: the app's media

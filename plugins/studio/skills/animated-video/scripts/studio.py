@@ -1095,11 +1095,12 @@ def motion_note(run, edit, key, dur):
             "then check and measure again. Do not hand the scene back while it prints `FIX`.\n")
 
 
-def craft_ext_note():
-    """One line for a brief when the wider craft library is on this computer (craftx.py setup), else nothing."""
+def craft_ext_note(text="", engine="html"):
+    """For a brief when the wider craft library is on this computer (craftx.py setup): the skills that fit this scene by
+    name, then where the whole list is. Nothing when it is not there."""
     try:
         import craftx
-        return craftx.note()
+        return craftx.note(text, engine)        # a value put into the brief, not part of its template: braces stay as they are
     except Exception:   # noqa: BLE001
         return ""
 
@@ -1526,15 +1527,17 @@ def cmd_briefs(edit):
         d = mroot / r["id"]
         (d / "assets").mkdir(parents=True, exist_ok=True)
         old = jload(d / "beat.json", {}) or {}
-        if (s.get("engine") or sc.get("engine")) == "remotion":      # this scene is written in Remotion (rscene.py), not HTML
+        eng = s.get("engine") or sc.get("engine")
+        if eng in ("remotion", "manim"):      # this scene is written in Remotion or Manim (rscene.py), not HTML
             import rscene
-            if abs(old.get("dur", 0) - beat["dur"]) > 0.01 or (jload(d / "gates.json", {}) or {}).get("engine") != "remotion":
+            if abs(old.get("dur", 0) - beat["dur"]) > 0.01 or (jload(d / "gates.json", {}) or {}).get("engine") != eng:
                 (d / "gates.json").unlink(missing_ok=True)
             rscene.new(d, beat, look, {"title": sc.get("title") or "", "prompt": b.get("prompt") or "", "visual": s.get("visual", ""),
                                        "before": beat["before"], "after": beat["after"], "n": k + 1, "total": len(rows),
-                                       "run": root / "lib" / "ai_editor" / "run.py", "edit": edit, "rounds": motion.ROUNDS})
+                                       "run": root / "lib" / "ai_editor" / "run.py", "edit": edit, "rounds": motion.ROUNDS,
+                                       "craft": craft_ext_note(f"{s.get('visual', '')} {sc.get('title') or ''}", eng)}, engine=eng)
             beats.append(beat)
-            print(f"{r['id']:<24} {beat['dur']:5.2f}s  {d / 'brief.md'}   (Remotion)")
+            print(f"{r['id']:<24} {beat['dur']:5.2f}s  {d / 'brief.md'}   ({eng.capitalize()})")
             continue
         if not (d / "index.html").exists() or abs(old.get("dur", 0) - beat["dur"]) > 0.01:
             (d / "index.html").write_text(motion.fill_template(beat, look), encoding="utf-8")
@@ -1561,7 +1564,7 @@ def cmd_briefs(edit):
             say=beat["line"], before=beat["before"], after=beat["after"], words=json.dumps(beat["words"]),
             n=k + 1, total=len(rows), first=" The first scene: it hooks in the first second." if k == 0 else "",
             last=" The last scene: it lands the idea and holds its final state." if k + 1 == len(rows) else "",
-            start=motion_note(root / "lib" / "ai_editor" / "run.py", edit, r["id"], beat["dur"]) + assets3d_note() + craft_ext_note() + "- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
+            start=motion_note(root / "lib" / "ai_editor" / "run.py", edit, r["id"], beat["dur"]) + assets3d_note() + craft_ext_note(f"{s.get('visual', '')} {sc.get('title') or ''}", "html") + "- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
             env=f'AI_EDITOR_HOME="{os.environ["AI_EDITOR_HOME"]}" ' if os.environ.get("AI_EDITOR_HOME") else "",
             run=root / "lib" / "ai_editor" / "run.py", motion=root / "skills" / "motion" / "scripts" / "motion.py",
             rounds=motion.ROUNDS), encoding="utf-8")

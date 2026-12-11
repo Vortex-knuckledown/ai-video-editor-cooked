@@ -159,12 +159,15 @@ middle distance or a figure that slides gets one note to its agent (what to add,
 when every world holds up: `briefs`, then the scene agents as below, 6 at a time. Each scene is then a camera and an
 action in a finished world, quick to build and the same in style as its neighbours.
 
-**A scene in Remotion.** A scene with `"engine": "remotion"` in scenes.json (or the whole video, at the top level)
-is written as a React component for Remotion instead of HTML: `briefs` gives it a Remotion brief and a starter
-`motion/<id>/remotion/Scene.tsx`, and its agent checks it with `rscene.py check` (the brief says how). It renders
-with the Remotion already installed, under the same render budget, and `build` picks it up like any other clip.
-Choose it when the user asks for Remotion, or the scene is kinetic type, a data story or a sequence of timed
-transitions, which Remotion's springs and sequences do well; keep HTML for 3D worlds and anything using the kit.
+**A scene in Remotion or Manim.** A scene with `"engine": "remotion"` or `"engine": "manim"` in scenes.json (or the
+whole video, at the top level) is written for that engine instead of HTML: `briefs` gives it that engine's brief and
+a starter (`motion/<id>/remotion/Scene.tsx`, a React component; `motion/<id>/manim/scene.py`, a `SceneClip` class),
+and its agent checks it with `rscene.py check` (the brief says how). It renders under the same render budget and
+`build` picks it up like any other clip. Choose Remotion when the user asks for it, or the scene is kinetic type, a
+data story or a sequence of timed transitions. Choose Manim for maths, geometry, graphs of functions and diagrams
+built step by step (the 3Blue1Brown look); it needs the Manim download (`rscene.py manim-setup`, or Settings in the
+app), and without LaTeX formulas are built from text. Keep HTML for 3D worlds and anything using the kit. Every
+brief names the two or three skills in the craft library that fit its scene: the agent reads those first.
 
 Launch one `ai-editor:clip-builder` agent per scene, all in one message, in the background, each given only the
 full path of its `EDIT/motion/<id>/brief.md`. While they build, run the music (it needs only the timing):

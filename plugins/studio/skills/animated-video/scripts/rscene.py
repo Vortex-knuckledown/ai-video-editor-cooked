@@ -1,4 +1,4 @@
-"""A scene written in Remotion (React), beside the scenes written in HTML and GSAP.
+"""A scene written in Remotion (React) or in Manim (Python), beside the scenes written in HTML and GSAP.
 
 The video's final render already goes through Remotion (the editor's Scene composition). This lets one scene's own
 picture be a Remotion component too: springs, interpolate, sequences, transitions, shapes, Lottie, the things the
@@ -6,8 +6,13 @@ Remotion skill sets in the craft library teach. The scene is `EDIT/motion/<id>/r
 the Remotion the editor already installed (no second copy), under the same render budget as every other clip, and
 lands at `EDIT/motion/<id>/renders/clip.mp4` with a `gates.json`, which is where `studio.py build` looks.
 
-    python3 rscene.py new EDIT ID        the starter Scene.tsx and this scene's brief (studio.py briefs calls it)
-    python3 rscene.py check EDIT ID      render, look, gates.json, renders/sheet.png
+A Manim scene is `EDIT/motion/<id>/manim/scene.py` with a class `SceneClip`: the engine the 3Blue1Brown channel
+built for maths and diagrams (shapes that morph, graphs that draw, things that are built step by step). It runs in its
+own Python (`~/.ai-video-editor/manim`, installed by `manim-setup`), one scene at a time under the same budget.
+
+    python3 rscene.py new EDIT ID [manim]   the starter scene and this scene's brief (studio.py briefs calls it)
+    python3 rscene.py check EDIT ID         render, look, gates.json, renders/sheet.png
+    python3 rscene.py manim-setup           Manim into its own Python (about 300 MB; needs Homebrew for cairo and pango)
     python3 rscene.py demo
 """
 import json
@@ -45,6 +50,66 @@ const Scene: React.FC<SceneProps> = ({ line, look }) => {
 
 export default Scene;
 '''
+MANIM_STARTER = '''import json
+from pathlib import Path
+
+from manim import *
+
+# One scene of the video, in Manim. props.json beside this file: line (what is said), words ([{w, t}]: each word and
+# the second it is said), look ({ground, ink, accent}), dur (seconds: the animations and waits must add up to it).
+P = json.loads((Path(__file__).parent / "props.json").read_text(encoding="utf-8"))
+LOOK = P.get("look") or {}
+INK, ACCENT = LOOK.get("ink") or "#FFFFFF", LOOK.get("accent") or "#FF5A1F"
+
+
+class SceneClip(Scene):
+    def construct(self):
+        self.camera.background_color = LOOK.get("ground") or "#0B0D12"
+        ring = Circle(radius=2.2, color=INK, stroke_width=6)
+        dot = Dot(ring.point_from_proportion(0), color=ACCENT, radius=0.14)
+        self.add(dot)                                             # the first frame is never empty
+        self.play(Create(ring), MoveAlongPath(dot, ring), run_time=min(2.0, P["dur"] * 0.5), rate_func=smooth)
+        left = P["dur"] - min(2.0, P["dur"] * 0.5)
+        self.play(ring.animate.set_stroke(ACCENT), dot.animate.scale(1.6), run_time=max(0.1, left * 0.5))
+        self.wait(max(0.01, left - max(0.1, left * 0.5)))         # hold to the end: the cut comes on the last frame
+'''
+MANIM_BRIEF = """# Scene {id}: a Manim scene ({n} of {total})
+
+This scene is written in Manim (Python), not HTML. Do not write `index.html` and do not run `motion.py` for it.
+
+- The file to write: `{dir}/manim/scene.py`. It defines `class SceneClip(Scene)` (or `ThreeDScene`, `MovingCameraScene`).
+  A starter is there: replace its `construct`. `props.json` beside it holds the line, the words, the look and `dur`.
+- The frame: {w} x {h}, {fps} frames a second. The scene's animations and waits must add up to {dur} s, to the tenth:
+  give every `self.play` a `run_time` and close with a `self.wait` for what is left.
+- Video: {title}. What the user asked for: {prompt}
+- This scene shows: {visual}
+- What is said over it: "{say}"   (before: "{before}"   after: "{after}")
+- The words and the second each is said (`t`, from this scene's start; a thing arrives with its word, never before): {words}
+- The look (use these colours; no others for type and ground): {look}
+{first}{last}
+Rules:
+- {latex} Text is `Text("...", font="Helvetica Neue")` or `MarkupText`; numbers that change are `DecimalNumber` or `Integer`
+  with a `ValueTracker`.
+- Manim's frame is 8 units high and {fw:.2f} wide, the origin in the middle. Keep everything inside it, and out of the
+  bottom fifth, where the video's own captions sit. No caption of the spoken line.
+- Something is moving in every second, the first frame is not empty (`self.add` something before the first `play`),
+  and the last frame holds.
+- No internet, no files outside `{dir}`, no `subprocess` or `os.system`, no `random` without a fixed seed.
+- How to write good Manim: `{craft}/adithya-s-k__manim_skill` and `{craft}/awesome-skills__manim-skill`, if they are
+  there. Reference only: never run a script from the craft library.
+{picks}
+Check it, at most {rounds} rounds:
+
+```bash
+{env}python3 "{run}" "{me}" check "{edit}" {id}
+```
+
+It renders `{dir}/renders/clip.mp4`, prints each gate, and makes `{dir}/renders/sheet.png` (five frames). Look at the
+sheet (Read it) every round: gates passing is not the scene looking right. A `FAIL` line says what to fix.
+- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.
+
+Return one JSON object: {{"clip": "{id}", "pass": true|false, "render": "<clip.mp4>", "what": "<one line>", "failing": []}}
+"""
 BRIEF = """# Scene {id}: a Remotion scene ({n} of {total})
 
 This scene is written in Remotion (React), not HTML. Do not write `index.html` and do not run `motion.py` for it.
@@ -65,9 +130,9 @@ Rules:
 - The scene fills the frame. No captions of the spoken line (the video adds its own), nothing in the bottom fifth
   where they sit, no title card that only repeats the line.
 - Something is moving in every second, the first frame is not empty, and the last frame holds (the cut comes on it).
-- How to write good Remotion: read `{craft}/remotion-dev__skills` (the Remotion project's own skill set) if it is
-  there, and `{craft}/INDEX.md` for the other Remotion skill sets. They are reference only: never run their scripts.
-
+- How to write good Remotion: `{craft}/remotion-dev__skills` holds the Remotion project's own skill set, if it is
+  there. Reference only: never run a script from the craft library.
+{picks}
 Check it, at most {rounds} rounds:
 
 ```bash
@@ -100,6 +165,46 @@ def remotion_dir():
     return d if (d / "node_modules" / "@remotion" / "renderer").is_dir() and (d / "node_modules" / "@remotion" / "bundler").is_dir() else None
 
 
+def manim_bin():
+    """Manim in its own Python, or None when it is not installed."""
+    for f in (home() / "manim" / "bin" / "manim", home() / "manim" / "Scripts" / "manim.exe"):
+        if f.is_file():
+            return f
+    return None
+
+
+def manim_setup():
+    """Manim into `~/.ai-video-editor/manim`. Its drawing library (pycairo) is built on the computer, so cairo and pango
+    come first, from Homebrew on a Mac."""
+    import shutil
+    d = home() / "manim"
+    if manim_bin():
+        print("manim ready")
+        return 0
+    brew = shutil.which("brew") or ("/opt/homebrew/bin/brew" if Path("/opt/homebrew/bin/brew").is_file() else None)
+    if sys.platform == "darwin" and brew:
+        subprocess.run([brew, "install", "-q", "cairo", "pango", "pkgconf"], env={**os.environ, "HOMEBREW_NO_AUTO_UPDATE": "1"}, timeout=1800)
+    subprocess.run([sys.executable, "-m", "venv", str(d)], check=True)
+    py = d / "bin" / "python" if (d / "bin").is_dir() else d / "Scripts" / "python.exe"
+    env = {**os.environ, "PATH": (str(Path(brew).parent) + os.pathsep if brew else "") + os.environ.get("PATH", "")}
+    r = subprocess.run([str(py), "-m", "pip", "install", "-q", "manim"], env=env, timeout=3600)
+    if r.returncode or not manim_bin():
+        print("ERROR: Manim did not install. On a Mac it needs Homebrew (for cairo and pango).")
+        return 1
+    print("manim ready")
+    return 0
+
+
+def engine_at(d):
+    """Which engine a scene folder is written for: what `new` recorded, else what is there."""
+    d = Path(d)
+    try:
+        e = (d / "engine").read_text(encoding="utf-8").strip()
+    except OSError:
+        e = ""
+    return e if e in ("remotion", "manim") else "manim" if (d / "manim" / "scene.py").exists() and not (d / "remotion" / "Scene.tsx").exists() else "remotion"
+
+
 def frames_of(dur):
     return max(2, round(float(dur) * FPS))
 
@@ -116,25 +221,48 @@ def write_entry(d, beat, look):
         f"durationInFrames={{{frames_of(beat['dur'])}}} defaultProps={{PROPS}} />\n));\n", encoding="utf-8")
 
 
-def new(d, beat, look, ctx=None):
-    """The starter Scene.tsx (kept if the scene is already written), the entry, and this scene's brief. ctx: what the
-    brief says about the video ({title, prompt, visual, before, after, n, total, run, edit, rounds})."""
+def write_props(d, beat, look):
+    (Path(d) / "manim" / "props.json").write_text(json.dumps(
+        {"line": beat.get("line") or "", "words": beat.get("words") or [], "look": look or {}, "dur": beat["dur"]}, ensure_ascii=False), encoding="utf-8")
+
+
+def new(d, beat, look, ctx=None, engine="remotion"):
+    """The starter scene (kept if the scene is already written), what it is given, and this scene's brief. ctx: what the
+    brief says about the video ({title, prompt, visual, before, after, n, total, run, edit, rounds, craft})."""
+    import shutil
     d = Path(d)
-    (d / "remotion").mkdir(parents=True, exist_ok=True)
-    (d / "assets").mkdir(exist_ok=True)
-    if not (d / "remotion" / "Scene.tsx").exists():
-        (d / "remotion" / "Scene.tsx").write_text(STARTER, encoding="utf-8")
+    (d / "assets").mkdir(parents=True, exist_ok=True)
     (d / "beat.json").write_text(json.dumps(beat, ensure_ascii=False), encoding="utf-8")
     (d / "look.json").write_text(json.dumps(look or {}), encoding="utf-8")
-    write_entry(d, beat, look)
+    (d / "engine").write_text(engine, encoding="utf-8")
     c = ctx or {}
     w, h = beat.get("size") or [1920, 1080]
     n, total = c.get("n", 1), c.get("total", 1)
+    if engine == "manim":
+        (d / "manim").mkdir(exist_ok=True)
+        if not (d / "manim" / "scene.py").exists():
+            (d / "manim" / "scene.py").write_text(MANIM_STARTER, encoding="utf-8")
+        write_props(d, beat, look)
+        (d / "brief.md").write_text(MANIM_BRIEF.format(
+            id=beat["id"], n=n, total=total, dir=d, w=w, h=h, fps=FPS, dur=beat["dur"], fw=8 * w / h,
+            title=c.get("title", ""), prompt=c.get("prompt", ""), visual=c.get("visual", ""), say=beat.get("line", ""),
+            before=c.get("before", ""), after=c.get("after", ""), words=json.dumps(beat.get("words") or [], ensure_ascii=False),
+            look=json.dumps(look or {}), craft=home() / "craft-ext", rounds=c.get("rounds", 3), picks=c.get("craft", ""),
+            latex="LaTeX is installed: `MathTex` and `Tex` work." if shutil.which("latex") else "LaTeX is not installed: never use `MathTex`, `Tex` or `Title`. A formula is built from `Text` pieces.",
+            first="- The first scene: it hooks in the first second.\n" if n == 1 else "",
+            last="- The last scene: it lands the idea and holds its final state.\n" if n == total else "",
+            env=f'AI_EDITOR_HOME="{os.environ["AI_EDITOR_HOME"]}" ' if os.environ.get("AI_EDITOR_HOME") else "",
+            run=c.get("run", "run.py"), me=Path(__file__).resolve(), edit=c.get("edit", d.parent.parent)), encoding="utf-8")
+        return d / "brief.md"
+    (d / "remotion").mkdir(parents=True, exist_ok=True)
+    if not (d / "remotion" / "Scene.tsx").exists():
+        (d / "remotion" / "Scene.tsx").write_text(STARTER, encoding="utf-8")
+    write_entry(d, beat, look)
     (d / "brief.md").write_text(BRIEF.format(
         id=beat["id"], n=n, total=total, dir=d, w=w, h=h, fps=FPS, dur=beat["dur"], frames=frames_of(beat["dur"]),
         title=c.get("title", ""), prompt=c.get("prompt", ""), visual=c.get("visual", ""), say=beat.get("line", ""),
         before=c.get("before", ""), after=c.get("after", ""), words=json.dumps(beat.get("words") or [], ensure_ascii=False),
-        look=json.dumps(look or {}), packages=", ".join(PACKAGES), craft=home() / "craft-ext", rounds=c.get("rounds", 3),
+        look=json.dumps(look or {}), packages=", ".join(PACKAGES), craft=home() / "craft-ext", rounds=c.get("rounds", 3), picks=c.get("craft", ""),
         first="- The first scene: it hooks in the first second.\n" if n == 1 else "",
         last="- The last scene: it lands the idea and holds its final state.\n" if n == total else "",
         env=f'AI_EDITOR_HOME="{os.environ["AI_EDITOR_HOME"]}" ' if os.environ.get("AI_EDITOR_HOME") else "",
@@ -158,6 +286,48 @@ def source_problems(src):
     if "useCurrentFrame" not in src:
         bad.append("useCurrentFrame() is never used: nothing would move")
     return bad
+
+
+def manim_problems(src):
+    import re
+    bad = []
+    for pat, why in ((r"\bsubprocess\b|os\.system|os\.popen", "it starts another program"),
+                     (r"https?://|\burllib\b|\brequests\b|\bsocket\b", "it reaches for the internet: everything a scene needs is on this computer"),
+                     (r"\brandom\.(?!seed)\w+\(|np\.random\.(?!seed|default_rng)\w+\(", None)):
+        if re.search(pat, src):
+            if why is None:
+                if not re.search(r"random\.seed\(|default_rng\(\s*\d|np\.random\.seed\(", src):
+                    bad.append("random numbers without a fixed seed: two renders would differ")
+            else:
+                bad.append(why)
+    if not re.search(r"^class SceneClip\(", src, re.M):
+        bad.append("no `class SceneClip(...)`: the scene's class must have that name")
+    if not __import__("shutil").which("latex") and re.search(r"\b(MathTex|Tex|Title|SingleStringMathTex)\(", src):
+        bad.append("MathTex / Tex need LaTeX, which is not installed: build the formula from Text")
+    return bad
+
+
+def render_manim(d, beat, look, out):
+    """(ok, detail): the scene rendered by Manim in its own Python, at the video's size, moved to renders/clip.mp4."""
+    import shutil
+    mb = manim_bin()
+    if not mb:
+        return False, "Manim is not installed. Run: rscene.py manim-setup (or Settings > Downloads in the app)."
+    w, h = beat.get("size") or [1920, 1080]
+    write_props(d, beat, look)
+    media = d / "manim" / "media"
+    shutil.rmtree(media, ignore_errors=True)
+    env = {**os.environ, "PATH": "/opt/homebrew/bin" + os.pathsep + os.environ.get("PATH", "")}       # ffmpeg, and the libraries Manim's text uses
+    r = subprocess.run([str(mb), "render", "--resolution", f"{int(w)},{int(h)}", "--frame_rate", str(FPS), "--format", "mp4", "--media_dir", str(media),
+                        "--output_file", "clip", "--disable_caching", "-v", "WARNING", "--progress_bar", "none", "scene.py", "SceneClip"],
+                       cwd=d / "manim", capture_output=True, text=True, timeout=1800, env=env)
+    made = sorted(media.rglob("clip.mp4"))
+    if r.returncode or not made:
+        return False, "\n".join(x for x in (r.stdout + "\n" + r.stderr).splitlines() if x.strip())[-1200:] or "the render did not finish"
+    out.parent.mkdir(exist_ok=True)
+    shutil.move(str(made[0]), str(out))
+    shutil.rmtree(media, ignore_errors=True)
+    return True, str(out)
 
 
 def look_at(clip, dur, w, h):
@@ -198,11 +368,12 @@ def check_now(d, workers=2):
     import numpy as np
     d = Path(d).resolve()
     beat, look = jload(d / "beat.json"), jload(d / "look.json", {}) or {}
-    src_f = d / "remotion" / "Scene.tsx"
+    engine = engine_at(d)
+    src_f = d / "manim" / "scene.py" if engine == "manim" else d / "remotion" / "Scene.tsx"
     if not beat or not src_f.exists():
-        sys.exit("ERROR: no Remotion scene here. Run `rscene.py new EDIT ID` first.")
+        sys.exit("ERROR: no Remotion or Manim scene here. Run `rscene.py new EDIT ID` first.")
     rem = remotion_dir()
-    if not rem:
+    if engine == "remotion" and not rem:
         sys.exit("ERROR: Remotion is not installed. Run the setup skill (it installs the renderer).")
     import shutil
     node = shutil.which("node")
@@ -211,10 +382,16 @@ def check_now(d, workers=2):
     prev = jload(d / "gates.json", {}) or {}
     w, h = beat.get("size") or [1920, 1080]
     g, out = {}, d / "renders" / "clip.mp4"
-    bad = source_problems(src_f.read_text(encoding="utf-8"))
+    bad = (manim_problems if engine == "manim" else source_problems)(src_f.read_text(encoding="utf-8"))
     g["source"] = [not bad, "; ".join(bad) or "ok"]
     frames = []
-    if not bad:
+    if not bad and engine == "manim":
+        ok, detail = render_manim(d, beat, look, out)
+        g["render"] = [ok, detail]
+        if ok:
+            more, frames = look_at(out, float(beat["dur"]), int(w), int(h))
+            g.update(more)
+    elif not bad:
         write_entry(d, beat, look)
         out.parent.mkdir(exist_ok=True)
         out.unlink(missing_ok=True)
@@ -229,7 +406,7 @@ def check_now(d, workers=2):
     if len(frames) == 5:
         tiles = [cv2.resize(f, (480, round(480 * f.shape[0] / f.shape[1]))) for f in frames]
         cv2.imwrite(str(d / "renders" / "sheet.png"), np.hstack(tiles))
-    res = {"pass": all(v[0] for v in g.values()), "round": int(prev.get("round", 0)) + 1, "engine": "remotion", "gates": g,
+    res = {"pass": all(v[0] for v in g.values()), "round": int(prev.get("round", 0)) + 1, "engine": engine, "gates": g,
            "render": str(out), "sheet": str(d / "renders" / "sheet.png")}
     (d / "gates.json").write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
     for k, v in g.items():
@@ -291,9 +468,22 @@ def demo():
         (d / "remotion" / "Scene.tsx").write_text("// mine\n" + STARTER, encoding="utf-8")
         new(d, beat, {}, {})
         assert (d / "remotion" / "Scene.tsx").read_text(encoding="utf-8").startswith("// mine"), "a written scene is kept"
+        assert engine_at(d) == "remotion"
         if remotion_dir() and "--render" in sys.argv:          # the real thing: about 20 s
             assert check_now(d) == 0 and (d / "renders" / "clip.mp4").exists() and (d / "renders" / "sheet.png").exists()
             print("rendered", d / "renders" / "clip.mp4")
+        m = Path(td) / "edit" / "motion" / "m1"
+        bm = new(m, {**beat, "id": "m1"}, {"ground": "#0B0D12", "ink": "#FFFFFF", "accent": "#FF5A1F"}, {"n": 2, "total": 2}, engine="manim")
+        tm = bm.read_text(encoding="utf-8")
+        assert "manim/scene.py" in tm and "SceneClip" in tm and "14.22 wide" in tm and "last scene" in tm and engine_at(m) == "manim"
+        assert json.loads((m / "manim" / "props.json").read_text(encoding="utf-8"))["dur"] == 2.0
+        assert not [b for b in manim_problems(MANIM_STARTER) if "LaTeX" not in b], manim_problems(MANIM_STARTER)
+        assert any("SceneClip" in b for b in manim_problems("from manim import *\nclass Other(Scene): pass"))
+        assert any("another program" in b for b in manim_problems(MANIM_STARTER + "\nimport subprocess"))
+        assert any("seed" in b for b in manim_problems(MANIM_STARTER + "\nimport random\nx = random.random()"))
+        if manim_bin() and "--render" in sys.argv:
+            assert check_now(m) == 0 and (m / "renders" / "clip.mp4").exists()
+            print("rendered", m / "renders" / "clip.mp4")
     print("rscene demo ok")
     return 0
 
@@ -302,6 +492,8 @@ def main(argv):
     cmd = argv[0] if argv else "demo"
     if cmd == "demo":
         return demo()
+    if cmd == "manim-setup":
+        return manim_setup()
     if cmd in ("new", "check") and len(argv) >= 3:
         d = Path(argv[1]).resolve() / "motion" / argv[2]
         if cmd == "check":
@@ -310,7 +502,7 @@ def main(argv):
         if not beat:
             sys.exit("ERROR: no beat.json for this scene. Run studio.py briefs first.")
         look = (jload(d.parent / "beats.json", {}) or {}).get("look") or jload(d / "look.json", {}) or {}
-        print(new(d, beat, look, {"edit": Path(argv[1]).resolve()}))
+        print(new(d, beat, look, {"edit": Path(argv[1]).resolve()}, engine="manim" if "manim" in argv[3:] else "remotion"))
         return 0
     print(__doc__)
     return 2
