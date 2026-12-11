@@ -1642,8 +1642,16 @@ def update_info():
             fork = "nextwork-projects/ai-video-editor-cooked" not in o.strip().lower().removesuffix(".git") and bool(o.strip())
         except (OSError, subprocess.TimeoutExpired):
             pass
+    if studio_bundled():   # fork: the Mac app is this fork's own build. The original's update would swap its pages for theirs
+        newer, fork = False, True
     return {"installed": mine, "latest": _UPD["latest"], "newer": newer, "notes": _UPD["notes"] if newer else [],
             "checking": _UPD["busy"], "checked": _UPD["at"] or None, "offline": bool(_UPD.get("offline")), "dev": dev, "fork": fork}
+
+
+def studio_bundled(path=None):
+    """fork: True when this file runs from inside a Mac app (Framewise.app/Contents/Resources/plugins/...). The app
+    is updated by installing its next release, never by the original's updater."""
+    return ".app/Contents/Resources/" in Path(path or __file__).resolve().as_posix()
 
 
 def auto_update(d, u, start=None):
@@ -2053,6 +2061,8 @@ def restart_on(plugin):
     changes). The launcher is pointed at the new version by that server's own start (serve, may_refresh)."""
     new = Path(plugin or "") / "lib" / "ai_editor" / "home.py"
     if not plugin or not new.is_file() or new.resolve() == Path(__file__).resolve() or not _SRV:
+        return False
+    if studio_bundled():   # fork: the Mac app never restarts onto another copy of the code
         return False
     while live._busy[0]:   # an upload in flight finishes first
         time.sleep(0.5)
@@ -5404,6 +5414,7 @@ def demo():
     update(lambda d: d["jobs"].extend([mk("lv-dead", claude={"screen": "1.cooked-1-1"}), mk("lv-live", claude={"screen": "2.cooked-2-2"}),
                                        mk("lv-new", u=time.time()), mk("lv-third", revived=2)]))
     started = []
+    assert studio_bundled("/Applications/Framewise.app/Contents/Resources/plugins/ai-editor/lib/ai_editor/home.py") and not studio_bundled(), "the app is not updated by the original's updater"
     assert studio_revive() == []                                              # the self-check never restarts anything by itself
     assert studio_revive(True, started.append, {"2.cooked-2-2"}) == ["lv-dead"] and started == ["lv-dead"]
     by = {j["id"]: j for j in read()["jobs"]}

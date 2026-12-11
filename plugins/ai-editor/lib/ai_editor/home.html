@@ -2641,7 +2641,7 @@ function firstVideoHome(v){
     <div class="obhome">${vCard(v)}${side}</div>`;
 }
 function vHome(){
-  if(firstRun())return obView();
+  if(firstRun()&&!(window.studioHome&&GS().setup))return obView();   // studio: once set up, an empty library still opens on the create box
   if(window.studioHome)return studioHome(L.videos);   // studio: Home is one box (a prompt, your clips or a link) and the kinds of video
   const vids=L.videos,W=cw(),st=L.styles||[],own=st.filter(c=>c.own),cr=st.filter(c=>!c.own&&!c.sample);   // samples stay off the creators shelf
   const nc=Math.min(3,Math.max(0,Math.floor((W+12)/212)-1)),rec=(R?R.videos:[]).slice(0,nc),P=J,per=perRow();

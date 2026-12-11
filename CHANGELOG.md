@@ -2,6 +2,14 @@
 
 What changed for every user, newest first.
 
+## studio 0.19.1 (this fork, 2026-12-11)
+
+- **The app can no longer be replaced by the original's update.** Inside the Mac app, Settings > Update ran the
+  original project's updater: it installed their plugin and restarted the window on it, so the app showed their
+  pages with none of this fork's work. The app now never offers that update, never starts it by itself and never
+  restarts onto another copy of the code. A new version of the app is its next installer.
+- **Home with an empty library** opens on the create box, not on the original's "Make your first video" page.
+
 ## studio 0.19.0 (this fork, 2026-12-10)
 
 - **Six more skill sets in the craft library**, fetched on each computer by setup (all MIT, reading material
