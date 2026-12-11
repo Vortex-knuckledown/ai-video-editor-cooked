@@ -92,11 +92,11 @@
     if (!vids.length) return '';
     var box = document.createElement('div');
     var rows = vids.slice(0, 4).map(function (v) {
-      var meta = '', st = '';
-      try { box.innerHTML = vCard(v); meta = (box.querySelector('.mt') || {}).textContent || ''; st = (box.querySelector('.stt') || {}).textContent || ''; } catch (e) {}
+      var meta = '', st = '', cls = '';
+      try { box.innerHTML = vCard(v); meta = (box.querySelector('.mt') || {}).textContent || ''; var e = box.querySelector('.stt'); st = e ? e.textContent : ''; cls = e ? e.className.replace('stt', '').trim() : ''; } catch (e) {}
       return '<div class="hr-row" role="button" tabindex="0" onclick="openVideo(' + J(v.dir) + ')" onkeydown="if(event.key===\'Enter\'&&event.target===this)openVideo(' + J(v.dir) + ')">' +
         '<span class="hr-pic" style="background-image:url(\'' + esc(v.thumb || '') + '\')"></span><span class="hr-tx"><b>' + esc(v.name) + '</b><span>' + esc(meta) + '</span></span>' +
-        '<span class="hr-st">' + esc(st) + '</span><span class="hr-open">Open</span></div>';
+        '<span class="hr-st ' + cls + '">' + esc(st) + '</span><span class="hr-open">Open</span></div>';
     }).join('');
     return '<section class="hr"><h2>Recent videos<span>' + (waiting ? waiting + ' waiting for you' : '') + '</span><button type="button" onclick="rgo(\'videos\')">All videos</button></h2><div class="hr-list">' + rows + '</div></section>';
   }
@@ -105,7 +105,7 @@
       return '<button class="cf-kind" onclick="studioKind(\'' + k[0] + '\')"><span class="cf-art"><svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
         KART[k[0]] + '</svg></span><b>' + esc(k[1]) + '</b><span class="cf-sub">' + esc(k[2]) + '</span></button>';
     }).join('');
-    var waiting = 0; try { waiting = (vids || []).filter(function (v) { return ['cut', 'approve', 'edit', 'ask'].indexOf(vPh(v)) >= 0; }).length; } catch (e) {}
+    var waiting = 0; try { waiting = (vids || []).filter(function (v) { return ['cut', 'approve', 'edit', 'ask'].indexOf(vPh(v)) >= 0 && !(vPh(v) === 'edit' && v.exported); }).length; } catch (e) {}
     return '<div class="pgc cf-home" ondragover="studioDrag(event, true)" ondragleave="studioDrag(event, false)" ondrop="studioDrag(event, \'drop\')"><div class="cf">' +
       '<h1>What do you want to make?</h1>' +
       '<p class="cf-lede">Describe a video, drop in your clips, or paste a link.</p>' +

@@ -2438,7 +2438,7 @@ const TURN={ask:"Your turn: answer Claude's question",cut:'Your turn: watch the 
 const DOING={notes:'Fixing your notes',stills:'Making the preview',rendering:'Making the video',cutting:'Being made'};
 const vPh=v=>v.phase||(v.status==='done'?'done':v.status==='ready'?(v.stage==='cut'?'cut':'edit'):v.status==='making'?'notes':'cutting');
 // one count for Home and Your videos: done, your turn, being made
-function vSum(all){const n=k=>all.filter(v=>k(vPh(v))).length,d=n(p=>p==='done'),t=n(p=>!!TURN[p]),m=all.length-d-t;
+function vSum(all){const ex=v=>vPh(v)==='edit'&&v.exported/* fork: exported counts as done, not as waiting */,n=k=>all.filter(v=>!ex(v)&&k(vPh(v))).length,d=n(p=>p==='done')+all.filter(ex).length,t=n(p=>!!TURN[p]),m=all.length-d-t;
   return [`${all.length} video${all.length===1?'':'s'}.`,d?`${d} done.`:'',t?`${t} waiting for you.`:'',m?`${m} being made.`:''].filter(Boolean).join(' ')}
 const vJob=v=>{const j=v.job&&S.jobs.find(x=>x.id===v.job);return j&&(j.state==='queued'||j.state==='taken')?j:null};
 // the editor (round 0 opens the moment Make my video is pressed), else Your videos
@@ -2451,19 +2451,20 @@ const goAttrs=v=>`role="button" tabindex="0" onclick="openVideo(${esc(JSON.strin
 const EXROW=`<div class="vrow ex"><div class="th"></div><div class="grow" style="min-width:0"><div style="font-size:16px">my-first-video</div><div class="sub" style="margin-top:4px">Example. Your videos show here.</div></div><div class="st"><span class="tagq">Example</span></div></div>`;
 // ---- video cards: status text and the bar along the bottom (green and full when done, black and part-filled while made)
 function vStat(v){
-  const open=`<button class="b1" onclick="event.stopPropagation();openVideo(${J(v.dir)})">Open the editor</button>`,see=`<button class="b2" onclick="event.stopPropagation();openVideo(${J(v.dir)})">See progress</button>`;
+  const open=`<button class="b1" onclick="event.stopPropagation();openVideo(${J(v.dir)})">Open</button>`,see=`<button class="b2" onclick="event.stopPropagation();openVideo(${J(v.dir)})">See progress</button>`;
   const ph=vPh(v);
   if(ph==='done')return {ok:1,txt:v.duration?`Done. ${fmtT(Math.round(v.duration))} long`:'Done',btn:open};
-  if(TURN[ph])return {txt:TURN[ph],title:TURN[ph],frac:1,btn:open};
+  if(ph==='edit'&&v.exported)return {ok:1,txt:'Exported',title:'Exported. Open it to change anything.',btn:open};   // fork: an exported video is not waiting for you
+  if(TURN[ph])return {turn:1,txt:TURN[ph].replace(/^Your turn: (.)/,(m,c)=>c.toUpperCase()),title:TURN[ph],frac:1,btn:open};   // fork: the dot says whose turn it is
   const j=vJob(v);
   if(j){const s=j.steps.filter(x=>!x.done).at(-1),t=s?s.t:jobStart(j),w=s?s.text:j.state==='queued'?((j.claude||{}).opened?'Claude is working on this video in its own Terminal window':S.listening?(S.busy&&S.busy.id!==j.id?'Waiting for Claude':'Starting'):'Waiting for Claude'):'Starting';
     return {title:w,txt:`${esc(w)} · <span data-since="${t}" data-f="t">${fmtT(Math.max(0,Math.round(Date.now()/1000-t)))}</span>`,frac:j.state==='queued'?0:jobFrac(j),btn:see}}
   return {txt:DOING[ph]||'Being made',frac:null,btn:see};
 }
 function vCard(v){
-  const s=vStat(v),fn=rv==='videos'&&ui.fold.videos?'':(fd('videos').folders.find(f=>f.id===inFold('videos',v.dir))||{}).name,meta=[fn,v.made||(v.stage==='edit'?'Full edit':'Cut'),v.clips?`${v.clips} clip${v.clips>1?'s':''}`:'',v.wide?'16:9':v.round?(v.draft||`draft ${v.round}`):'',v.exported?exAgo(v.exported):ago(v.updated)].filter(Boolean).join(' · ');
+  const s=vStat(v),fn=rv==='videos'&&ui.fold.videos?'':(fd('videos').folders.find(f=>f.id===inFold('videos',v.dir))||{}).name,meta=[fn,v.made||(v.stage==='edit'?'Full edit':'Cut'),v.clips?`${v.clips} clip${v.clips>1?'s':''}`:'',v.wide?'16:9':v.round?(v.draft||`draft ${v.round}`):'',v.duration?fmtT(Math.round(v.duration)):''/* fork: its length */,v.exported?exAgo(v.exported):ago(v.updated)].filter(Boolean).join(' · ');
   return `<div class="vc" ${goAttrs(v)} ${dragAttrs('videos',v.dir,v.name,v.thumb)}><div class="vi">${picArea(v)}
-    <div class="tx"><div style="min-width:0">${vName(v)}<div class="mt">${meta}</div></div><div class="st"><div class="stt ${s.ok?'ok':''}" title="${esc(s.title||'')}">${s.txt}</div>${s.btn}${v.clips?`<button class="b2" onclick="event.stopPropagation();exportClips(${J(v.dir)})">Export all</button>`:''}${v.long?`<button class="b2" onclick="event.stopPropagation();makePack(${J(v.dir)})">Export pack</button>`:''}</div></div>
+    <div class="tx"><div style="min-width:0">${vName(v)}<div class="mt">${meta}</div></div><div class="st"><div class="stt ${s.ok?'ok':s.turn?'turn':''}" title="${esc(s.title||'')}">${s.txt}</div>${s.btn}${v.clips?`<button class="b2" onclick="event.stopPropagation();exportClips(${J(v.dir)})">Export all</button>`:''}${v.long?`<button class="b2" onclick="event.stopPropagation();makePack(${J(v.dir)})">Export pack</button>`:''}</div></div>
     <div class="bar ${s.ok?'ok':s.frac==null?'indet':''}">${s.ok?'':`<i style="width:${s.frac==null?40:Math.round(s.frac*100)}%"></i>`}</div></div></div>`;
 }
 // the picture area every video card and tile shares: one height; wide fills it, tall shows whole over a blurred copy

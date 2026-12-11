@@ -35,6 +35,8 @@ What changed for every user, newest first.
   the smaller choice under it. Styles uses the same tabs as the other pages and no longer repeats New style as a tile.
 - Home lists your newest videos as rows (picture, name, where each stands, Open) in place of the count in a pill.
   Videos is named as the sidebar names it, has New video in its heading and a count beside each section.
+- Video cards end in one row: a dot and where the video stands, then a small Open. A video you exported says
+  Exported, not that it is waiting for you; the card's facts include its length.
 - The slim sidebar no longer squeezes its rows together in a short window.
 - Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
 
