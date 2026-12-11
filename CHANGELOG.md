@@ -29,6 +29,8 @@ What changed for every user, newest first.
 - Library has the same heading and tabs as Skills, with a search on each tab. Worlds stay a picture grid; characters
   and props, which have no pictures, are lists instead of rows of empty tiles. The clip downloader is a labelled form
   with your saved clips listed under it.
+- Settings has the same heading and tabs as Skills and Library, in one column. Connections are a list (the service
+  and what it is for, its state, one button) instead of cards of different shapes; every card uses the same sizes.
 - The slim sidebar no longer squeezes its rows together in a short window.
 - Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
 

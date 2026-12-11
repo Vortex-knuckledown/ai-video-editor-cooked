@@ -523,9 +523,10 @@
       }
     };
     var cur = body[set.tab] ? set.tab : 'account';
-    return '<div class="pgc fw-set"><div class="ph"><h1>Settings</h1></div><div class="fw-set-grid"><nav class="fw-set-nav">' +
-      TABS.map(function (t) { return '<button class="' + (t[0] === cur ? 'on' : '') + '" onclick="studioSet(\'' + t[0] + '\')">' + ic(t[2], 18) + '<span>' + t[1] + '</span></button>'; }).join('') +
-      '</nav><div class="fw-set-body">' + body[cur]() + '</div></div></div>';
+    // the same heading and tabs as Skills and Library; the tab names the section, so its own heading is only its one line
+    return '<div class="pgc skp fw-set stg"><div class="skp-head"><div><h1>Settings</h1></div></div><div class="skp-tabs" role="tablist">' +
+      TABS.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === cur) + '" class="' + (t[0] === cur ? 'on' : '') + '" onclick="studioSet(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') +
+      '</div><div class="fw-set-body">' + body[cur]() + '</div></div>';
   };
   // ---- the thumbnail and title test: a panel at the side of the window for one video. It starts the test (a job for
   // the video's own Claude, the viewer-test skill), follows it, and shows every option's share once it is counted.
