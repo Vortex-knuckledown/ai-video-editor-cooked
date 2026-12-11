@@ -39,6 +39,7 @@ What changed for every user, newest first.
   Exported, not that it is waiting for you; the card's facts include its length.
 - In a narrow window the editor's side panel starts closed, so the video has the room; Properties opens it. Its back
   link says Videos, and the Claude control shows no session id in the app. Activity uses the same rows as the other lists.
+- Starting while macOS is still asking for access to your videos folder no longer shows a blank window: the app says what it is waiting for, and what to switch on if access was refused.
 - Editor feedback panel: the help text and the note box's hint are shorter, so neither is cut off in a small window.
 - Editor header in a narrow window: the video's name is no longer cut off; the Claude control shows its dot and button, with the status as its tooltip.
 - Light mode: the faintest grey text (tab counts, Optional, section hints) is dark enough to read on white.

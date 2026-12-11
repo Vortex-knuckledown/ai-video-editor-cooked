@@ -340,6 +340,34 @@ def studio_revive(force=False, launch=None, live=None):
     return ids
 
 
+_ACCESS = {"state": "wait", "root": ""}   # studio: can the videos folder be read yet
+
+
+def studio_access(again=False, listdir=os.listdir):
+    """studio: on a Mac the first read of a folder in Desktop, Documents or Downloads stops until the user answers
+    macOS's own access question, and every request that lists videos stops with it, so the page stayed blank. One
+    listing is tried in a thread of its own and this says how it went, at once: wait (no answer yet), ok, or denied."""
+    root = read()["root"]
+    if again or root != _ACCESS["root"]:
+        st = {"state": "wait", "root": root}
+        _ACCESS.clear()
+        _ACCESS.update(st)
+
+        def work():
+            try:
+                listdir(root)
+                out = "ok"
+            except PermissionError:
+                out = "denied"
+            except OSError:   # no such folder yet: nothing to wait for
+                out = "ok"
+            if _ACCESS.get("root") == root:
+                _ACCESS["state"] = out
+        threading.Thread(target=work, daemon=True).start()
+    home_dir = str(Path.home())
+    return {"state": _ACCESS["state"], "folder": ("~" + root[len(home_dir):]) if root.startswith(home_dir) else root}
+
+
 def studio_resources(do=None, ids=None):
     t = studio_script("animated-video", "resources.py")
     if not t:
@@ -2689,6 +2717,8 @@ def make_handler(token):
                 except Exception:   # noqa: BLE001
                     ok = False
                 return self.send(200, f.read_bytes(), "image/jpeg", cache="private, max-age=86400") if ok else self.send(404, {})
+            if path == "/studio/access":   # studio: is macOS still asking whether the videos folder may be read
+                return self.send(200, studio_access(again="again" in parse_qs(urlsplit(self.path).query)))
             if path == "/studio/resources":   # studio: what is downloaded on this computer, and what is left
                 return self.send(200, studio_resources())
             if path == "/studio/craftx":   # studio: is the wider craft library on this computer
@@ -5238,6 +5268,24 @@ def demo():
         post("/scanhome", {"on": False})
     finally:
         globals()["trash"] = real_trash
+    # studio: the folder-access check answers at once while a listing is stuck, then says how it went
+    gate = threading.Event()
+    assert studio_access(again=True, listdir=lambda p: gate.wait(5))["state"] == "wait" and get("/studio/access")["state"] == "wait"
+    gate.set()
+    for _ in range(100):
+        if get("/studio/access")["state"] == "ok":
+            break
+        time.sleep(0.02)
+    assert get("/studio/access")["state"] == "ok"
+
+    def no(p):
+        raise PermissionError(1, "Operation not permitted")
+    studio_access(again=True, listdir=no)
+    for _ in range(100):
+        if _ACCESS["state"] == "denied":
+            break
+        time.sleep(0.02)
+    assert _ACCESS["state"] == "denied" and get("/studio/access?again=1")["state"] in ("wait", "ok")
     # no stock photos: the old /demo/ path serves nothing; the plain tile is a real PNG
     assert plain_tile().read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     for bad, code in (("/demo/person-1.jpg?t=" + tok, 404), ("/demo/person-1.jpg", 403)):

@@ -840,3 +840,35 @@
       '<div class="nw-steps"><h2>What happens next</h2><ol>' + KHOW[kind].map(function (t) { return '<li>' + A(t) + '</li>'; }).join('') + '</ol></div></aside></div></div>';
   };
 })();
+
+// ============================================================ start-up while macOS is still asking for folder access
+// The first read of a videos folder in Desktop, Documents or Downloads waits for the user's answer to macOS's own
+// question. Until then the page had nothing to draw. This says what is being waited for, and what to do if it was refused.
+(function () {
+  var el = null, shown = false;
+  var A = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var draw = function (a) {
+    if (!a || a.state === 'ok') { if (el) { el.remove(); el = null; } return; }
+    if (!el) { el = document.createElement('div'); el.className = 'fwa'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    shown = true;
+    var key = a.state + '|' + a.folder;
+    if (el.dataset.key === key) return;
+    el.dataset.key = key;
+    el.innerHTML = a.state === 'denied'
+      ? '<div class="fwa-box"><h1>Framewise can’t open your videos folder</h1><p>Access to <b>' + A(a.folder) + '</b> is turned off for Framewise.</p>' +
+        '<ol><li>Open System Settings.</li><li>Go to Privacy &amp; Security, then Files and Folders.</li><li>Under Framewise, turn the folder on.</li></ol>' +
+        '<div class="fwa-act"><button type="button" class="fwa-btn" onclick="studioAccessAgain()">Try again</button></div></div>'
+      : '<div class="fwa-box"><h1>Allow access to your videos folder</h1><p>macOS is asking whether Framewise can open <b>' + A(a.folder) + '</b>. Choose Allow in that window.</p>' +
+        '<p class="fwa-sub">Your videos stay on this computer.</p><p class="fwa-wait"><i></i>Waiting for your answer</p></div>';
+  };
+  var tick = function (again) {
+    fetch('/studio/access' + (again ? '?again=1' : ''), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
+      draw(a);
+      if (a.state === 'wait') return setTimeout(tick, 1000);
+      if (a.state === 'ok' && shown) setTimeout(function () { var blank = false; try { blank = !L; } catch (e) { blank = true; } if (blank) location.reload(); }, 2500);
+    }).catch(function () { setTimeout(tick, 2000); });
+  };
+  window.studioAccessDraw = draw;
+  window.studioAccessAgain = function () { tick(true); };
+  tick();
+})();
