@@ -48,37 +48,37 @@ func sh(_ args: [String], env: [String: String]? = nil, cwd: String? = nil, onLi
 let SETUP_HTML = """
 <!doctype html><html><head><meta charset="utf-8"><style>
 :root{color-scheme:dark}*{box-sizing:border-box}
-body{margin:0;color:#F3F1EA;font:14.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;height:100vh;overflow:hidden;
-background:#0E0E0C;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+body{margin:0;color:#F5F5F5;font:14.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;height:100vh;overflow:hidden;
+background:#0A0A0A;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
 /* left: the mark on a slow field of light; right: what is being set up */
-.art{position:relative;overflow:hidden;background:#141412;border-right:1px solid rgba(255,248,232,.09)}
-.art i{position:absolute;left:-20%;right:-20%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,248,232,.16),transparent);animation:sl 7s linear infinite}
+.art{position:relative;overflow:hidden;background:#141412;border-right:1px solid rgba(255,255,255,.09)}
+.art i{position:absolute;left:-20%;right:-20%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);animation:sl 7s linear infinite}
 .art i:nth-child(1){top:22%}.art i:nth-child(2){top:48%;animation-duration:9s;animation-delay:-3s}.art i:nth-child(3){top:74%;animation-duration:11s;animation-delay:-6s}
 @keyframes sl{from{transform:translateX(-30%)}to{transform:translateX(30%)}}
 .mark{position:absolute;left:56px;bottom:56px}.logo{width:64px;height:64px}.logo svg{width:100%;height:100%;display:block}
-.mark h1{font:480 56px/1 ui-serif,\"New York\",Georgia,serif;letter-spacing:-.03em;margin:24px 0 10px}.mark p{color:rgba(243,241,234,.62);margin:0;max-width:340px;font-size:15.5px}
+.mark h1{font:650 44px/1.05 -apple-system,BlinkMacSystemFont,\"SF Pro Display\",sans-serif;letter-spacing:-.03em;margin:24px 0 10px}.mark p{color:rgba(255,255,255,.62);margin:0;max-width:340px;font-size:15.5px}
 .frames{position:absolute;right:-40px;top:70px;display:grid;gap:14px;transform:rotate(-8deg);opacity:.9}
-.frames b{display:block;width:250px;height:140px;border-radius:6px;border:1px solid rgba(255,248,232,.14);background:#1A1A17;animation:fl 6s ease-in-out infinite}
+.frames b{display:block;width:250px;height:140px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:#1A1A17;animation:fl 6s ease-in-out infinite}
 .frames b:nth-child(2){margin-left:60px;animation-delay:-2s}.frames b:nth-child(3){margin-left:10px;animation-delay:-4s}
 @keyframes fl{50%{transform:translateY(-10px)}}
 main{align-self:center;justify-self:center;width:min(440px,86%)}
-h2{font:500 28px/1.2 ui-serif,\"New York\",Georgia,serif;letter-spacing:-.02em;margin:0 0 8px}#sub{color:rgba(243,241,234,.62);margin:0 0 22px;min-height:44px}
-.bar{height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:18px}.bar u{display:block;height:100%;width:0;border-radius:99px;background:#FF5A1F;transition:width .5s ease}
+h2{font:640 24px/1.25 -apple-system,BlinkMacSystemFont,\"SF Pro Display\",sans-serif;letter-spacing:-.02em;margin:0 0 8px}#sub{color:rgba(255,255,255,.62);margin:0 0 22px;min-height:44px}
+.bar{height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:18px}.bar u{display:block;height:100%;width:0;border-radius:99px;background:#FFFFFF;transition:width .5s ease}
 .r{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
-.r:last-child{border-bottom:0}.r b{font-weight:600}.r small{display:block;color:rgba(243,241,234,.42);font-size:13px}
-.r span{color:rgba(243,241,234,.56);text-align:right;font:12px ui-monospace,Menlo,monospace;display:flex;align-items:center;gap:8px}
+.r:last-child{border-bottom:0}.r b{font-weight:600}.r small{display:block;color:rgba(255,255,255,.42);font-size:13px}
+.r span{color:rgba(255,255,255,.56);text-align:right;font:12px ui-monospace,Menlo,monospace;display:flex;align-items:center;gap:8px}
 .r span::before{content:"";width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22)}
 .ok span{color:#7CCF8E}.ok span::before{background:#7CCF8E}.bad span{color:#FF8A7A}.bad span::before{background:#FF8A7A}
-.busy span::before{background:#FF5A1F;animation:pu 1s ease-in-out infinite}@keyframes pu{50%{opacity:.3}}
-button{font:inherit;font-weight:600;color:#1A0B04;border:0;border-radius:8px;padding:11px 20px;margin-top:22px;cursor:pointer;
-background:#FF5A1F}
+.busy span::before{background:#FFFFFF;animation:pu 1s ease-in-out infinite}@keyframes pu{50%{opacity:.3}}
+button{font:inherit;font-weight:600;color:#0A0A0A;border:0;border-radius:8px;padding:11px 20px;margin-top:22px;cursor:pointer;
+background:#FFFFFF}
 button:hover{filter:brightness(1.08)}button[disabled]{opacity:.5;cursor:default;box-shadow:none}
-button.b2{background:none;color:#F3F1EA;border:1px solid rgba(255,248,232,.18);margin-left:8px}
-#note{margin-top:14px;color:rgba(243,241,234,.5);font-size:13px;min-height:20px}
+button.b2{background:none;color:#F5F5F5;border:1px solid rgba(255,255,255,.18);margin-left:8px}
+#note{margin-top:14px;color:rgba(255,255,255,.5);font-size:13px;min-height:20px}
 @media (max-width:820px){body{grid-template-columns:1fr}.art{display:none}}
 </style></head><body>
 <div class="art"><i></i><i></i><i></i><div class="frames"><b></b><b></b><b></b></div>
-<div class="mark"><div class="logo"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#FF5A1F"/><path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" stroke="#1A0B04" stroke-width="4.2" stroke-linecap="round"/><path d="M27.5 24.5 40 32l-12.5 7.5z" fill="#1A0B04"/></svg></div>
+<div class="mark"><div class="logo"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#FFFFFF"/><path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" stroke="#0A0A0A" stroke-width="4.2" stroke-linecap="round"/><path d="M27.5 24.5 40 32l-12.5 7.5z" fill="#0A0A0A"/></svg></div>
 <h1>Framewise</h1><p>One sentence in. A researched, narrated, animated video out.</p></div></div>
 <main><h2 id="hd">Starting</h2><p id="sub">Checking this Mac…</p><div class="bar"><u id="bar"></u></div><div id="rows"></div>
 <div id="btns"></div><div id="note"></div></main>

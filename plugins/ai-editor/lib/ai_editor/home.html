@@ -1546,10 +1546,10 @@ const KHOW={ugc:['Name the product and say what it does. With no clips yet, Clau
 const nvKind=()=>nv.ugc?'ugc':nv.long?'long':nv.like?'like':nv.stream?'stream':nv.prompt?'prompt':'clips';
 function setKind(k){
   const keep={prompt:nv.prompt,like:nv.like,stream:nv.stream,long:nv.long,ugc:nv.ugc}[k];nv.prompt=nv.like=nv.stream=nv.long=nv.ugc=null;
-  if(k==='ugc')nv.ugc=keep||{product:'',about:'',audience:'',link:'',clips:'',media:'',versions:3,caption:true,music:true,cta:'',msg:''};
-  if(k==='long')nv.long=keep||{quality:'1080',text:'',minutes:3,shape:'16:9',youtube:true,photos:true,caption:true,music:true,own:'',ai:false,voiceover:'',msg:''};
-  if(k==='prompt')nv.prompt=keep||{text:'',refs:'',length:30,voice:true,caption:true,music:true,msg:''};
-  if(k==='like')nv.like=keep||{link:'',topic:'',shape:'auto',match:true,voice:true,caption:true,music:true,msg:''};
+  if(k==='ugc')nv.ugc=keep||{product:'',about:'',audience:'',link:'',clips:'',media:'',versions:3,caption:true,music:false/* fork: no background music unless asked for */,cta:'',msg:''};
+  if(k==='long')nv.long=keep||{quality:'1080',text:'',minutes:3,shape:'16:9',youtube:true,photos:true,caption:true,music:false/* fork: no background music unless asked for */,own:'',ai:false,voiceover:'',msg:''};
+  if(k==='prompt')nv.prompt=keep||{text:'',refs:'',length:30,voice:true,caption:true,music:false/* fork: no background music unless asked for */,msg:''};
+  if(k==='like')nv.like=keep||{link:'',topic:'',shape:'auto',match:true,voice:true,caption:true,music:false/* fork: no background music unless asked for */,msg:''};
   if(k==='stream')nv.stream=keep||{links:'',latest:1,count:3,length:'short',layout:'auto',captions:true,titles:true,style:'',msg:''};
   if(k!=='clips')nv.reel=null;
   render();
@@ -2085,7 +2085,7 @@ function vSkills(){
   const body=(ui.skills==null&&!ls.length?'<div class="none">Looking for skills...</div>':ls.length?`<div class="skl">${grp(ls)}</div>`
     :ui.skNew?'':`<div class="ssec"><div class="t1" style="white-space:normal;line-height:22px">You have no skills that edit videos yet. Claude can make one with you: say what it should do, and it writes and tests it.</div><button class="b1" style="align-self:flex-start" onclick="newSkill()">${ic('plus',16,2.2)}Make a new skill</button></div>`)+more;
   return `<div class="pgc"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:16px"><div class="ph"><h1>Skills</h1><p>A skill is a set of steps Claude follows. A style can use one to make your edit.</p></div>
-      <div class="row hact">${ls.length?`<button class="b1" onclick="newSkill()">${ic('plus',16,2.2)}Make a new skill</button>`:''}</div></div>${mk}${njl}${body}</div>`;
+      <div class="row hact">${ls.length?`<button class="b1" onclick="newSkill()">${ic('plus',16,2.2)}Make a new skill</button>`:''}</div></div>${mk}${njl}${window.studioSkillsView?window.studioSkillsView(ls.length):''/* fork: the app's own skills and the craft library, above the user's */}${body}</div>`;
 }
 function newSkill(){ui.skNew=true;if(rv!=='skills')rgo('skills');else render();setTimeout(()=>{const e=$('#sk-new');if(e)e.focus()},0)}
 async function makeSkill(){const t=($('#sk-new')||{}).value||'';if(!t.trim())return;const r=await queue({type:'skill-new',text:t.trim()});if(r._ok){$('#sk-new').value='';render()}}
@@ -3079,7 +3079,7 @@ function rrender(){
   if(rv==='settings'&&!(ui.diskAt>Date.now()-10000)){ui.diskAt=Date.now();loadDisk()}   // free space is live: read again every 10 s
   let h=(rv==='stylepage'?vStylePage():rv==='new'?vNew():rv==='style'?vStyle():rv==='videos'?vVideos():rv==='mystyle'?vMyStyle():rv==='skills'?vSkills():rv==='claude'?vClaude():rv==='brand'?vBrand():rv==='settings'?vSettings():rv==='library'&&window.studioLibraryView?studioLibraryView()/* studio */:vHome());
   if(rv==='home'&&askRow())h=h.replace(/^\s*(<div class="pgc[^"]*">)/,'$1'+askRow());   // Home's first row
-  $('#main').classList.toggle('pg',['home','videos','settings','mystyle','style','stylepage','skills','claude','brand'].includes(rv));
+  $('#main').classList.toggle('pg',['home','videos','settings','mystyle','style','stylepage','skills','claude','brand','library'/* fork: the Library scrolls like every other page */].includes(rv));
   paint($('#main'),h,rv+'|'+ui.sp);$('#main').classList.toggle('spwrap',rv==='stylepage');
   if(!ui.supp&&S&&L&&!ui.create&&!ui.del&&!ui.skdel&&!ui.bconn&&suppDue()){ui.supp=true;ui.suppSeen=true}
   const md=ui.subs?subsModal():ui.skdel?skDelModal():ui.del?delModal():ui.create?createModal():ui.bconn?bconnModal():ui.supp?suppModal():'';paint($('#modal'),md,'m');document.documentElement.style.overflow=md?'hidden':'';$('#main').classList.toggle('hmain',rv==='home');

@@ -1,32 +1,51 @@
-/* studio theme for the cooked. page: a cutting room: warm neutral surfaces, one flat accent (vermilion), serif headings, no glows or gradients. A layer over home.html's own styles: it changes how
+/* studio theme for the cooked. page: black and white, one sans face, hairline borders, no glows, gradients or lifts. A layer over home.html's own styles: it changes how
    things look, never what they do. Served by review.py themed() when this file exists. */
 
 /* ---------- colour: dark is the look; light stays available from the theme switch */
-:root, :root[data-theme=dark] {
-  --accent: #FF5A1F; --accent-hi: #FF8250; --accent-lo: #FF5A1F; --accent-ink: #1A0B04;
-  --accent-soft: rgba(255, 90, 31, .12); --accent-line: rgba(255, 90, 31, .58); --glow: none;
-  --bg: #0E0E0C; --page: #0E0E0C; --side: #0E0E0C; --panel: #161614; --card: #161614; --menu: #1C1C19; --tile: #121210;
-  --ink: #F3F1EA; --t2: rgba(243, 241, 234, .78); --t3: rgba(243, 241, 234, .55); --t4: rgba(243, 241, 234, .36);
-  --line: rgba(255, 248, 232, .09); --soft: rgba(255, 248, 232, .045); --ring: rgba(255, 248, 232, .18);
-  --onink: #0E0E0C; --ok: #7CCF8E; --oktext: #7CCF8E; --onok: #06200E;
-  --track: rgba(255, 248, 232, .10); --act: rgba(255, 248, 232, .07); --ract: rgba(255, 248, 232, .10);
-  --dotbg: rgba(14, 14, 12, .72); --dotfg: #F3F1EA; --skbg: #1F1F1C; --segon: #2A2A26; --inbg: rgba(255, 248, 232, .03);
-  --r-s: 7px; --r-m: 9px; --r-l: 11px; --ease: cubic-bezier(.2, .7, .2, 1);
-  --shadow: 0 0 0 0 transparent; --lift: 0 18px 50px rgba(0, 0, 0, .5);
-  --serif: ui-serif, "New York", "Iowan Old Style", "Palatino", Georgia, serif;
+/* Black and white. The accent is the ink itself: the button to press is solid black on white (white on black in dark),
+   a selected thing is ink or grey. Colour only where it means something: red for an error, green for done.
+   Light is the default and the picked light; dark is the computer's setting until the user picks, and the picked dark.
+   Every token is set in both. */
+:root {
+  --r-s: 6px; --r-m: 8px; --r-l: 10px; --ease: cubic-bezier(.2, .7, .2, 1);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --serif: var(--sans);      /* one face everywhere: what was a serif heading is the same sans, heavier */
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  color-scheme: dark;
 }
-:root[data-theme=light] {
-  --accent: #D43D12; --accent-hi: #BF350E; --accent-lo: #D43D12; --accent-ink: #FFFFFF;
-  --accent-soft: rgba(212, 61, 18, .08); --accent-line: rgba(212, 61, 18, .55); --glow: none;
-  --bg: #F3F1EA; --page: #F3F1EA; --side: #F3F1EA; --panel: #FBFAF5; --card: #FBFAF5; --menu: #FFFFFF; --tile: #FFFFFF;
-  --ink: #171613; --t2: #45433D; --t3: #736F66; --t4: #A29E93;
-  --line: #DDD9CE; --soft: #EAE7DD; --ring: #C5C0B3; --onink: #FBFAF5; --ok: #2E8B4A; --oktext: #24703B; --onok: #FFFFFF;
-  --track: #DDD9CE; --act: #E4E0D5; --ract: #D9D4C7; --segon: #FFFFFF; --inbg: #FFFFFF; --skbg: #FFFFFF;
-  --dotbg: rgba(243, 241, 234, .8); --dotfg: #171613;
-  --shadow: 0 0 0 0 transparent; --lift: 0 18px 50px rgba(40, 30, 10, .16);
+:root, :root[data-theme=light] {
+  --accent: #0A0A0A; --accent-hi: #0A0A0A; --accent-lo: #262626; --accent-ink: #FFFFFF;
+  --accent-soft: rgba(10, 10, 10, .06); --accent-line: rgba(10, 10, 10, .46); --glow: none;
+  --bg: #FAFAFA; --page: #FAFAFA; --side: #FAFAFA; --panel: #FFFFFF; --card: #FFFFFF; --menu: #FFFFFF; --tile: #F4F4F4;
+  --ink: #0A0A0A; --t2: #3D3D3D; --t3: #6B6B6B; --t4: #9E9E9E;
+  --line: #E5E5E5; --soft: #F2F2F2; --ring: #CFCFCF; --onink: #FFFFFF; --ok: #1F7A3D; --oktext: #1F7A3D; --onok: #FFFFFF; --bad: #C62828;
+  --track: #E5E5E5; --act: #EDEDED; --ract: #E2E2E2; --segon: #FFFFFF; --inbg: #FFFFFF; --skbg: #FFFFFF;
+  --dotbg: rgba(250, 250, 250, .8); --dotfg: #0A0A0A;
+  --shadow: 0 0 0 0 transparent; --lift: 0 16px 40px rgba(0, 0, 0, .12);
   color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) {
+  --accent: #FFFFFF; --accent-hi: #FFFFFF; --accent-lo: #E6E6E6; --accent-ink: #0A0A0A;
+  --accent-soft: rgba(255, 255, 255, .08); --accent-line: rgba(255, 255, 255, .46); --glow: none;
+  --bg: #0A0A0A; --page: #0A0A0A; --side: #0A0A0A; --panel: #141414; --card: #141414; --menu: #1A1A1A; --tile: #101010;
+  --ink: #F5F5F5; --t2: rgba(255, 255, 255, .78); --t3: rgba(255, 255, 255, .56); --t4: rgba(255, 255, 255, .38);
+  --line: rgba(255, 255, 255, .10); --soft: rgba(255, 255, 255, .05); --ring: rgba(255, 255, 255, .20);
+  --onink: #0A0A0A; --ok: #6FBF85; --oktext: #6FBF85; --onok: #06200E; --bad: #E5484D;
+  --track: rgba(255, 255, 255, .10); --act: rgba(255, 255, 255, .07); --ract: rgba(255, 255, 255, .10);
+  --dotbg: rgba(10, 10, 10, .72); --dotfg: #F5F5F5; --skbg: #1C1C1C; --segon: #2A2A2A; --inbg: rgba(255, 255, 255, .03);
+  --shadow: 0 0 0 0 transparent; --lift: 0 16px 40px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+} }
+:root[data-theme=dark] {
+  --accent: #FFFFFF; --accent-hi: #FFFFFF; --accent-lo: #E6E6E6; --accent-ink: #0A0A0A;
+  --accent-soft: rgba(255, 255, 255, .08); --accent-line: rgba(255, 255, 255, .46); --glow: none;
+  --bg: #0A0A0A; --page: #0A0A0A; --side: #0A0A0A; --panel: #141414; --card: #141414; --menu: #1A1A1A; --tile: #101010;
+  --ink: #F5F5F5; --t2: rgba(255, 255, 255, .78); --t3: rgba(255, 255, 255, .56); --t4: rgba(255, 255, 255, .38);
+  --line: rgba(255, 255, 255, .10); --soft: rgba(255, 255, 255, .05); --ring: rgba(255, 255, 255, .20);
+  --onink: #0A0A0A; --ok: #6FBF85; --oktext: #6FBF85; --onok: #06200E; --bad: #E5484D;
+  --track: rgba(255, 255, 255, .10); --act: rgba(255, 255, 255, .07); --ract: rgba(255, 255, 255, .10);
+  --dotbg: rgba(10, 10, 10, .72); --dotfg: #F5F5F5; --skbg: #1C1C1C; --segon: #2A2A2A; --inbg: rgba(255, 255, 255, .03);
+  --shadow: 0 0 0 0 transparent; --lift: 0 16px 40px rgba(0, 0, 0, .5);
+  color-scheme: dark;
 }
 
 /* ---------- type and the page */
@@ -35,7 +54,7 @@ body {
   letter-spacing: -.003em; text-rendering: optimizeLegibility;
   background: var(--bg);
 }
-h1, .hm-top h1, .ph h1 { font-family: var(--serif); font-weight: 500; letter-spacing: -.022em; }
+h1, .hm-top h1, .ph h1 { font-family: var(--sans); font-weight: 650; letter-spacing: -.022em; }
 .hm-top h1 { font-size: 34px; line-height: 40px; }
 .hm-top p { font-size: 15px; line-height: 20px; color: var(--t3); }
 .hm-hd b { font-size: 16px; font-weight: 620; letter-spacing: -.012em; }
@@ -240,7 +259,9 @@ button, .input, input, textarea, select, .hm-card, .hm-tile, .kind, .chip, .pill
 .pgc { max-width: 1240px; margin-left: auto; margin-right: auto; width: 100%; }
 
 /* ============================================================ Framewise: the mark, a tidier sidebar, fields, the bell */
-:root { --fw-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FF5A1F'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%231A0B04' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%231A0B04'/%3E%3C/svg%3E"); }
+:root { --fw-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A0A0A'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%23FFFFFF' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%23FFFFFF'/%3E%3C/svg%3E"); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --fw-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFFFFF'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%230A0A0A' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%230A0A0A'/%3E%3C/svg%3E"); } }
+:root[data-theme=dark] { --fw-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFFFFF'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%230A0A0A' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%230A0A0A'/%3E%3C/svg%3E"); }
 .brand .mark, .sb-brand .mark, .rl-pan {
   background: var(--fw-logo) center / contain no-repeat !important; box-shadow: none; border-radius: 8px;
 }
@@ -572,3 +593,66 @@ body.fw-app #fw-vt { padding-top: 28px; }
 .vt-wait { display: flex; gap: 12px; margin-top: 20px; } .vt-wait i { width: 8px; height: 8px; border-radius: 4px; background: var(--accent); margin-top: 7px; flex: none; animation: vtp 1.2s ease-in-out infinite; }
 @keyframes vtp { 50% { opacity: .3; } }
 .vt-wait b { display: block; font-weight: 600; font-size: 14.5px; } .vt-wait span { display: block; font-size: 13px; line-height: 19px; color: var(--t3); margin-top: 4px; }
+
+/* ================= black and white: the last word =================
+   One face, one radius scale (6 / 8 / 10), one hairline, no lift on hover, no gradient, no coloured shadow.
+   What is pressed first is solid ink; what is selected is ink or a grey ground; red and green only carry meaning. */
+h1, h2, h3, .cf h1, .fw-sec-h h2, .vt-top b, .fw-int-logo b { font-family: var(--sans) !important; }
+.ph h1, .hm-top h1 { font-size: 26px; line-height: 32px; font-weight: 650; letter-spacing: -.02em; }
+.cf h1 { font-size: 40px; line-height: 46px; font-weight: 650; letter-spacing: -.028em; background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: var(--ink) !important; }
+.fw-sec-h h2 { font-size: 18px; line-height: 24px; font-weight: 640; letter-spacing: -.012em; }
+.ph p, .hm-top p { font-size: 14px; line-height: 20px; color: var(--t3); }
+a { color: var(--ink); text-decoration-color: var(--ring); }
+::selection { background: var(--ink); color: var(--onink); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* nothing lifts, glows or fades to a gradient */
+.b1:hover, .btn.dark:hover, .go:hover, .sb-new:hover, .hm-new:hover, .kind:hover, .vc:hover .vi, .vc:focus-visible .vi, .btile:hover, .ctile:hover, .scard:hover,
+.cf-kind:hover, .lb-card:hover, .hm-card:hover, .hm-tile:hover { transform: none !important; }
+.b1:hover, .btn.dark:hover, .go:hover, .sb-new:hover, .hm-new:hover { filter: none; background: var(--accent-lo) !important; }
+.b1:disabled, .btn.dark:disabled, .go:disabled { filter: none; opacity: .38; }
+.kind .art, .kind.on .art, .cf-art, .lb-pic { background-image: none; background-color: var(--tile); }
+.vc:hover .vi, .vc:focus-visible .vi, .cf-box, .cf-box:focus-within, .seg button.on, .tabs button.on, .lb-tabs button.on { box-shadow: none !important; }
+.cf-box { border: 1px solid var(--ring); } .cf-box:focus-within { border-color: var(--ink); }
+.cf-kind:hover, .kind:hover, .lb-card:hover, .vc:hover .vi { background: var(--panel); border-color: var(--ring); }
+.kind.on, .cf-kind.on { border-color: var(--ink) !important; background: var(--panel) !important; box-shadow: inset 0 0 0 1px var(--ink); }
+.kind.on .art { color: var(--ink); }
+.menu, .modal, dialog { box-shadow: var(--lift) !important; border-radius: var(--r-l); }
+/* buttons: one height per size, one radius */
+.b1, .b2, .btn, .go { border-radius: var(--r-m) !important; }
+.b2 { background: var(--panel); border: 1px solid var(--ring); color: var(--ink); }
+.b2:hover { background: var(--soft); }
+.bad, .msg.bad, .danger { color: var(--bad); }
+
+/* ---- Library: cards keep their own height, in even rows */
+.lb-grid { align-items: start; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.lb-grid.lb-props, .lb-grid.lb-characters { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.lb-card { display: flex; flex-direction: column; border-radius: var(--r-l); padding-bottom: 12px; min-width: 0; }
+.lb-pic { aspect-ratio: 16 / 9; border-bottom: 1px solid var(--line); color: var(--t4); }
+.lb-pic svg { width: 26px; height: 26px; opacity: .7; }
+.lb-card b { padding: 11px 14px 2px; font-size: 14px; line-height: 19px; font-weight: 620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-card p { padding: 0 14px; font-size: 13px; line-height: 18px; color: var(--t3); -webkit-line-clamp: 2; min-height: 36px; }
+.lb-card em { padding: 8px 14px 0; font-size: 11.5px; line-height: 16px; color: var(--t4); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lb-tabs { background: var(--soft); border-radius: var(--r-m); } .lb-tabs button { font-size: 13px; padding: 6px 12px; border-radius: var(--r-s); }
+.lb-tabs button.on { background: var(--panel); border: 0; box-shadow: 0 0 0 1px var(--line) !important; }
+
+/* ---- Skills: three sections, a search, craft projects that open on a click */
+.sk-top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sk-search { flex: 1 1 260px; max-width: 420px; height: 38px; padding: 0 12px; border: 1px solid var(--ring); border-radius: var(--r-m); background: var(--inbg); color: var(--ink); font: 14px/20px var(--sans); }
+.sk-search:focus { outline: none; border-color: var(--ink); }
+.sk-sec { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); overflow: hidden; }
+.sk-h { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.sk-h b { font-size: 15px; font-weight: 640; letter-spacing: -.01em; } .sk-h i { font-style: normal; font-family: var(--mono); font-size: 12px; color: var(--t3); }
+.sk-h span { margin-left: auto; font-size: 12.5px; color: var(--t3); }
+.sk-row { display: grid; grid-template-columns: minmax(150px, 230px) 1fr auto; gap: 14px; align-items: baseline; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.sk-row:last-child { border-bottom: 0; }
+.sk-row code { font-family: var(--mono); font-size: 12.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-row p { margin: 0; font-size: 13px; line-height: 18px; color: var(--t2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sk-row em { font-style: normal; font-size: 11.5px; font-family: var(--mono); color: var(--t4); white-space: nowrap; }
+.sk-proj { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: left; font: 13.5px/18px var(--sans); cursor: pointer; }
+.sk-proj:hover { background: var(--soft); } .sk-proj b { font-weight: 600; } .sk-proj i { font-style: normal; font-family: var(--mono); font-size: 12px; color: var(--t3); }
+.sk-proj u { text-decoration: none; margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--t4); } .sk-proj s { text-decoration: none; width: 12px; color: var(--t3); }
+.sk-in .sk-row { padding-left: 38px; background: var(--soft); }
+.sk-none { padding: 16px; color: var(--t3); font-size: 13.5px; }
+.sk-yours-h { margin: 8px 0 -8px; display: flex; align-items: baseline; gap: 10px; } .sk-yours-h b { font-size: 15px; font-weight: 640; } .sk-yours-h i { font-style: normal; font-family: var(--mono); font-size: 12px; color: var(--t3); }
+@media (max-width: 760px) { .sk-row { grid-template-columns: 1fr; gap: 2px; } .sk-row em { display: none; } }
+.fw-clipform .lb-note { margin: 12px 0 0; } .fw-clipform .row { flex-wrap: wrap; }

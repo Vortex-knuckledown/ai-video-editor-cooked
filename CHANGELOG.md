@@ -2,6 +2,28 @@
 
 What changed for every user, newest first.
 
+## studio 0.24.0 (this fork, 2026-12-11)
+
+- **No background music unless you ask for it.** Music was ticked by default on every form and laid under every
+  video. It is now off until you tick it.
+- **The sounds of what is on screen.** A script names what is heard in each scene (rain on a window, coins dropping,
+  a page turning) and when; a real recording of each is found, cut and laid in at that moment, under the voice.
+  Recordings are public domain only (CC0, through Openverse, mostly from freesound.org), fetched onto this computer,
+  and shown as their own "Sound effects" pieces on the timeline (`foley.py`).
+- **Every video is researched first, however short** (the new `research` skill). The topic is read up from several
+  kinds of source into the video's `research.md` with numbered sources, and a script is refused while it says a
+  number the research does not hold (`research.py check`, `claims`). Before, only videos of a minute or more were.
+- **Your brand kit is used by every video made from a prompt** (the new `brand` skill). With "Use for every video"
+  on, the kit's colours and font are put on every scene, the script follows its voice and its words to use and
+  avoid, and scene builders are told its do and don't. Before, only edits of your own footage used it.
+- **A script must say what stays the same in every scene** (`thread`), so scenes built one by one match.
+- **Black and white.** The app and the editor are redrawn in neutral greys with one typeface: no orange, no cream,
+  no serif headings; primary buttons are solid black (white in dark mode). Both themes are complete.
+- **The Library scrolls**, its cards keep their own height, a character's list of moves is cut to five with "+N
+  more", and a card with no picture shows a quiet placeholder instead of a giant letter.
+- **The Skills page shows what is installed**: Framewise's own skills, and the craft library (682 skills in 130
+  projects) grouped by project with a search box, above your own skills.
+
 ## studio 0.23.1 (this fork, 2026-12-11)
 
 Found by making a whole video in the app from one sentence and watching it through.

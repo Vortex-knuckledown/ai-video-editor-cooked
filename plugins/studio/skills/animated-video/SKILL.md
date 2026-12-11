@@ -43,7 +43,7 @@ question and every step shows in the editor.
 prompt may be empty and `aspect`, `length` (0) and the three may say `auto`: step 0b fills them in. Asked in chat instead of the page: make the edit folder with
 `python3 "$E/lib/ai_editor/library.py" path`, then `edits/<slug>/`, write brief.json yourself, and ask in one question
 box call: shape (Tall 9:16 recommended / Wide 16:9), length (30 s recommended / 15 s / 60 s), and which to include
-(voice, text and music recommended / no voice / no music). Then `python3 "$R" EDIT start --raw --video <any 2 s clip>
+(voice and text recommended / with music / no voice). Then `python3 "$R" EDIT start --raw --video <any 2 s clip>
 --stage edit` so the editor has the video.
 
 ## 0b. Make one like this (only when brief.json has `like`)
@@ -90,17 +90,27 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
  "thread": "one star in the centre of every frame, drawn as a flat warm disc with a thin ring; space is flat black, no 3D",
  "captions": {},
  "scenes": [{"id": "hook", "say": "What happens when a star runs out of fuel?",
-             "text": "When a star runs out of fuel", "visual": "a bright star flickering, its glow shrinking inward"}]}
+             "text": "When a star runs out of fuel", "visual": "a bright star flickering, its glow shrinking inward",
+             "sounds": [{"what": "fire crackling", "level": "under"}, {"what": "deep boom", "on": "fuel", "level": "hit"}]}]}
 ```
 
 - `thread` is what stays the same in every scene: the one object the video follows (a chart with its axes and scale,
   a character, a map) and how it is drawn (flat or 3D, line weight, which colour means what). Every scene is built
   alone by an agent that sees no other scene, so write it exactly; without it six scenes draw one chart six ways.
+- **Every video is researched before the script, however short.** Run the `studio:research` skill (or follow
+  `${CLAUDE_SKILL_DIR}/../research/SKILL.md`): it writes `EDIT/research.md` with numbered sources, and after the
+  script `research.py claims EDIT` lists every number the script says that the research does not hold. Then
+  `python3 "${CLAUDE_SKILL_DIR}/../brand/scripts/brand.py" show`: when a brand kit is in use the script follows its
+  voice and words, and its colours and font are put on every scene (leave `look` to a preset).
+- `sounds`: what is heard where something on screen makes a sound, at most 3 a scene: `what` in 2 to 4 plain words
+  (the thing and what it does: "rain on window", "coins dropping", "paper tearing"), `level` `hit` (one event) or
+  `under` (an air under the whole scene), and for a hit `on`: the word of `say` it lands on (or `at`: seconds into
+  the scene). Real recordings are found and laid in by the `music` step. A video with nothing to hear sets
+  `"sounds": false` at the top. Background music is off unless the brief says `music` (the user ticked it).
 - About one scene per 4-6 s of the asked length. Each `say` is one sentence of at most 16 words (a voice reads about
   2.6 words a second); longer: split it into two scenes. The first scene hooks in its first second with a question
   or a surprising claim; the last lands the one idea the viewer keeps.
-- **A video of 60 s or more is researched and shaped first**, by `${CLAUDE_SKILL_DIR}/../long-video/references/story.md`:
-  WebSearch and WebFetch 5 or more pages into `EDIT/research.md` (step 1), then the shape of step 3: a hook that
+- **A video of 60 s or more is also shaped** by `${CLAUDE_SKILL_DIR}/../long-video/references/story.md`, step 3: a hook that
   talks to the viewer, an intro that says why it matters and what they will know by the end, a story in 3 to 5 parts
   each holding something real from the research (a name, a date, a number, a moment), and an ending that returns to
   the opening and answers it. Sentences lead into each other like someone telling it; the narration is recorded as
@@ -177,7 +187,7 @@ Launch one `ai-editor:clip-builder` agent per scene, all in one message, in the 
 full path of its `EDIT/motion/<id>/brief.md`. While they build, run the music (it needs only the timing):
 
 ```bash
-python3 "$PY" "$T" music EDIT --mood <scenes.json mood>   # audio/mix.wav: music under the voice, -14 LUFS (skips what is off)
+python3 "$PY" "$T" music EDIT --mood <scenes.json mood>   # audio/mix.wav: the voice, the scenes' sounds and (if on) music, -14 LUFS; prints SOUND MISSED lines: reword those `what`s and run it again
 # a recorded track instead of the generated bed: long-video's `longvideo.py music EDIT --feel "Uplifting"`, then `--use "<title>"`, then this again
 ```
 

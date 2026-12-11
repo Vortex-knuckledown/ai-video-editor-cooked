@@ -246,6 +246,40 @@ def studio_steps(d, logname, steps, copy=None):
     threading.Thread(target=work, daemon=True).start()
 
 
+def studio_skills():
+    """studio: what the Skills page shows beside the user's own skills. own: the skills this app is made of (the SKILL.md
+    of every plugin beside this one). craft: the outside skills fetched into the craft library (craft-ext/index.json),
+    reference reading for the agents that build scenes; never run."""
+    def front(f):
+        try:
+            t = f.read_text(encoding="utf-8", errors="replace")[:6000]
+        except OSError:
+            return None
+        m = re.match(r"---\n(.*?)\n---", t, re.S)
+        if not m:
+            return None
+        g = lambda k: (re.search(rf"^{k}:\s*(.+)$", m.group(1), re.M) or [None, ""])[1].strip().strip("\"'")   # noqa: E731
+        desc = g("description")
+        if desc in (">", "|", ">-", "|-"):      # a description written as a folded block: its indented lines
+            blk = re.search(r"^description:[^\n]*\n((?:[ \t]+.*\n?)+)", m.group(1), re.M)
+            desc = " ".join(blk.group(1).split()) if blk else ""
+        return {"name": g("name") or f.parent.name, "desc": desc[:400], "path": str(f)}
+    own = []
+    for f in sorted(Path(__file__).resolve().parents[3].glob("*/skills/*/SKILL.md")):
+        x = front(f)
+        if x:
+            own.append({**x, "plugin": f.parents[2].name})
+    home = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor")
+    craft = []
+    try:
+        rows = json.loads((home / "craft-ext" / "index.json").read_text(encoding="utf-8"))
+        craft = [{"name": str(r.get("name") or ""), "desc": str(r.get("desc") or "")[:300], "repo": str(r.get("repo") or ""), "license": str(r.get("license") or ""),
+                  "stars": int(r.get("stars") or 0), "path": str(r.get("path") or "")} for r in rows if isinstance(r, dict)]
+    except (OSError, ValueError):
+        pass
+    return {"own": own, "craft": craft}
+
+
 STUDIO_AUTO = True   # studio: the self-check turns this off, so it never starts a real download
 
 
@@ -2689,6 +2723,8 @@ def make_handler(token):
                     return self.send(200, lib3d.page(), "text/html; charset=utf-8")
                 f = lib3d.thumb(q.get("kind", [""])[0], q.get("id", [""])[0])
                 return self.send(200, f.read_bytes(), "image/png" if f.suffix == ".png" else "image/jpeg") if f else self.send(404, {})
+            if path == "/studio/skills":   # studio: the Skills page's own two lists (the app's skills, the craft library)
+                return self.send(200, studio_skills())
             if path == "/studio/voices":   # studio: the voice picker's list
                 return self.send(200, studio_voices())
             if path == "/studio/voice/preview":   # studio: a few seconds of a Kokoro voice, made once and kept
@@ -2896,6 +2932,12 @@ def make_handler(token):
                 return self.send(200, studio_ideas(body.get("niche") if isinstance(body, dict) else ""))
             if path == "/studio/clips":   # studio: download one clip (a link, a start, an end) into the library's clips folder
                 return self.send(200, studio_clip_get(body.get("url"), body.get("start"), body.get("end")) if isinstance(body, dict) else {"ok": False})
+            if path == "/studio/skills/reveal":   # studio: show one listed skill's file in Finder (only a path the list itself holds)
+                want = str(body.get("path") or "") if isinstance(body, dict) else ""
+                ok = any(x["path"] == want for k in ("own", "craft") for x in studio_skills()[k])
+                if ok and Path(want).exists():
+                    subprocess.Popen(library.reveal_cmd(Path(want)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return self.send(200, {"ok": ok})
             if path == "/studio/clips/reveal":
                 subprocess.Popen(library.reveal_cmd(clips_dir()), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return self.send(200, {})
@@ -3483,12 +3525,12 @@ def make_handler(token):
             refs = [u.strip() for u in b.get("refs") or [] if isinstance(u, str) and u.strip().startswith("http")][:6]
             aspect = "16:9" if b.get("aspect") == "16:9" else "9:16"
             # "auto" (like only): the skill sets it from what the liked video has
-            opts = {k: "auto" if like and b.get(k) == "auto" else b.get(k) is not False for k in ("voice", "text", "music")}
+            opts = {k: "auto" if like and b.get(k) == "auto" else (b.get(k) is True if k == "music" else b.get(k) is not False) for k in ("voice", "text", "music")}   # studio: music only when asked for
             length = 0 if like and not b.get("length") else max(10, min(600, int(b.get("length") or 30)))   # 0: as long as the liked video
             if like and b.get("aspect") not in ("9:16", "16:9"):
                 aspect = "auto"   # the liked video's own shape; the placeholder is tall until it is measured
             edit = new_edit(Path(d["root"]), " ".join(prompt.split()[:6]) or ("like a video" if like else "animated"))
-            brief = {"prompt": prompt, "refs": refs, "aspect": aspect, "length": length, **opts, **({"like": like} if like else {}), **voice_of(b)}
+            brief = {"prompt": prompt, "refs": refs, "aspect": aspect, "length": length, **opts, **({"like": like} if like else {}), **voice_of(b), "research": True}   # studio: researched first, a thread and sounds asked for (studio.check_scenes)
             (edit / "brief.json").write_text(json.dumps(brief, indent=1), encoding="utf-8")
             w, h = (1920, 1080) if aspect == "16:9" else (1080, 1920)
             ph = edit / "placeholder.mp4"
@@ -3572,7 +3614,7 @@ def make_handler(token):
             brief = {"product": product, "about": about, "audience": str(b.get("audience") or "").strip()[:300],
                      "link": link if link.startswith(("http://", "https://")) else "", "clips": clips, "product_media": media,
                      "versions": max(1, min(5, int(b.get("versions") or 3))), "captions": b.get("captions") is not False,
-                     "music": b.get("music") is not False, "cta": str(b.get("cta") or "").strip()[:40]}
+                     "music": b.get("music") is True, "cta": str(b.get("cta") or "").strip()[:40]}
             edit = new_edit(Path(d["root"]), "ugc " + " ".join(product.split()[:4]))
             (edit / "brief.json").write_text(json.dumps(brief, indent=1), encoding="utf-8")
             self.placeholder(edit, "9:16", f"UGC ad: {product}"[:60])
@@ -3594,7 +3636,7 @@ def make_handler(token):
             if vo and not (Path(vo).is_file() and Path(vo).suffix.lower() in (".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".mp4", ".mov")):
                 return self.send(400, {"ok": False, "msg": "That voiceover file is not there (a .wav, .mp3 or .m4a recording)."})
             brief = {"prompt": prompt, "minutes": max(1, min(15, int(b.get("minutes") or 3))), "aspect": aspect, "voice": True,
-                     "text": b.get("text") is not False, "music": b.get("music") is not False,
+                     "text": b.get("text") is not False, "music": b.get("music") is True,
                      "footage": {"youtube": b.get("youtube") is not False, "photos": b.get("photos") is not False, "licensed_first": bool(b.get("licensed"))},   # fork: licensed_first
                      "own": os.path.expanduser(own) if own else None, **voice_of(b),
                      "ai": bool(b.get("ai")) and any(keys.get(n)[0] for n in ("muapi", "runway", "gemini", "higgsfield", "openai")),   # fork: muapi   # AI-generated shots: only with a connection

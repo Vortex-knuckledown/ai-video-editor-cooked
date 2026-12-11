@@ -137,9 +137,9 @@
     redraw();
   });
   // the mark: a frame with a play head cut out of it
-  var LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#FF5A1F"/>' +
-    '<path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" stroke="#1A0B04" stroke-width="4.2" stroke-linecap="round"/>' +
-    '<path d="M27.5 24.5 40 32l-12.5 7.5z" fill="#1A0B04"/></svg>';
+  var LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" style="fill:var(--ink,#0A0A0A)"/>' +
+    '<path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" style="stroke:var(--onink,#FFFFFF)" stroke-width="4.2" stroke-linecap="round"/>' +
+    '<path d="M27.5 24.5 40 32l-12.5 7.5z" style="fill:var(--onink,#FFFFFF)"/></svg>';
   window.studioLogo = LOGO;
 
   // ---- Library: a section of the app, not a window
@@ -160,7 +160,7 @@
     var d = clips.d || { clips: [], busy: [], last: '' }, f = clips.f;
     var inp = function (k, ph, w) { return '<input class="input" style="height:40px;min-height:40px;padding:0 12px;font-family:inherit;' + (w ? 'width:' + w + 'px;flex:none' : 'flex:1') + '" placeholder="' + ph + '" value="' + esc(f[k]) + '" oninput="studioClipSet(\'' + k + '\', this.value)">'; };
     var rows = d.clips.map(function (c) {
-      return '<div class="lb-card"><div class="lb-pic"><span>▶</span></div><b>' + esc(c.title) + '</b><p>' + esc(c.by || '') + (c.seconds ? ' · ' + Math.round(c.seconds) + ' s' : '') + ' · ' + c.mb + ' MB</p>' +
+      return '<div class="lb-card"><div class="lb-pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 5.5v13l11-6.5z"/></svg></div><b>' + esc(c.title) + '</b><p>' + esc(c.by || '') + (c.seconds ? ' · ' + Math.round(c.seconds) + ' s' : '') + ' · ' + c.mb + ' MB</p>' +
         '<em><button class="hlink" style="font-size:12px" onclick="studioClipCopy(' + J(c.path) + ')">Copy its path</button></em></div>';
     }).join('');
     return '<div class="fw-clipform"><div class="row" style="gap:8px;align-items:center">' + inp('url', 'Paste a video link (YouTube, Vimeo, X, TikTok…)') + inp('start', 'From 1:20', 110) + inp('end', 'To 1:45', 110) +
@@ -180,14 +180,48 @@
     var cur = TABS.filter(function (t) { return t[0] === lib.tab; })[0] || TABS[0];
     var tabs = TABS.map(function (t) { return '<button class="' + (t[0] === cur[0] ? 'on' : '') + '" onclick="studioLibTab(\'' + t[0] + '\')">' + t[1] + (d[t[0]] ? ' <i>' + d[t[0]].length + '</i>' : '') + '</button>'; }).join('');
     if (cur[0] === 'clips') return '<div class="pgc"><div class="ph"><h1>Library</h1><p>Everything your videos can reuse.</p></div><div class="lb-tabs">' + tabs + '</div><p class="lb-note">' + cur[2] + '</p>' + clipsView() + '</div>';
+    var PH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>';   // no picture: a quiet outline, not a giant letter
     var cards = d[cur[0]].map(function (x) {
-      var foot = x.moves ? x.moves.join(' · ') + (x.outfit ? ' · any outfit colour' : '') : x.textures ? 'textures only' : '';
-      return '<div class="lb-card"><div class="lb-pic"' + (x.pic ? ' style="background-image:url(\'' + esc(x.pic) + '\')"' : '') + '>' + (x.pic ? '' : '<span>' + esc((x.name || '?').slice(0, 1).toUpperCase()) + '</span>') + '</div>' +
+      var foot = x.moves ? x.moves.slice(0, 5).join(' · ') + (x.moves.length > 5 ? ' · +' + (x.moves.length - 5) + ' more' : '') : x.textures ? 'textures only' : '';   // a long list of moves made one card five times as tall as its row
+      return '<div class="lb-card"><div class="lb-pic"' + (x.pic ? ' style="background-image:url(\'' + esc(x.pic) + '\')"' : '') + '>' + (x.pic ? '' : PH) + '</div>' +
         '<b>' + esc(x.name) + '</b><p>' + esc(x.text || '') + '</p>' + (foot ? '<em>' + esc(foot) + '</em>' : '') + '</div>';
     }).join('');
     return '<div class="pgc"><div class="ph"><h1>Library</h1><p>Everything a 3D video can reuse. A new place is built once, then kept here for every later video.</p></div>' +
       '<div class="lb-tabs">' + tabs + '</div><p class="lb-note">' + cur[2] + '</p>' +
       '<div class="lb-grid lb-' + cur[0] + '">' + (cards || '<div class="none">' + (lib.d ? 'Nothing here yet.' : 'Loading…') + '</div>') + '</div></div>';
+  };
+
+  // ---- Skills: the app's own skills and the craft library, above the user's own (home.html vSkills calls this)
+  var sk = { d: null, at: 0, q: '', open: {} };
+  function skLoad() { sk.at = Date.now(); get('/studio/skills').then(function (d) { sk.d = d; redraw(); }).catch(function () {}); }
+  function skBody() {
+    var d = sk.d || { own: [], craft: [] }, q = sk.q.trim().toLowerCase();
+    var hit = function (x) { return !q || (x.name + ' ' + x.desc + ' ' + (x.repo || '') + ' ' + (x.plugin || '')).toLowerCase().indexOf(q) >= 0; };
+    var row = function (x, tag) { return '<div class="sk-row"><code title="' + esc(x.name) + '">/' + esc(x.name) + '</code><p>' + esc(x.desc || 'No description.') + '</p><em>' + esc(tag) +
+      ' <button class="hlink" style="font-size:11.5px" onclick="studioSkillShow(' + J(x.path) + ')">Show</button></em></div>'; };
+    var own = d.own.filter(hit);
+    var by = {}, order = [];
+    d.craft.filter(hit).forEach(function (x) { if (!by[x.repo]) { by[x.repo] = []; order.push(x.repo); } by[x.repo].push(x); });
+    var all = {}; d.craft.forEach(function (x) { all[x.repo] = 1; });
+    var craft = order.map(function (r) {
+      var xs = by[r], open = sk.open[r] || (q && order.length <= 6);
+      return '<button class="sk-proj" aria-expanded="' + !!open + '" onclick="studioSkillProj(' + J(r) + ')"><s>' + (open ? '▾' : '▸') + '</s><b>' + esc(r) + '</b><i>' + xs.length + '</i><u>' + esc(xs[0].license && xs[0].license !== 'none' ? xs[0].license : 'no licence') + '</u></button>' +
+        (open ? '<div class="sk-in">' + xs.map(function (x) { return row(x, ''); }).join('') + '</div>' : '');
+    }).join('');
+    return '<div class="sk-sec"><div class="sk-h"><b>Framewise</b><i>' + own.length + '</i><span>The steps this app follows to make a video.</span></div>' +
+      (own.map(function (x) { return row(x, x.plugin); }).join('') || '<div class="sk-none">' + (sk.d ? 'Nothing matches.' : 'Loading…') + '</div>') + '</div>' +
+      '<div class="sk-sec"><div class="sk-h"><b>Craft library</b><i>' + d.craft.filter(hit).length + ' in ' + order.length + (q ? ' of ' + Object.keys(all).length : '') + ' projects</i><span>Installed for reference. Each scene is given the ones that fit it.</span></div>' +
+      (craft || '<div class="sk-none">' + (sk.d ? (d.craft.length ? 'Nothing matches.' : 'Not installed yet. Settings, Downloads, Craft library.') : 'Loading…') + '</div>') + '</div>';
+  }
+  function skPaint() { var e = document.getElementById('sk-body'); if (e) e.innerHTML = skBody(); }
+  window.studioSkillFind = function (v) { sk.q = v; skPaint(); };
+  window.studioSkillProj = function (r) { sk.open[r] = !sk.open[r]; skPaint(); };
+  window.studioSkillShow = function (p) { send('/studio/skills/reveal', { path: p }); };
+  window.studioSkillsView = function (yours) {
+    if (!sk.d || Date.now() - sk.at > 60000) skLoad();
+    return '<div class="sk-top"><input class="sk-search" type="search" placeholder="Search skills" aria-label="Search skills" value="' + esc(sk.q) + '" oninput="studioSkillFind(this.value)"></div>' +
+      '<div id="sk-body" style="display:flex;flex-direction:column;gap:16px">' + skBody() + '</div>' +
+      '<div class="sk-yours-h"><b>Yours</b><i>' + (yours || 0) + '</i></div>';
   };
 
   // ---- the Claude account that does the editing (Settings)

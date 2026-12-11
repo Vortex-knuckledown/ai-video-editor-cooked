@@ -272,6 +272,22 @@ def check_scenes(edit):
             errs.append(f"scene {sid}: the voice is on but it has no \"say\"")
         if not b["voice"] and b["text"] and not str(s.get("text") or s.get("say") or "").strip():
             errs.append(f"scene {sid}: text is on but it has no \"text\"")
+    if b.get("research") is True:                # every video made from the app is researched first (the research skill)
+        rs = research_mod()
+        errs += [("research: " + x) for x in rs.gaps(edit)] or [("research: " + x) for x in rs.claims(edit)]
+        if not sc.get("style3d") and len(" ".join(str(sc.get("thread") or "").split())) < 40:
+            errs.append("scenes.json has no \"thread\": what stays the same in every scene (the one object the video follows and exactly how it "
+                        "is drawn: flat or 3D, its colours, its scale), in a sentence or two. Every scene is built alone from it")
+        if sc.get("sounds") is not False and not any(isinstance(x, dict) and x.get("sounds") for x in sc["scenes"]):
+            errs.append("no scene has \"sounds\": name what is heard where something on screen makes a sound "
+                        "([{\"what\": \"coins dropping\", \"on\": \"<the word it lands on>\", \"level\": \"hit\"}], or \"under\" for rain, a crowd, a room), "
+                        "or set \"sounds\": false at the top when this video should have none")
+    try:
+        errs += ["brand: " + x for x in brand_mod().problems(edit)]
+    except Exception:
+        pass
+    import foley
+    errs += foley.problems([x for x in sc.get("scenes") or [] if isinstance(x, dict)])      # the sounds of what is on screen
     return errs
 
 
@@ -1104,6 +1120,16 @@ def shown(sc, scenes, rows, k):
     if str(sc.get("thread") or "").strip():
         out += ("\n- What stays the same in every scene of this video (every scene is built separately, so match this exactly: "
                 "the same object drawn the same way, the same colours, the same scale): " + " ".join(str(sc["thread"]).split())[:900])
+    try:
+        bn = brand_mod().note()
+    except Exception:
+        bn = ""
+    if bn:
+        out += "\n- " + bn
+    snds = [str(x.get("what")) for x in (scenes.get(rows[k]["id"]) or {}).get("sounds") or [] if isinstance(x, dict) and x.get("what")]
+    if snds:
+        out += ("\n- Heard in this scene (recorded sounds are laid under it by the mix, so the picture must show what makes them, "
+                "at the moment the line says it): " + "; ".join(snds))
     if vis(k - 1):
         out += "\n- The scene before this one shows: " + vis(k - 1)[:300] + ". Open where it ends."
     if vis(k + 1):
@@ -1512,7 +1538,23 @@ def look_of(sc):
         look.update(motion.PRESETS[want], name=want)
     elif isinstance(want, dict):
         look.update({k: v for k, v in want.items() if k in look or k == "accent"})
-    return look
+    return brand_mod().look_onto(look)          # the user's brand kit, when "Use for every video" is on
+
+
+def brand_mod():
+    d = str(Path(__file__).resolve().parents[2] / "brand" / "scripts")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import brand
+    return brand
+
+
+def research_mod():
+    d = str(Path(__file__).resolve().parents[2] / "research" / "scripts")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import research
+    return research
 
 
 def cmd_briefs(edit):
@@ -1628,9 +1670,20 @@ def cmd_music(edit, mood="linear"):
     mood = mood if mood in sound.MOODS else "linear"
     vo = edit / "audio" / "vo.wav" if tm["engine"] != "none" and (edit / "audio" / "vo.wav").exists() else None
     out = edit / "audio" / "mix.wav"
-    if not b["music"] and not vo:
+    # the sounds of what is on screen (scenes.json "sounds": rain, a drop, coins), found and cut here so the mix has them
+    import foley
+    named = any(x.get("sounds") for x in (jload(edit / "scenes.json", {}) or {}).get("scenes") or [] if isinstance(x, dict))
+    if named:
+        placed, missed = foley.place(edit)
+        for m in missed:
+            print("SOUND MISSED  " + m)
+        print(f"{len(placed)} sounds of what is on screen placed")
+    else:
+        (edit / "audio" / "sounds.json").unlink(missing_ok=True)
+    fx = foley.landed(edit, lambda f: sound.read_audio(f)) if named else []
+    if not b["music"] and not vo and not fx:
         out.unlink(missing_ok=True)
-        print("no music and no voice: the video is silent")
+        print("no music, no voice and no sounds: the video is silent")
         return 0
     cuts = [r["start"] for r in tm["scenes"][1:]]
     sections = [(r["start"], "hook" if k == 0 else "payoff" if k == len(tm["scenes"]) - 1 else "action")
@@ -1664,10 +1717,15 @@ def cmd_music(edit, mood="linear"):
         if b["music"] and k > 0:
             dg[:k] = np.linspace(1.0, dg[0], k)             # it opens at its own level, then settles under the first words
         mix = bed * dg + v
+    mix = mix.copy()
+    for _, x, at, gain in fx:                 # each sound where the picture has it, at its own level
+        a_ = max(0, int(round(at * sound.SR)))
+        x = x[:, :max(0, n - a_)]
+        mix[:, a_:a_ + x.shape[1]] += x * gain * dg[a_:a_ + x.shape[1]]
     lufs, tp = sound.master(mix, out)
-    write_stems(edit, tm, sound, mix, bed if b["music"] else None, v, [], dg)
+    write_stems(edit, tm, sound, mix, bed if b["music"] else None, v, fx, dg)
     print(json.dumps({"file": str(out), "lufs": lufs, "true_peak": tp, "mood": mood if b["music"] else None,
-                      "music": b["music"], "voice": bool(vo)}))
+                      "music": b["music"], "voice": bool(vo), "sounds": len(fx)}))
     return 0
 
 
@@ -1717,7 +1775,7 @@ def write_stems(edit, tm, sound, mix, bed, v, landed, dg):
         if a >= n or a + x.shape[1] <= 0:
             continue
         x, a = (x[:, -a:], 0) if a < 0 else (x, a)
-        x = x[:, :n - a] * gain * dg[a:a + x.shape[1]][: x.shape[1]] * g
+        x = soft(x[:, :n - a] * gain * dg[a:a + x.shape[1]][: x.shape[1]] * g)
         f = d / f"fx-{k:02d}-{kind}.wav"
         sound.write_wav(f, x)
         out["fx"].append({"kind": kind, "file": f"audio/stems/{f.name}", "at": round(a / sr, 3), "dur": round(x.shape[1] / sr, 3)})
