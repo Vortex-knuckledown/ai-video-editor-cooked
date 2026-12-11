@@ -17,8 +17,11 @@ What changed for every user, newest first.
   account, kept so none is paid for twice; free recordings are the fallback. A refused key now says which permission
   to switch on.
 - Connections: no letter-in-a-box tiles, no glow on status dots.
-- **New video is one column.** The six illustrated cards are a row of tabs, the form is the page with its Make button
-  pinned at the foot, Style, Shape and Length are one row each, and how it works is a short note beside the form.
+- **New video is rebuilt as its own screen** (`plugins/studio/theme/home.js`, `studioNewView`): the format as tabs, the
+  form as labelled rows in sections, the voice actor as one line with the list behind Change, and a summary rail that
+  says what will be made and holds the one action. In a narrow window the rail is a bar under the form. Nothing
+  overlaps or clips from 800 to 1470 px wide. Edit my clips keeps its picker under the same heading and tabs.
+- The slim sidebar no longer squeezes its rows together in a short window.
 - Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
 
 ## studio 0.24.4 (this fork, 2026-12-11)

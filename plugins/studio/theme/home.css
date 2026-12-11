@@ -683,41 +683,92 @@ b, strong { font-weight: 600; }
 .vi .bar:has(> i[style*="width:100%"]), .vi .bar.ok { display: none; }   /* a finished video has no progress to show */
 em .hlink, .hlink { font-size: 12px !important; }
 
-/* ---- New video: the format is a row of tabs, the form is the page (one column, the action pinned at its foot),
-   and how it works is a quiet note beside it. Was: six illustrated cards, a 520px side panel and three boxed steps. ---- */
-.kinds { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; width: fit-content; max-width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--tile); }
-.kind, .kind.on { flex-direction: row; align-items: center; height: 32px; padding: 0 12px !important; border: 0 !important; border-radius: 8px !important; background: none !important; box-shadow: none !important; color: var(--t3); }
-.kind:hover { transform: none; color: var(--ink); }
-.kind.on { background: var(--panel) !important; color: var(--ink); box-shadow: 0 0 0 1px var(--line) !important; }
-.kind .art, .kind .sub { display: none; }
-.kind b { font-size: 13px !important; font-weight: 500 !important; white-space: nowrap; }
-.khow { gap: 12px; max-width: none; }
-.khow::before { content: "How it works"; font-size: 12px; color: var(--t3); }
-.khow > div { border: 0; background: none; padding: 0; gap: 10px; border-radius: 0 !important; }
-.khow i { width: 20px; height: 20px; font-size: 12px; font-weight: 500; background: none; border: 1px solid var(--line); color: var(--t3); }
-.khow span { font-size: 13px !important; line-height: 20px !important; padding-top: 0 !important; color: var(--t2); }
-.rv-side .sec:has(> .h:first-child + .row) { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 6px 16px; padding-block: 14px; }
-.rv-side .sec:has(> .h:first-child + .row) > :nth-child(n+3) { grid-column: 2; }
-.rv-side .sec > div:has(> .opt) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
-.rv-side .sec > div:has(> .opt) > :not(.opt) { grid-column: 1 / -1; }
-.rv-side .opt { padding: 10px 12px; border-radius: 8px !important; align-items: flex-start; }
-.rv-side .stick:has(> .between + .go) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 14px 24px !important; }
-.rv-side .stick:has(> .between + .go) > .go { grid-column: 2; grid-row: 1 / span 2; width: auto; height: 40px; padding: 0 20px; font-size: 14px !important; border-radius: 8px !important; }
-.rv-side .stick:has(> .between + .go) > .muted { grid-column: 1; grid-row: 2; }
-@media (min-width: 761px) {
-  main:has(> .nvl:not(.nv-clips)) { display: grid; grid-template-columns: minmax(0, 680px) 240px; gap: 20px 48px; justify-content: center; align-content: start; overflow-y: auto; grid-auto-rows: max-content; }
-  main:has(> .nvl:not(.nv-clips)) > .rv-side, main > .nvl:not(.nv-clips) > * { min-height: auto; }
-  main > .nvl:not(.nv-clips) { display: contents; }
-  main:has(> .nvl:not(.nv-clips)) { padding-bottom: 0; }
-  main:has(> .nvl:not(.nv-clips)) > .rv-side { margin-bottom: 24px; }
-  main:has(> .nvl:not(.nv-clips)) > .rv-side > .stick { border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; }
-  main:has(> .nvl.nv-clips) > .rv-side { width: 460px !important; }
-  main > .nvl:not(.nv-clips) > div:first-child, main > .nvl:not(.nv-clips) > .kinds { grid-column: 1 / -1; }
-  main:has(> .nvl:not(.nv-clips)) > .rv-side { grid-column: 1; grid-row: 3; width: auto !important; max-height: none; overflow: visible; }
-  main:has(> .nvl:not(.nv-clips)) > .rv-side > .sec:first-child > .between:first-child { display: none; }   /* the tab already names it */
-  main > .nvl:not(.nv-clips) > .khow { grid-column: 2; grid-row: 3; align-self: start; position: sticky; top: 0; padding-top: 22px; }
+/* ---- New video (home.js studioNewView): its own markup. Tabs for the format, a form of labelled rows in sections,
+   and a rail that says what will be made and holds the one action. Two scroll areas at most (form, rail), nothing
+   overlaps: under 980 px of room the rail is a bar below the form, not over it. ---- */
+body main:has(> .nw), body.rh main:has(> .nw) { padding: 0; gap: 0; }
+.nw { flex: 1; min-width: 0; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); container: nw / inline-size; }
+.nw-head { padding: 28px 32px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.nw-head h1 { margin: 0; }
+.nw-head p { margin: 6px 0 20px; font-size: 14px; line-height: 20px; color: var(--t3); }
+.nw-tabs { display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; margin-bottom: -1px; }
+.nw-tabs::-webkit-scrollbar { display: none; }
+.nw-tabs button { flex: none; height: 40px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--t3); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.nw-tabs button:hover { color: var(--ink); }
+.nw-tabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
+.nw-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
+.nw-form { overflow-y: auto; overscroll-behavior: contain; padding: 0 32px 48px; container: nwf / inline-size; }
+.nw-col { max-width: 760px; }
+.nw-sec { padding: 24px 0 16px; border-bottom: 1px solid var(--line); }
+.nw-sec:last-child { border-bottom: 0; }
+.nw-sec h2 { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.nw-f { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 4px 24px; padding: 8px 0; align-items: start; }
+.nw-f.nw-wide { grid-template-columns: minmax(0, 1fr); }
+.nw-fl { font-size: 13px; line-height: 32px; font-weight: 500; color: var(--t2); }
+.nw-f.nw-wide .nw-fl { line-height: 20px; margin-bottom: 4px; }
+.nw-fl em { font-style: normal; font-weight: 400; color: var(--t4); margin-left: 8px; font-size: 12px; }
+.nw-fc { min-width: 0; }
+.nw-h { margin: 6px 0 0; font-size: 12px; line-height: 16px; color: var(--t3); max-width: 60ch; }
+.nw-link { padding: 0; border: 0; background: none; color: var(--ink); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.nw-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.nw-seg button { height: 32px; padding: 0 12px; border: 1px solid var(--ring); border-radius: 8px; background: none; color: var(--t2); font-size: 13px; font-weight: 400; white-space: nowrap; }
+.nw-seg button:hover { border-color: var(--ink); color: var(--ink); }
+.nw-seg button.on { background: var(--ink); border-color: var(--ink); color: var(--onink); font-weight: 500; }
+.nw-seg.sm button { height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+.nw-in, .nw-ta { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--ring); border-radius: 8px; background: var(--inbg); color: var(--ink); font: 400 14px/20px var(--sans); padding: 7px 12px; }
+.nw-in { height: 36px; }
+.nw-ta { resize: vertical; min-height: 56px; }
+.nw-in::placeholder, .nw-ta::placeholder { color: var(--t4); }
+.nw-in:focus, .nw-ta:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.nw-ck { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 12px; padding: 6px 0; cursor: pointer; }
+.nw-ck input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--ink); }
+.nw-ck b { display: block; font-size: 13px; line-height: 20px; font-weight: 500; }
+.nw-ck small { display: block; font-size: 12px; line-height: 16px; color: var(--t3); max-width: 60ch; }
+.nw-vo { border: 1px solid var(--ring); border-radius: 8px; }
+.nw-vo-cur { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 6px 6px 12px; }
+.nw-vo-cur > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.nw-vo-cur b { font-size: 13px; line-height: 20px; font-weight: 500; }
+.nw-vo-cur span { font-size: 12px; line-height: 16px; color: var(--t3); }
+.nw-btn { flex: none; height: 28px; padding: 0 10px; border: 1px solid var(--ring); border-radius: 6px; background: none; color: var(--ink); font-size: 12px; font-weight: 500; }
+.nw-btn:hover { border-color: var(--ink); }
+.nw-vo-pick { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-top: 1px solid var(--line); }
+.nw-vo-list { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 8px 12px; max-height: 216px; overflow-y: auto; padding-right: 4px; }
+.nw-vo-list > span { font-size: 12px; line-height: 28px; color: var(--t3); }
+.nw-vo-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.nw-vo-foot .nw-h { margin: 0; flex: 1 1 240px; }
+.nw-pace { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--t3); }
+.nw-rail { display: flex; flex-direction: column; gap: 20px; padding: 24px; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
+.nw-rail h2 { margin: 0 0 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--t3); }
+.nw-sum dl { margin: 0; }
+.nw-sum dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px; }
+.nw-sum dt { color: var(--t3); flex: none; }
+.nw-sum dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.nw-line { display: none; margin: 0; }
+.nw-err { margin: 0; padding: 8px 12px; border: 1px solid var(--ring); border-radius: 8px; font-size: 13px; line-height: 20px; }
+.nw-act { display: flex; flex-direction: column; gap: 8px; }
+.nw-go { height: 40px; padding: 0 20px; border: 0; border-radius: 8px; background: var(--ink); color: var(--onink); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.nw-go:disabled { opacity: .35; cursor: default; }
+.nw-note { margin: 0; font-size: 12px; line-height: 16px; color: var(--t3); }
+.nw-steps ol { margin: 0; padding: 0; list-style: none; counter-reset: nws; display: flex; flex-direction: column; gap: 12px; }
+.nw-steps li { counter-increment: nws; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 8px; font-size: 13px; line-height: 20px; color: var(--t2); }
+.nw-steps li::before { content: counter(nws); font-size: 12px; color: var(--t4); }
+@container nwf (max-width: 620px) { .nw-f { grid-template-columns: minmax(0, 1fr); } .nw-fl { line-height: 20px; margin-bottom: 4px; } .nw-vo-list { grid-template-columns: minmax(0, 1fr); gap: 4px; } .nw-vo-list > span { line-height: 16px; margin-top: 8px; } }
+@container nw (max-width: 980px) {
+  .nw-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .nw-rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 32px; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+  .nw-sum, .nw-steps, .nw-note { display: none; }
+  .nw-line { display: block; flex: 1; min-width: 0; font-size: 13px; line-height: 20px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nw-err { flex: 1 1 100%; order: -1; }
+  .nw-act { flex: none; }
 }
-@media (max-width: 1000px) { main:has(> .nvl:not(.nv-clips)) { grid-template-columns: minmax(0, 680px); } main > .nvl:not(.nv-clips) > .khow { display: none; } }
+@container nw (max-width: 560px) { .nw-head, .nw-form { padding-left: 20px; padding-right: 20px; } .nw-rail { padding: 12px 20px; } .nw-tabs { gap: 20px; } }
+@media (max-width: 760px) { .nw { height: auto; display: block; } .nw-form { overflow: visible; } .nw-rail { position: sticky; bottom: 0; } }
+/* Edit my clips keeps home.html's picker: the same heading and tabs above it, its options beside it */
+.nvl > .nw-head { padding: 0; }
+main:has(> .nvl) > .rv-side { width: clamp(340px, 36%, 480px) !important; }
+/* the sidebar in a short window: its rows keep their height and the column scrolls, instead of squeezing into each other */
+.sbar { overflow-y: auto; scrollbar-width: none; } .sbar::-webkit-scrollbar { display: none; }
+.sbar > *, .sbar .rl-it { flex-shrink: 0 !important; }
 
 /* ==== snap: generated by snap.py, do not edit ==== */
 .brand b { font-size: 16px; letter-spacing: 0 }

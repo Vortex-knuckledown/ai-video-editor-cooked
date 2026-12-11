@@ -1265,6 +1265,7 @@ function trashRow(){
 }
 function toggleClip(p){if(nv.reel){nv.reel=null;nv.sel=[]}const i=nv.sel.indexOf(p);if(i>=0)nv.sel.splice(i,1);else nv.sel.push(p);render()}
 function vNew(){
+  if(window.studioNewView&&nvKind()!=='clips')return studioNewView(nvKind());   // fork: every format but Edit my clips is the studio's own screen
   const fresh=Object.values(nv.clips).filter(c=>c.fresh&&!(R&&R.videos.some(v=>v.path===c.path)));
   const vids=[...fresh,...(R?R.videos:[])].filter(v=>nv.filter==='all'||v.where===nv.filter);
   const n=nv.sel.length,places=R&&R.scan_home?['Movies','Desktop','Downloads']:[];
@@ -1288,8 +1289,8 @@ function vNew(){
       <div class="muted faint" style="line-height:18px">Nothing starts until you pick a style.</div></div></div>`;
   const kind=nvKind();
   return `<div class="col grow nvl nv-${kind}" style="gap:22px;min-width:0;padding:12px 14px 0">
-    <div><h1>New video</h1><p class="lede" style="margin-top:8px;font-size:16px;line-height:22px">What are you making?</p></div>
-    ${kindCards()}
+    ${window.studioNewHead?studioNewHead('clips')/* fork */:`<div><h1>New video</h1><p class="lede" style="margin-top:8px;font-size:16px;line-height:22px">What are you making?</p></div>
+    ${kindCards()}`}
     ${kind!=='clips'?kindHow(kind):`<div><b style="font-size:16px">Your clips</b><div class="sub" style="font-size:14px;margin-top:2px">Click the clips you want, in the order they play.</div></div>
     <div class="between" style="align-items:center;flex-wrap:wrap"><div class="row" style="gap:8px;flex-wrap:wrap">${chips}</div><label class="choose">${FOLDER}Choose files...<input type="file" id="pickm" multiple accept="video/*,.mov,.mkv,.mp4" class="hide" onchange="chooseFiles(this.files);this.value=''"></label></div>
     ${reelRow()}

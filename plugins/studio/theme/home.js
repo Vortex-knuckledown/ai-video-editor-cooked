@@ -496,3 +496,183 @@
   };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && vt.dir) window.studioTest(null); });
 })();
+
+// ---- New video: its own screen (home.html vNew hands every format but Edit my clips to studioNewView).
+// A builder: the format as tabs, the form as labelled rows in sections, and a rail that says what will be made and
+// holds the one action. Under 980 px the rail is a bar at the foot. State and sending are home.html's own
+// (nv.prompt, makeAnimated() and so on): only the markup is new.
+(function () {
+  var st = { vopen: false };
+  var A = function (s) { return esc(s); };
+  function seg(label, opts, cur, set, small) {
+    return '<div class="nw-seg' + (small ? ' sm' : '') + '" role="radiogroup" aria-label="' + A(label) + '">' + opts.map(function (o) {
+      return '<button type="button" role="radio" aria-checked="' + (cur === o[0]) + '" class="' + (cur === o[0] ? 'on' : '') + '" onclick="' + set + J(o[0]) + ';render()">' + A(o[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function field(label, control, hint, opt) {
+    return '<div class="nw-f' + (opt && opt.wide ? ' nw-wide' : '') + '"><div class="nw-fl">' + A(label) + (opt && opt.optional ? '<em>Optional</em>' : '') + '</div><div class="nw-fc">' + control + (hint ? '<p class="nw-h">' + hint + '</p>' : '') + '</div></div>';
+  }
+  function check(kind, key, title, desc) {
+    return '<label class="nw-ck"><input type="checkbox"' + (nv[kind][key] ? ' checked' : '') + ' onchange="nv.' + kind + '.' + key + '=this.checked;render()"><span><b>' + A(title) + '</b><small>' + A(desc) + '</small></span></label>';
+  }
+  function radio(kind, key, val, title, desc) {
+    return '<label class="nw-ck"><input type="radio" name="nw-' + key + '"' + (nv[kind][key] === val ? ' checked' : '') + ' onchange="nv.' + kind + '.' + key + '=' + J(val) + ';render()"><span><b>' + A(title) + '</b><small>' + A(desc) + '</small></span></label>';
+  }
+  function input(kind, key, ph, ready, id) {
+    return '<input class="nw-in" id="' + (id || 'nw-' + key) + '" placeholder="' + A(ph) + '" value="' + A(nv[kind][key] || '') + '" oninput="nv.' + kind + '.' + key + '=this.value;studioNwSync()">';
+  }
+  function area(kind, key, ph, rows, ready, id, change) {
+    return '<textarea class="nw-ta" id="' + (id || 'nw-' + key) + '" rows="' + rows + '" placeholder="' + A(ph) + '" oninput="nv.' + kind + '.' + key + '=this.value;studioNwSync()"' + (change ? ' onchange="render()"' : '') + '>' + A(nv[kind][key] || '') + '</textarea>';
+  }
+  function sec(title, body, note) { return '<section class="nw-sec"><h2>' + A(title) + (note ? '<span>' + A(note) + '</span>' : '') + '</h2>' + body + '</section>'; }
+  var shapeSet = "nv.aspectSet=1;nv.aspect=";
+  var SHAPES = [['9:16', 'Tall 9:16'], ['16:9', 'Wide 16:9']];
+
+  // the voice actor: one line saying who speaks, and the list behind Change
+  var SRC = [['narrator', 'Natural', 'narrator'], ['edge', 'Microsoft', 'edge'], ['pocket', 'Studio', 'pocket'], ['kokoro', 'Offline', 'kokoro'], ['eleven', 'ElevenLabs', 'eleven']];
+  function voiceOf() {
+    if (typeof VO === 'undefined' || !VO || VO.loading || !nv.voice) return null;
+    var src = VO[nv.voice.engine] || { voices: [] }, v = (src.voices || []).filter(function (x) { return x.id === nv.voice.id; })[0];
+    var name = (SRC.filter(function (s) { return s[0] === nv.voice.engine; })[0] || [0, ''])[1];
+    return { name: v ? v.name : nv.voice.id, desc: [v && v.desc, name].filter(Boolean).join(' · '), preview: (v && v.preview) || '' };
+  }
+  function voice() {
+    voiceSec();                                   // home.html's own: loads the voices and picks the default one
+    if (!VO || VO.loading) return '<div class="nw-vo"><div class="nw-vo-cur"><div><span>Loading the voices…</span></div></div></div>';
+    var cur = voiceOf() || { name: 'None', desc: '', preview: '' }, tab = nv.vtab, V = nv.voice;
+    var head = '<div class="nw-vo-cur"><div><b>' + A(cur.name) + '</b><span>' + A(cur.desc) + '</span></div>' +
+      '<button type="button" class="nw-btn" onclick="pickVoice(' + J(V.engine) + ',' + J(V.id) + ',' + J(cur.preview) + ')">Play</button>' +
+      '<button type="button" class="nw-btn" aria-expanded="' + st.vopen + '" onclick="studioNwVoice()">' + (st.vopen ? 'Done' : 'Change') + '</button></div>';
+    if (!st.vopen) return '<div class="nw-vo">' + head + '</div>';
+    var tabs = SRC.filter(function (s) { return s[0] === 'kokoro' || s[0] === 'eleven' || (VO[s[0]] || {}).ready; });
+    var src = VO[tab] || { voices: [], ready: false }, list;
+    var chip = function (v) { return '<button type="button" class="' + (V.engine === tab && V.id === v.id ? 'on' : '') + '" onclick="pickVoice(' + J(tab) + ',' + J(v.id) + ',' + J(v.preview || '') + ')">' + A(v.name) + '</button>'; };
+    if (tab === 'eleven' && !src.ready) list = '<p class="nw-h">Voices from your own ElevenLabs account, paid to ElevenLabs. <button type="button" class="nw-link" onclick="rgo(\'settings\')">Connect it in Settings</button></p>';
+    else if (tab === 'eleven') list = src.voices.length ? '<div class="nw-seg sm">' + src.voices.map(chip).join('') + '</div>' : '<p class="nw-h">' + A(src.msg || 'No voices in your ElevenLabs account yet.') + '</p>';
+    else {
+      var by = {}, order = [];
+      (src.voices || []).forEach(function (v) { var g = v.desc || 'Voices'; if (!by[g]) { by[g] = []; order.push(g); } by[g].push(v); });
+      list = '<div class="nw-vo-list">' + order.map(function (g) { return '<span>' + A(g) + '</span><div class="nw-seg sm">' + by[g].map(chip).join('') + '</div>'; }).join('') + '</div>';
+    }
+    var hint = { narrator: 'Runs on this Mac: free, offline, nothing sent anywhere.', pocket: 'Runs on this Mac: free and offline.',
+      edge: 'Free Microsoft voices. Your script is sent to Microsoft to be spoken, so they need the internet.',
+      kokoro: (VO.kokoro || {}).ready ? 'Runs on this Mac: free and offline.' : 'Installs on your first video (a 350 MB download, once).',
+      eleven: src.ready ? 'Each video uses your ElevenLabs plan.' : '' }[tab];
+    var paces = tab === 'narrator' ? [[0.92, 'Slower'], [1, 'Normal'], [1.08, 'Faster']] : tab === 'pocket' ? [[0.9, 'Slower'], [1, 'Normal'], [1.1, 'Faster']] : null;
+    return '<div class="nw-vo">' + head + '<div class="nw-vo-pick">' + seg('Voice source', tabs.map(function (s) { return [s[0], s[1]]; }), tab, 'nv.vtab=', true) + list +
+      '<div class="nw-vo-foot"><p class="nw-h">Click a voice to hear it. ' + hint + '</p>' + (paces ? '<div class="nw-pace"><span>Pace</span>' + seg('Pace', paces, nv.pace || 1, 'nv.pace=', true) + '</div>' : '') + '</div></div></div>';
+  }
+  window.studioNwVoice = function () { st.vopen = !st.vopen; render(); };
+  // while typing nothing is redrawn (the caret stays put): only the action and the line under it follow
+  window.studioNwSync = function () {
+    var k = nvKind(), b = document.getElementById('make'), n = document.querySelector('.nw-note'); if (!FORMS[k] || !nv[k]) return;
+    var f = FORMS[k](nv[k]); if (b) b.disabled = !f.ok; if (n) n.textContent = f.ok ? f.note : f.need;
+  };
+
+  // each format: its sections, what the rail says, and its action
+  var FORMS = {
+    prompt: function (P) {
+      var s = P.style || '3d';
+      return { body:
+        sec('Brief', field('What is the video about?', area('prompt', 'text', 'A 60 second explainer on how a black hole forms, for curious teenagers', 5, 'promptReady()', 'sprompt'), 'Claude researches it, writes a script in scenes and shows it to you before anything is made.', { wide: 1 })) +
+        sec('Format', field('Style', seg('Style', [['3d', '3D'], ['2d', 'Flat 2D'], ['auto', 'Let Claude pick']], s, 'nv.prompt.style='), s === '3d' ? 'Lit 3D scenes built from the Library\'s worlds, characters and props. Takes longer to make.' : s === '2d' ? 'Flat drawn graphics and charts. Quicker.' : 'Claude picks what suits the topic.') +
+          field('Shape', seg('Shape', SHAPES, aspectOf(), shapeSet), aspectOf() === '9:16' ? 'For TikTok, Reels and Shorts.' : 'For YouTube.') +
+          field('Length', seg('Length', [15, 30, 60, 90, 180, 300].map(function (n) { return [n, n < 120 ? n + ' s' : n / 60 + ' min']; }), P.length, 'nv.prompt.length='))) +
+        sec('Narration', field('Voiceover', check('prompt', 'voice', 'Narrate the script', 'An AI voice reads it. Off: the video carries itself with text and sound.')) + (P.voice ? field('Voice actor', voice()) : '')) +
+        sec('Text and sound', field('Include', check('prompt', 'caption', 'On-screen text', 'Word-timed captions of what is said.') + check('prompt', 'music', 'Music', 'Made for this video, so nothing to licence. It dips under the voice.') +
+          ((S.keys.elevenlabs || {}).set ? check('prompt', 'gensfx', 'Sounds made by ElevenLabs', 'Each scene\'s sounds are made for it on your ElevenLabs account. Off: free recordings are used.') : ''))) +
+        sec('Reference', field('Videos to copy the look of', area('prompt', 'refs', 'Paste links, one a line', 2), 'Only their style is measured. None of their footage is used.', { optional: 1 })),
+        rows: [['Style', { '3d': '3D', '2d': 'Flat 2D', auto: 'Claude picks' }[s]], ['Shape', aspectOf() === '9:16' ? 'Tall 9:16' : 'Wide 16:9'], ['Length', P.length < 120 ? P.length + ' s' : P.length / 60 + ' min'],
+          ['Voice', P.voice ? (voiceOf() || {}).name || 'Loading' : 'None'], ['Captions', P.caption ? 'On' : 'Off'], ['Music', P.music ? 'On' : 'Off']],
+        ok: P.text.trim().length >= 8 && (P.voice || P.caption || P.music), go: 'Make my video', act: 'makeAnimated()',
+        need: P.voice || P.caption || P.music ? 'Say what the video is about to continue.' : 'Turn on a voiceover, on-screen text or music.',
+        note: 'You approve the script first. The video opens in the editor, where you can change anything.' };
+    },
+    long: function (P) {
+      var v = P.visuals || 'auto', own = (P.voiceover || '').trim();
+      var ai = aiOn() ? check('long', 'ai', 'AI-generated shots', 'A few shots made by ' + aiName() + ' for what nobody filmed. Each spends credits on your account there; Claude tells you how many first.') : '';
+      return { body:
+        sec('Brief', field('What is the video about?', area('long', 'text', 'Why honey never spoils, for a curious general audience, calm documentary tone', 5, 'longReady()', 'slong'), 'Claude researches it and shows you the script, with its sources, before anything is made.', { wide: 1 })) +
+        sec('Format', field('Length', seg('Length', [2, 3, 5, 8, 10, 15].map(function (n) { return [n, n + ' min']; }), P.minutes, 'nv.long.minutes='), 'About ' + P.minutes * 4 + ' minutes to make and ' + P.minutes * 2 + ' to render.') +
+          field('Shape', seg('Shape', [['16:9', 'Wide 16:9'], ['9:16', 'Tall 9:16']], P.shape, 'nv.long.shape=')) +
+          field('Look', seg('Look', [['auto', 'Auto'], ['mixed', 'Mixed'], ['real', 'Real footage'], ['animated', 'Fully animated']], v, 'nv.long.visuals='),
+            { auto: 'Decided from your topic: real footage for real people and events, animation for what no camera can show.', mixed: 'Real footage and photos, with animated graphics for the ideas and numbers.', real: 'Only real footage and photographs. Numbers appear on the footage.', animated: 'Every shot is animated for this video. No found footage.' }[v]) +
+          field('Quality', seg('Quality', [['1080', '1080p'], ['4k', '4K']], P.quality || '1080', 'nv.long.quality='), P.quality === '4k' ? '4K takes about four times as long to render.' : '')) +
+        sec('Narration', (own ? '' : field('Voice actor', voice())) +
+          field('Your own recording', input('long', 'voiceover', '~/Desktop/voiceover.m4a', 'longReady()') , 'The path of a recording of you reading your script. The video is cut to your words: no script is written and no AI voice is used.', { optional: 1 })) +
+        sec('Footage', field('Use', check('long', 'youtube', 'Footage found on YouTube', 'A few seconds each from other people\'s videos, listed in your publishing kit. Publishing them is your call.') +
+          check('long', 'photos', 'Free pictures', 'From Wikimedia Commons and Openverse: free to reuse, credited in the kit.') +
+          ((S.keys.pexels || {}).set || (S.keys.pixabay || {}).set ? check('long', 'licensed', 'Licensed stock first', 'Pexels and Pixabay footage is tried before YouTube for every shot.') : '') + ai,
+          'Charts, lists, quotes and big numbers are always made from the script.' + (aiOn() ? '' : ' For AI-generated shots, <button type="button" class="nw-link" onclick="rgo(\'settings\')">connect a service in Settings</button>.')) +
+          field('Your own clips', input('long', 'own', '~/Movies/my-broll'), 'A folder of your footage to use where it fits.', { optional: 1 })) +
+        sec('Text and sound', field('Include', check('long', 'caption', 'Captions', 'Every word, as it is said.') + check('long', 'music', 'Music and sound', 'A track chosen for this video, quiet under the voice, and a sound where something lands.'))),
+        rows: [['Length', P.minutes + ' min'], ['Shape', P.shape === '16:9' ? 'Wide 16:9' : 'Tall 9:16'], ['Look', { auto: 'Auto', mixed: 'Mixed', real: 'Real footage', animated: 'Animated' }[v]], ['Quality', P.quality === '4k' ? '4K' : '1080p'],
+          ['Voice', own ? 'Your recording' : (voiceOf() || {}).name || 'Loading'], ['Captions', P.caption ? 'On' : 'Off'], ['Music', P.music ? 'On' : 'Off']],
+        ok: P.text.trim().length >= 8 || !!own, go: 'Make my video', act: 'makeLong()', need: 'Say what the video is about to continue.',
+        note: 'You approve the script first. The video opens in the editor, where you can change anything.' };
+    },
+    like: function (P) {
+      var inc = check('like', 'match', 'Match the video', 'A voiceover, on-screen text and music wherever the video has them.') +
+        (P.match ? '' : check('like', 'voice', 'AI voiceover', 'The voice actor below reads the script.') + check('like', 'caption', 'On-screen text', 'Word-timed captions of what is said.') + check('like', 'music', 'Music', 'Made for this video, so nothing to licence.'));
+      return { body:
+        sec('Source', field('The video you like', input('like', 'link', 'https://www.youtube.com/shorts/…', 'likeReady()', 'slike'), 'A YouTube, TikTok or Instagram link, or a file\'s path. Its length, pace, structure and look are measured. None of its footage, words or music is reused.', { wide: 1 }) +
+          field('What should yours be about?', area('like', 'topic', 'Leave it empty and Claude suggests topics in the same niche for you to pick', 3), '', { wide: 1, optional: 1 })) +
+        sec('Format', field('Shape', seg('Shape', [['auto', 'Same as the video'], ['9:16', 'Tall 9:16'], ['16:9', 'Wide 16:9']], P.shape, 'nv.like.shape='))) +
+        sec('Narration and sound', field('Include', inc) + (P.match || P.voice ? field('Voice actor', voice(), P.match ? 'Used if the video has a voiceover.' : '') : '')),
+        rows: [['Shape', P.shape === 'auto' ? 'Same as the video' : P.shape === '9:16' ? 'Tall 9:16' : 'Wide 16:9'], ['Length', 'Same as the video'],
+          ['Sound and text', P.match ? 'Matches the video' : ['voice', 'caption', 'music'].filter(function (k) { return P[k]; }).map(function (k) { return { voice: 'Voice', caption: 'Text', music: 'Music' }[k]; }).join(', ') || 'None']],
+        ok: likeOk(), go: 'Make one like this', act: 'makeLike()', need: P.match || P.voice || P.caption || P.music ? 'Paste the video\'s link to continue.' : 'Turn on a voiceover, on-screen text or music.',
+        note: 'You approve the script first. The video opens in the editor, where you can change anything.' };
+    },
+    stream: function (P) {
+      var tall = aspectOf() === '9:16', styles = [['', 'Gaming look']].concat(((L && L.styles) || []).filter(function (c) { return c.id && !c.studying; }).map(function (c) { return [c.id, c.name || c.id]; }));
+      var LEN = { short: '20 to 40 s', mid: '40 to 60 s', long: '60 to 90 s' };
+      return { body:
+        sec('Source', field('Streams or gameplay videos', area('stream', 'links', 'https://www.youtube.com/watch?v=…', 4, 'streamReady()', 'slinks'), 'Up to 5, one a line: YouTube, Twitch or Kick links, a channel link for its newest streams, or a video file\'s path. Only clip videos you have the right to use.', { wide: 1 }) +
+          field('From a channel link', seg('From a channel link', [[1, 'Newest stream'], [3, 'Newest 3'], [5, 'Newest 5']], P.latest, 'nv.stream.latest='), 'Used only when a link is a channel.')) +
+        sec('Clips', field('How many', seg('How many clips', [[1, '1'], [3, '3'], [5, '5']], P.count, 'nv.stream.count=')) +
+          field('Each clip', seg('Each clip', [['short', LEN.short], ['mid', LEN.mid], ['long', LEN.long]], P.length, 'nv.stream.length=')) +
+          field('Shape', seg('Shape', SHAPES, aspectOf(), shapeSet)) +
+          (tall ? field('Layout', radio('stream', 'layout', 'auto', 'Claude decides', 'Facecam on top if there is one, else the best fit.') + radio('stream', 'layout', 'facecam', 'Facecam on top', 'The streamer above, the game below.') +
+            radio('stream', 'layout', 'follow', 'Follow the face', 'For IRL and just-chatting streams.') + radio('stream', 'layout', 'fit', 'Whole frame', 'The full picture over a blurred copy of itself.')) : '')) +
+        sec('Look', field('Style', seg('Style', styles, P.style, 'nv.stream.style='), P.style ? 'Each clip goes through your styled edit: its captions, zooms and cards. A few minutes a clip.' : 'Big captions and a hook title. Quick.') +
+          (P.style ? '' : field('Include', check('stream', 'captions', 'Captions', 'Big word-by-word captions of what is said.') + check('stream', 'titles', 'Hook title', 'A short line on top for the first seconds.')))),
+        rows: [['Clips', String(P.count)], ['Each clip', LEN[P.length]], ['Shape', tall ? 'Tall 9:16' : 'Wide 16:9'], ['Look', (styles.filter(function (x) { return x[0] === P.style; })[0] || styles[0])[1]]],
+        ok: streamOk(), go: 'Find the best moments', act: 'makeStream()', need: 'Paste a stream or video link to continue.',
+        note: 'You pick the moments first. Each clip opens in the editor, where you can change anything.' };
+    },
+    ugc: function (P) {
+      var has = P.clips.trim().length > 0;
+      return { body:
+        sec('Product', field('Name', input('ugc', 'product', 'The product\'s name', 'ugcReady()')) +
+          field('What it does', area('ugc', 'about', 'What it does and why someone would want it', 3, 'ugcReady()'), 'Only what is true. The ad says nothing you do not say here or on its page.') +
+          field('Who it is for', input('ugc', 'audience', 'Busy parents, first-time runners…'), '', { optional: 1 }) + field('Its page', input('ugc', 'link', 'https://'), '', { optional: 1 })) +
+        sec('Filmed clips', field('Clips of the person talking', area('ugc', 'clips', '~/Movies/ugc-takes, or the clips\' paths, one a line', 2, '', '', true), 'Vertical clips: each hook, and the script in one or two takes. Leave empty to get the script and shot list first.', { optional: 1 })) +
+        (has ? sec('The ads', field('Versions', seg('Versions', [[1, '1'], [3, '3'], [5, '5']], P.versions, 'nv.ugc.versions='), 'Each opens on a different hook and shares the rest, so you can test which works.') +
+          field('Product pictures or clips', area('ugc', 'media', 'Paths, one a line', 2), 'Shown over the voice while the product is described.', { optional: 1 }) +
+          field('Include', check('ugc', 'caption', 'Captions', 'Every word, as it is said.') + check('ugc', 'music', 'Music', 'A quiet bed made for this ad.')) +
+          field('Last card', input('ugc', 'cta', 'Link in bio'), '', { optional: 1 })) : ''),
+        rows: has ? [['Makes', P.versions + ' version' + (P.versions > 1 ? 's' : '')], ['Shape', 'Tall 9:16'], ['Captions', P.caption ? 'On' : 'Off'], ['Music', P.music ? 'On' : 'Off']] : [['Makes', 'Hooks, a script and a shot list'], ['Then', 'Film it and come back with the clips']],
+        ok: P.product.trim().length >= 2 && P.about.trim().length >= 8, go: has ? 'Make my ads' : 'Write what to film', act: 'makeUgc()', need: 'Name the product and say what it does to continue.',
+        note: 'Real people and true claims only: never a made-up customer or review.' };
+    }
+  };
+
+  // the heading and the format tabs, shared with Edit my clips (home.html draws that format's own body)
+  window.studioNewHead = function (kind) {
+    var k = KINDS.filter(function (x) { return x[0] === kind; })[0] || KINDS[0];
+    return '<div class="nw-head"><h1>New video</h1><p>' + A(k[2]) + '</p><div class="nw-tabs" role="tablist" aria-label="What kind of video">' + KINDS.map(function (x) {
+      return '<button type="button" role="tab" aria-selected="' + (x[0] === kind) + '" class="' + (x[0] === kind ? 'on' : '') + '" onclick="setKind(' + J(x[0]) + ')">' + A(x[1]) + '</button>';
+    }).join('') + '</div></div>';
+  };
+  window.studioNewView = function (kind) {
+    var P = nv[kind], f = FORMS[kind](P), k = KINDS.filter(function (x) { return x[0] === kind; })[0];
+    var rows = [['Format', k[1]]].concat(f.rows);
+    return '<div class="nw">' + studioNewHead(kind) + '<div class="nw-body"><div class="nw-form"><div class="nw-col">' + f.body + '</div></div>' +
+      '<aside class="nw-rail" aria-label="Summary"><div class="nw-sum"><h2>Summary</h2><dl>' + rows.map(function (r) { return '<div><dt>' + A(r[0]) + '</dt><dd>' + A(r[1]) + '</dd></div>'; }).join('') + '</dl></div>' +
+      '<p class="nw-line">' + A(f.rows.map(function (r) { return r[1]; }).slice(0, 4).join(' · ')) + '</p>' +
+      (P.msg ? '<p class="nw-err" role="alert">' + A(P.msg) + '</p>' : '') +
+      '<div class="nw-act"><button type="button" class="nw-go" id="make"' + (f.ok ? '' : ' disabled') + ' onclick="' + f.act + '">' + A(f.go) + '</button><p class="nw-note">' + A(f.ok ? f.note : f.need) + '</p></div>' +
+      '<div class="nw-steps"><h2>What happens next</h2><ol>' + KHOW[kind].map(function (t) { return '<li>' + A(t) + '</li>'; }).join('') + '</ol></div></aside></div></div>';
+  };
+})();
