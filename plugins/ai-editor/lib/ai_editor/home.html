@@ -2298,7 +2298,7 @@ function spPreview(P){
   const inner=cl&&cl.before?`<video id="sp-clip" src="${esc(cl.at==='after'?cl.after:cl.before)}" autoplay playsinline onended="cutEnded(this)" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0C0A09"></video>
       <span class="ptag" id="sp-cliptag">${cl.at==='after'?'After: '+esc(cl.label):'Before'}</span><div class="picbtns" style="opacity:1"><button onclick="ui.spclip=null;render()">Close</button></div>`
     :`${C.big?`<img src="${esc(C.big)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">`:''}
-      ${(()=>{const t=[P.presets.pic==='Your video'?'Shown on your video':P.sample&&P.presets.pic==='Your image'?'':esc(P.presets.pic),C.big?'':C.big_err?'The preview did not load':'Loading'].filter(Boolean).join(' · ');return t?`<span class="ptag">${t}</span>`:''})()}
+      ${(()=>{const t=[P.presets.pic==='Your video'?'Shown on your video':P.sample&&P.presets.pic==='Your image'?'':P.presets.pic==='No picture yet'?'Shown on a blank frame'/* fork: says what you are looking at */:esc(P.presets.pic),C.big?'':C.big_err?'The preview did not load':'Loading'].filter(Boolean).join(' · ');return t?`<span class="ptag">${t}</span>`:''})()}
       ${C.off?'':`<div class="sp-drag" style="top:${y}%" onpointerdown="spDrag(event)" title="Drag to move the captions" aria-label="Caption height, drag to move"></div>`}`;
   const ground=C.big||(pic.url===P.thumb?(P.presets.pic==='Your video'&&rawThumb()||''):pic.url);   // a sample's picture has its caption burned in
   return `<div class="pic sprev2" style="${bgUrl(ground)}">${inner}</div>`;

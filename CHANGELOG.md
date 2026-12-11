@@ -39,6 +39,7 @@ What changed for every user, newest first.
   Exported, not that it is waiting for you; the card's facts include its length.
 - In a narrow window the editor's side panel starts closed, so the video has the room; Properties opens it. Its back
   link says Videos, and the Claude control shows no session id in the app. Activity uses the same rows as the other lists.
+- A style's page previews captions on a neutral grey frame (it was brown) and says so: Shown on a blank frame.
 - The slim sidebar no longer squeezes its rows together in a short window.
 - Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
 

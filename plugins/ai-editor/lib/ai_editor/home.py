@@ -1446,12 +1446,12 @@ def preview_source(root, sid):
 def plain_tile():
     """A 9x16 PNG in the page's tile colour (#44403C), written once: what the caption previews sit on before the
     user has a clip or an image of their own."""
-    f = home() / "plain-tile.png"
+    f = home() / "plain-tile-grey.png"   # fork: a neutral grey frame (was a brown one, plain-tile.png)
     if not f.is_file():
         import struct
         import zlib
         chunk = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b) & 0xFFFFFFFF)
-        rows = b"".join(b"\0" + bytes((0x44, 0x40, 0x3C)) * 9 for _ in range(16))
+        rows = b"".join(b"\0" + bytes((0x2E, 0x2E, 0x2E)) * 9 for _ in range(16))
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 9, 16, 8, 2, 0, 0, 0))
                       + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
