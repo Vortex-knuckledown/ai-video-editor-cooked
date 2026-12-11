@@ -37,8 +37,11 @@ Say every step in the editor too: `python3 "$R" EDIT status "Researching"`. The 
 
 `EDIT/brief.json`: `{"prompt", "minutes", "aspect": "16:9"|"9:16", "voice": true, "text", "music",
 "footage": {"youtube": true|false, "photos": true|false}, "own": "<a folder of the user's clips>"|null,
-"voice_engine": "kokoro"|"eleven", "voice_id", "ai": true|false, "voiceover": "<the user's own recording>"|null}`.
-`voice_engine` and `voice_id` are the narrator the user picked on the page: `voice` reads them itself.
+"voice_engine": "narrator"|"kokoro"|"eleven"|"edge"|"pocket", "voice_id", "ai": true|false, "voiceover": "<the user's own recording>"|null}`.
+`voice_engine` and `voice_id` are the narrator the user picked on the page: `voice` reads them itself. `visuals`:
+`auto` (you decide from the topic: write `direction/mode.json` BEFORE the script, by direction.md step 1), or the
+user's choice. `check` enforces it: `animated` (no footage or photos: one `motion` shot a line), `real` (only
+footage and photographs, numbers as `over`), `mixed`.
 Asked in chat instead of the page: make the edit folder (`python3 "$E/lib/ai_editor/library.py" path`, then
 `edits/<name>/`), write brief.json (3 minutes, 16:9, everything on), and
 `python3 "$R" EDIT start --raw --video <any 2 s clip> --stage edit` so the editor has the video.
@@ -52,28 +55,29 @@ depends on how they are used). Off: no `clip` shots at all, only pictures, the u
 The recording is the script: nothing is written or approved, no AI voice is made, and `voice` and `words` are never
 run. Read `${CLAUDE_SKILL_DIR}/references/voiceover.md` and follow it, then go on at step 4.
 
-## 1. Research
+## 1. Research, then the story (read `${CLAUDE_SKILL_DIR}/references/story.md` and `~/.ai-video-editor/taste.md` first)
 
-Search the web (WebSearch, then WebFetch the best 3 to 6 pages: a study, an official number, a reputable outlet;
-never a content farm). Write `EDIT/research.md`: the angle in one line, then every fact you may use as
-`- <the fact, with its number> (<url>)`. A number with no source does not go in the script. No web tool in this
-session: say so on the page, write from what you know, use no statistic you are not sure of, and leave `source` out.
+WebSearch, then WebFetch 5 to 8 pages from at least 3 sites. `EDIT/research.md`: the angle, the one question the
+video answers, every fact as `- <fact> [Source](url)`. Then `subjects EDIT` (who it is about: their real photos and
+videos, `subjects.md`), `models EDIT "<topic>"` (the most-watched videos measured, `models.md`), `EDIT/beats.md`, the
+script, and a fresh agent's `critique.md` (story.md, step 3a). `check` refuses a script without them; after approval
+`claims EDIT`, a fresh agent verifies it, `claims EDIT --gate` must pass.
 
 ## 2. The script: `EDIT/scenes.json`
 
 ```json
-{"title": "Why honey never spoils", "look": {"ground": "#0E0F12", "ink": "#FFFFFF", "accent": "#FFD24A"},
+{"title": "Why honey never spoils", "look": {"ground": "#0A0C12", "ink": "#FFFFFF", "accent": "#4D8DFF"},
  "scenes": [{"id": "hook", "section": "The tomb", "say": "one spoken line", "visual": "-",
              "source": "https://... (only on a line that states a researched fact)", "source_label": "Smithsonian",
              "shots": [{"kind": "photo", "query": "Egyptian tomb wall painting"}, {"kind": "stat", "value": "3,000", "label": "years old, and still edible"}]}]}
 ```
 
-- **Length**: about 150 words a minute of `minutes`. One scene is one spoken line, 8 to 22 words, said the way a
-  person talks. 4 to 7 `section`s, each a few words: they become the chapters. `id`: a-z, 0-9 and `-`.
-- **Structure**: a hook in the first two lines (a fact, a question or a claim that the video pays off), then the
-  sections, each ending on a line that makes the next one wanted, then a close that answers the hook. No "in this
-  video", no "let's dive in", no "smash that like button".
-- **Shots**: every line has 2 to 5, so a new picture every 1.5 to 3 seconds (`check` refuses slower than one every
+- **Length**: about 150 words a minute of `minutes`. One scene is one spoken line of one or two sentences, 12 to 32
+  words, told the way a person talks. 4 to 7 `section`s, each a few words: they become the chapters. `id`: a-z, 0-9, `-`.
+- **Structure**: every line has `"part"`: `hook` (a question or surprising fact said to the viewer), `intro` (why it
+  matters, what they will know by the end), `story` (3 to 5 parts that build), `ending` (returns to the opening and
+  answers it). story.md step 3 is the rule; `check` refuses less. One continuous take: lines lead into each other.
+- **Shots**: every line has 2 to 5 (a fully animated video: ONE `motion` shot a line, words on it with `over`), so a new picture every 1.5 to 3 seconds (`check` refuses slower than one every
   3.4 s). That pace is what makes a video read as edited: measured on channels cut this way, the picture changes
   every 1.3 to 2.3 seconds. Pick what a viewer would want to see while hearing that line, and prefer the specific
   to the generic: the named person talking in an interview, the actual event, the actual place, the actual object,
@@ -97,13 +101,13 @@ session: say so on the page, write from what you know, use no statistic you are 
     `unit`, `source`): a comparison of 2 to 6 numbers. `list` (`title`, `items`): 2 to 6 points, each a few
     words. `quote` (`text`, `by`): someone's own words. `source` (`title`, `by`, `highlight`): the paper or article
     a claim comes from, with the sentence that matters, in its own words. `title` (`text`, `sub`): a section's
-    opening, or the close. More in `${CLAUDE_SKILL_DIR}/references/graphics.md`: `tier` (a ranked tier list), `paper`
-    (a study lifting off the page), `chart3d` (a real 3D chart), a photo's `make` (an AI image), and 4K.
-  - `ai` (`prompt`, `fallback`): a shot generated on the user's own Runway, Higgsfield or Google account, only when
-    brief.json `ai` is true: for what nobody filmed and no photo shows (a scene from before cameras, a thing too
-    small or too far to film). `prompt`: one sentence of what is in the frame and how the camera moves, no text in
-    it, no real person by name. `fallback`: a `clip`, `stock` or `photo` shot fetched if the generation fails. 6 at
-    most. Each costs the user money: `check` prints how many and about how much. Before `find`, ask in the
+    opening, or the close. More in `${CLAUDE_SKILL_DIR}/references/graphics.md` (read it): `tier`, `paper`, `chart3d`,
+    `word`, `versus`, `timeline`, `place`, `line`, a `stamp` on footage, a photo's `make` (an AI image), and 4K.
+  - `ai` (`prompt`, `fallback`): a shot generated on the user's own Muapi, Runway, Higgsfield or Google account,
+    only when brief.json `ai` is true: for what nobody filmed and no photo shows (before cameras, too small, too
+    far). `prompt`: one sentence of what is in the frame, no text in it, no real person by name. On Muapi also
+    `camera` (static, push, pull, orbit, track, crane, drone, handheld, macro) and `quality` (draft, good, best).
+    `fallback`: a `clip`, `stock` or `photo` shot fetched if it fails. 6 at most. `check` prints the price. Before `find`, ask in the
     question box "Generate N AI shots for about $X on your <vendor> account?" with "Yes, generate them"
     (recommended) and "Use footage instead" (then change them to their fallbacks). Never generate without that yes.
   - `motion` (`visual`, `data`, `fallback`): an animated graphic built for this video by its own agent, with depth,
@@ -144,13 +148,10 @@ python3 "$PY" "$T" voice EDIT --fit <minutes x 60>     # ElevenLabs with a saved
 python3 "$PY" "$T" words EDIT
 ```
 
-The voice, best first: ElevenLabs (the user's key, billed to their plan); the Edge voices (Microsoft's neural
-voices, free, no key: the script's words are sent to Microsoft to be spoken, so say so once on the page); Kokoro, a
-free neural voice that runs on this computer, offline; the macOS voice, which is robotic. brief.json
-`voice_engine` and `voice_id` are the user's pick and are used as given. The last line says which it used. On the macOS voice: run
-`python3 "$PY" "$T" kokoro-setup` (a 350 MB download, once; say so on the page) and `voice` again.
-Write every `say` line for the ear: numbers as they are spoken ("twenty-one thousand"), no brackets, a comma where
-a breath falls.
+The voice, best first: ElevenLabs (the user's key and plan), Edge (free; the words go to Microsoft: say so once),
+the Studio and Kokoro voices (free, on this computer), the robotic macOS voice (then run `kokoro-setup`, 350 MB,
+once, and `voice` again). brief.json `voice_engine` and `voice_id` are the user's pick, used as given. Write every
+`say` line for the ear: numbers as spoken ("twenty-one thousand"), no brackets, a comma where a breath falls.
 
 `--fit` brings a voice that reads fast up to the length asked: it slows a little (never under 80%) and each line
 gets a short pause. A `FIT` line that says it is still more than a tenth short or long: add or cut that many words
@@ -160,29 +161,28 @@ Say which voice it used. The Mac voice: tell the user once that an ElevenLabs ke
 key") sounds like a person and bills their own ElevenLabs plan. Before the first ElevenLabs voice on a video over
 2 minutes, say that it will use about `words x 6` characters of their plan.
 
-## 4. Animated graphics, footage and pictures
+## 4. Direct the film, then animated graphics, footage and pictures
 
-Start the animated graphics first, since they take the longest, then find the footage while they build:
+**The director's pass: read `${CLAUDE_SKILL_DIR}/references/direction.md`, do all of it** (design system, style frames,
+review). Start it once the script is approved, WHILE claims and voice run (it needs only scenes.json): 15 min saved.
 
 ```bash
-python3 "$PY" "$L" briefs EDIT         # EDIT/motion/<key>/brief.md for every motion shot
+python3 "$PY" "$L" frames EDIT         # the style frames rendered: direction/frames.jpg
+python3 "$PY" "$L" briefs EDIT         # EDIT/motion/<key>/brief.md for every motion shot, each carrying the direction
 ```
 
 Launch one `ai-editor:clip-builder` agent per brief, all in one message, in the background, each given only the
-full path of its brief.md. Each returns `{"clip", "pass", "render", "what", "failing"}`. When they are back, look at
-every passed clip's `renders/sheet.png`: one that shows the wrong idea, reads as a slide, or leaves the frame empty
-gets one note to its agent (SendMessage) before the build. One that does not pass shows its `fallback` graphic;
-say which. No clip-builder agent in this session: say so once and go on, the fallbacks are drawn.
+full path of its brief.md. When they are back: `python3 "$PY" "$L" filmsheet EDIT`, and the film review of
+direction.md step 5 (a fresh agent, notes to the weak scenes, their builders again, two rounds at most). A scene
+that does not pass shows its `fallback` graphic; say which. No clip-builder agent here: say so once and go on.
 
 ```bash
 python3 "$PY" "$L" find EDIT           # every clip and photo into EDIT/shots/, 4 at a time; about 10 s a clip
 python3 "$PY" "$L" sheet EDIT          # EDIT/sheets/sheet-N.jpg, 20 shots a sheet, each labelled with its key
 ```
 
-The free picture sites allow few pictures a minute to a caller with no key (Wikimedia rests for 2 minutes once it
-says slow down), so `find` fetches pictures one at a time and waits when told to: about 5 s a picture, sometimes
-minutes more. Say "Finding N clips and M pictures" on the page. A picture still `MISSING` with "the picture sites":
-run `find` again once (it only fetches what is missing), then make what is left a clip or a graphic.
+The free picture sites are slow (about 5 s a picture, sometimes minutes). Say "Finding N clips and M pictures" on the
+page. A picture still `MISSING`: run `find` again once, then make what is left a clip or a graphic.
 
 `find` takes each clip's best-matching moment, passes over a result that carries a channel's logo or someone
 else's subtitles (it tries the next two) and prints `LOGO <key>` when every one it tried has one: change that
@@ -207,29 +207,29 @@ would be empty.
 ## 5. Sound, build, render
 
 ```bash
-python3 "$PY" "$L" sound EDIT [--mood linear]      # the voice, music under it, a sound on every cut and graphic
+python3 "$PY" "$L" sfx-setup; python3 "$PY" "$L" music EDIT --feel "Mysterious"   # lists real tracks; then --use "<title>"
+python3 "$PY" "$L" sound EDIT [--mood linear]      # the voice, a quiet bed that rests, a sound where something lands
 python3 "$PY" "$L" build EDIT
-python3 "$PY" "$L" charts EDIT && python3 "$PY" "$L" build EDIT   # only with chart3d shots: render them, then build again
+python3 "$PY" "$L" graphics EDIT && python3 "$PY" "$L" charts EDIT && python3 "$PY" "$L" build EDIT   # the graphics drawn with depth, glass and light (the motion kit), then build again
 python3 "$PY" "$T" render EDIT   # EDIT/render.mp4, about 2 min a minute of video; 4K (brief "quality") four times that
 ```
 
-Then `python3 "$PY" "$L" qa EDIT`: it checks the render just after every cut, prints `FIX` for a black or empty
-frame, and writes `EDIT/sheets/qa-N.jpg` with every shot's first frame. Look at every qa sheet: each shot shows what
-its line says, captions are readable and clear of the graphics. Fix what is wrong and render again before the editor.
+Render a preview first (`render EDIT --draft`, a third of the time) and show it in the editor with the note "Preview:
+check the pictures and the sound, then approve for the final render" (story.md, step 5). Then `python3 "$PY" "$L" qa
+EDIT`: `FIX` for a black or empty frame, `EDIT/sheets/qa-N.jpg` with every shot's first frame. Look at every sheet.
 
 ## 6. The editor, thumbnails, the kit
 
 ```bash
 python3 "$R" EDIT round --video EDIT/render.mp4 --stage edit
-python3 "$PY" "$L" thumbs EDIT --title "<3 to 5 words, the video's promise>"      # exports/thumbnail-1..3.jpg
+python3 "$PY" "$L" thumbs EDIT --title "<the title>"   # 3 composed thumbnails from EDIT/thumb.json (story.md step 0)
 ```
 
-Write `EDIT/kit.json`: `{"titles": [three options, under 60 characters, true to the video], "description": "<two
-short paragraphs: what the viewer learns, no hashtags>", "tags": [8 to 12]}`, then `python3 "$PY" "$L" kit EDIT`
-(`exports/publish.md`: the titles, the description with chapters from the sections, the sources, a credit line for
-every clip and picture, the tags). Then `status longvideo --result ... --done`, `python3 "$R" EDIT wait` in the
-background, and one line on the page: the video is in the editor, the thumbnails and the kit are in its exports
-folder.
+Write `EDIT/kit.json`: `{"titles": [3: search, browse, between; each under 60 characters], "description": "<two
+standalone opening lines under 150 characters, then what it covers>", "tags": [10 to 15]}`, then `python3 "$PY" "$L"
+kit EDIT` until it prints no `FIX` (`exports/publish.md`: titles, description, chapters, sources, credits, tags).
+Then `status longvideo --result ... --done`, `python3 "$R" EDIT wait` in the background, and one line on the page:
+the video is in the editor, the thumbnails and the kit are in its exports folder.
 
 On notes (`SEND`): each note has a time; `EDIT/timing.json` says which line it falls in, and that line's shots share
 its time in order. A shot: change it in scenes.json, `find --only <key>`, build, render. The words: change `say`,
@@ -243,7 +243,7 @@ section as a vertical clip, into exports); `python3 "$PY" "$L" shorts EDIT` does
 - A found clip is a few seconds, with its own sound off, under the user's narration, and credited in the kit. Never
   a whole video, never a clip as the point of the video.
 - Pictures come only from Wikimedia Commons, Openverse and Pexels (free to reuse, credited in the kit).
-- Pexels, Runway, Higgsfield and ElevenLabs are connected by the user in the app's Settings (Connections for new
+- Pexels, Muapi, Runway, Higgsfield and ElevenLabs are connected by the user in the app's Settings (Connections for new
   videos), never in the chat. A generated shot is credited in the kit as AI-generated.
 - Nothing is uploaded or posted, and no API key is ever pasted or asked for in the chat.
 

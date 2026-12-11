@@ -60,20 +60,61 @@
     var b = document.getElementById('cf-box'); if (b) b.classList.toggle('over', !!on);
     if (on === 'drop') { if (b) b.classList.remove('over'); studioFiles(e.dataTransfer.files); }
   };
+  // topic ideas: the app goes on YouTube for a niche and shows what people are watching on it
+  var ideas = { open: false, niche: '', busy: false, d: null };
+  var post = function (u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); };
+  window.studioIdeas = function (on) { ideas.open = on; render(); if (on) setTimeout(function () { var i = document.getElementById('cf-niche'); if (i) i.focus(); }, 30); };
+  window.studioIdeasFind = function () {
+    var i = document.getElementById('cf-niche'); ideas.niche = (i ? i.value : ideas.niche).trim();
+    if (ideas.niche.length < 3) return;
+    ideas.busy = true; ideas.d = null; render();
+    post('/studio/ideas', { niche: ideas.niche }).then(function (d) { ideas.busy = false; ideas.d = d; render(); }).catch(function () { ideas.busy = false; ideas.d = { ok: false, msg: 'That did not work. Try again.' }; render(); });
+  };
+  window.studioIdeaUse = function (k) {
+    var x = ideas.d && ideas.d.ideas[k]; if (!x) return;
+    hero.text = x.title; hero.len = Math.max(hero.len || 0, 180); ideas.open = false; render();
+    setTimeout(function () { var b = document.getElementById('cfq'); if (b) { b.focus(); b.select(); } }, 30);
+  };
+  function fmtViews(n) { return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n); }
+  function ideasHTML() {
+    if (!ideas.open) return '<button class="cf-wait" style="margin-top:10px" onclick="studioIdeas(true)">Not sure what to make?<span>Find topics people are watching</span></button>';
+    var d = ideas.d;
+    var list = !d ? '' : !d.ok ? '<p class="cf-idea-msg">' + esc(d.msg || '') + '</p>' : '<div class="cf-ideas">' + d.ideas.map(function (x, k) {
+      return '<button class="cf-idea" onclick="studioIdeaUse(' + k + ')"><b>' + esc(x.title) + '</b><span>' + fmtViews(x.views) + ' views · ' + esc(x.by) + ' · ' + x.minutes + ' min' + (x['new'] ? ' · recent' : '') + '</span></button>';
+    }).join('') + '</div><p class="cf-idea-msg">Pick one to start from its topic. Your video is researched and written fresh; nothing is copied from theirs.</p>';
+    return '<div class="cf-ideabox"><div class="cf-idearow"><input id="cf-niche" class="input" placeholder="A niche: space, Bollywood, personal finance, fitness…" value="' + esc(ideas.niche) + '" onkeydown="if(event.key===\'Enter\')studioIdeasFind()">' +
+      '<button class="b1" onclick="studioIdeasFind()"' + (ideas.busy ? ' disabled' : '') + '>' + (ideas.busy ? 'Looking on YouTube…' : 'Find topics') + '</button><button class="b2" onclick="studioIdeas(false)">Close</button></div>' + list + '</div>';
+  }
+  // Home's last section: the newest videos as rows (picture, name, where it stands, Open), so what is waiting for you
+  // is a list you can act on and not a count in a pill. The words for each are home.html's own (its video card's).
+  function recentHTML(vids, waiting) {
+    vids = (vids || []).slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+    if (!vids.length) return '';
+    var box = document.createElement('div');
+    var rows = vids.slice(0, 4).map(function (v) {
+      var meta = '', st = '', cls = '';
+      try { box.innerHTML = vCard(v); meta = (box.querySelector('.mt') || {}).textContent || ''; var e = box.querySelector('.stt'); st = e ? e.textContent : ''; cls = e ? e.className.replace('stt', '').trim() : ''; } catch (e) {}
+      return '<div class="hr-row" role="button" tabindex="0" onclick="openVideo(' + J(v.dir) + ')" onkeydown="if(event.key===\'Enter\'&&event.target===this)openVideo(' + J(v.dir) + ')">' +
+        '<span class="hr-pic" style="background-image:url(\'' + esc(v.thumb || '') + '\')"></span><span class="hr-tx"><b>' + esc(v.name) + '</b><span>' + esc(meta) + '</span></span>' +
+        '<span class="hr-st ' + cls + '">' + esc(st) + '</span><span class="hr-open">Open</span></div>';
+    }).join('');
+    return '<section class="hr"><h2>Recent videos<span>' + (waiting ? waiting + ' waiting for you' : '') + '</span><button type="button" onclick="rgo(\'videos\')">All videos</button></h2><div class="hr-list">' + rows + '</div></section>';
+  }
   window.studioHome = function (vids) {
     var kinds = KINDS.map(function (k) {
       return '<button class="cf-kind" onclick="studioKind(\'' + k[0] + '\')"><span class="cf-art"><svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
         KART[k[0]] + '</svg></span><b>' + esc(k[1]) + '</b><span class="cf-sub">' + esc(k[2]) + '</span></button>';
     }).join('');
-    var waiting = 0; try { waiting = (vids || []).filter(function (v) { return ['cut', 'approve', 'edit', 'ask'].indexOf(vPh(v)) >= 0; }).length; } catch (e) {}
+    var waiting = 0; try { waiting = (vids || []).filter(function (v) { return ['cut', 'approve', 'edit', 'ask'].indexOf(vPh(v)) >= 0 && !(vPh(v) === 'edit' && v.exported); }).length; } catch (e) {}
     return '<div class="pgc cf-home" ondragover="studioDrag(event, true)" ondragleave="studioDrag(event, false)" ondrop="studioDrag(event, \'drop\')"><div class="cf">' +
       '<h1>What do you want to make?</h1>' +
       '<p class="cf-lede">Describe a video, drop in your clips, or paste a link.</p>' +
       '<div class="cf-box" id="cf-box"><textarea id="cfq" rows="2" placeholder="A 60 second explainer on how black holes form…" ' +
       'oninput="studioTyped(this)" onkeydown="if(event.key===\'Enter\'&&(event.metaKey||event.ctrlKey)){event.preventDefault();if(!/^https?:/i.test(this.value.trim()))studioGo()}">' + esc(hero.text) + '</textarea>' +
       '<div class="cf-row" id="cf-row">' + rowHTML() + '</div><div class="cf-drop">Drop your clips to edit them</div></div>' +
-      (waiting ? '<button class="cf-wait" onclick="rgo(\'videos\')"><i></i>' + waiting + ' video' + (waiting === 1 ? ' is' : 's are') + ' waiting for you<span>Open Videos</span></button>' : '') +
-      '<div class="cf-kinds">' + kinds + '</div></div></div>';
+      (window.studioResLine ? window.studioResLine() : '') +
+      ideasHTML() +
+      '<div class="cf-kinds">' + kinds + '</div>' + recentHTML(vids, waiting) + '</div></div>';
   };
   window.studioHero = window.studioHome;
 
@@ -110,31 +151,201 @@
     redraw();
   });
   // the mark: a frame with a play head cut out of it
-  var LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="fwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5C92FF"/><stop offset="1" stop-color="#2A62E8"/></linearGradient></defs>' +
-    '<rect width="64" height="64" rx="15" fill="url(#fwg)"/><path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/>' +
-    '<path d="M27.5 24.5 40 32l-12.5 7.5z" fill="#fff"/></svg>';
+  var LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" style="fill:var(--ink,#0A0A0A)"/>' +
+    '<path d="M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5" fill="none" style="stroke:var(--onink,#FFFFFF)" stroke-width="4.2" stroke-linecap="round"/>' +
+    '<path d="M27.5 24.5 40 32l-12.5 7.5z" style="fill:var(--onink,#FFFFFF)"/></svg>';
   window.studioLogo = LOGO;
 
   // ---- Library: a section of the app, not a window
   var lib = { d: null, tab: 'worlds', at: 0 };
   function libLoad() { lib.at = Date.now(); get('/studio/library?json=1').then(function (d) { lib.d = d; redraw(); }).catch(function () {}); }
-  window.studioLibTab = function (t) { lib.tab = t; redraw(); };
+  window.studioLibTab = function (t) { lib.tab = t; lib.q = ''; redraw(); };
+  // the clip downloader: a link and a from/to time become a clip kept in the library
+  var clips = { d: null, at: 0, f: { url: '', start: '', end: '' }, msg: '' };
+  function clipsLoad() { clips.at = Date.now(); get('/studio/clips').then(function (d) { var was = JSON.stringify(clips.d); clips.d = d; if (was !== JSON.stringify(d)) redraw(); if (d.busy && d.busy.length) setTimeout(clipsLoad, 3000); }).catch(function () {}); }
+  window.studioClipSet = function (k, v) { clips.f[k] = v; };
+  window.studioClipGet = function () {
+    clips.msg = '';
+    send('/studio/clips', clips.f).then(function (r) { if (!r.ok) { clips.msg = r.msg || 'That did not start.'; redraw(); return; } clips.f = { url: '', start: '', end: '' }; clipsLoad(); redraw(); });
+  };
+  window.studioClipCopy = function (p) { try { navigator.clipboard.writeText(p); } catch (e) {} };
+  // The Library page: the same heading and tabs as Skills. Worlds have pictures, so they are a grid; characters and
+  // props have none, so they are a list (name, what it is, its movements or tags), not rows of empty tiles.
+  function lbxTags(x) {
+    if (x.moves) return x.moves.slice(0, 6).map(function (m) { return m.replace(/_/g, ' '); }).join(', ') + (x.moves.length > 6 ? ' and ' + (x.moves.length - 6) + ' more' : '');
+    return String(x.text || '').split(',').map(function (s) { return s.trim(); }).filter(function (s) { return s && !/^collection:/.test(s); }).join(', ');
+  }
+  function lbxHit(x, q) { return !q || (x.name + ' ' + (x.text || '') + ' ' + (x.moves || []).join(' ')).toLowerCase().indexOf(q) >= 0; }
+  function lbxBody() {
+    var d = lib.d || { worlds: [], characters: [], props: [] }, q = (lib.q || '').trim().toLowerCase(), k = lib.tab;
+    var xs = (d[k] || []).filter(function (x) { return lbxHit(x, q); });
+    if (!xs.length) return '<p class="skp-none">' + (!lib.d ? 'Loading…' : q ? 'Nothing matches.' : 'Nothing here yet.') + '</p>';
+    if (k === 'worlds') return '<div class="lbx-grid">' + xs.map(function (x) {
+      return '<figure class="lbx-world"><span' + (x.pic ? ' style="background-image:url(\'' + esc(x.pic) + '\')"' : '') + '></span><figcaption><b>' + esc(x.name) + '</b><p>' + esc(x.text || '') + '</p></figcaption></figure>';
+    }).join('') + '</div>';
+    var head = k === 'characters' ? ['Character', 'What it is', 'Movements'] : ['Prop', 'Tags', ''];
+    return '<div class="lbx-list lbx-' + k + '"><div class="lbx-row lbx-th"><span>' + head[0] + '</span><span>' + head[1] + '</span>' + (head[2] ? '<span>' + head[2] + '</span>' : '') + '</div>' + xs.map(function (x) {
+      return '<div class="lbx-row"><b>' + esc(x.name) + '</b>' + (k === 'characters' ? '<span>' + esc(x.text || '') + '</span><span class="lbx-dim">' + esc(lbxTags(x)) + '</span>' : '<span>' + esc(lbxTags(x) || (x.textures ? 'Textures only' : '')) + '</span>') + '</div>';
+    }).join('') + '</div>';
+  }
+  window.studioLibFind = function (v) { lib.q = v; var e = document.getElementById('lbx-body'); if (e) e.innerHTML = lbxBody(); };
+  function clipsView() {
+    if (!clips.d || Date.now() - clips.at > 15000) clipsLoad();
+    var d = clips.d || { clips: [], busy: [], last: '' }, f = clips.f;
+    var inp = function (k, label, ph, cls) { return '<label class="lbx-fld ' + cls + '"><span>' + label + '</span><input id="lbx-' + k + '" placeholder="' + ph + '" value="' + esc(f[k]) + '" autocomplete="off" spellcheck="false" oninput="studioClipSet(\'' + k + '\', this.value)" onkeydown="if(event.key===\'Enter\')studioClipGet()"></label>'; };
+    var rows = d.clips.map(function (c) {
+      return '<div class="lbx-row"><b>' + esc(c.title) + '</b><span>' + esc([c.by, c.seconds ? Math.round(c.seconds) + ' s' : '', c.mb + ' MB'].filter(Boolean).join(' · ')) + '</span><button type="button" class="skp-btn" onclick="studioClipCopy(' + J(c.path) + ');toast(\'Path copied.\')">Copy path</button></div>';
+    }).join('');
+    return '<section class="lbx-form"><h2>Download a clip</h2><div class="lbx-flds">' + inp('url', 'Video link', 'YouTube, Vimeo, X or TikTok', 'lbx-url') + inp('start', 'From', '1:20', 'lbx-t') + inp('end', 'To', '1:45', 'lbx-t') +
+      '<button type="button" class="skp-new" onclick="studioClipGet()">Download clip</button></div>' +
+      (clips.msg || d.last ? '<p class="lbx-err" role="alert">' + esc(clips.msg || d.last) + '</p>' : '') +
+      (d.busy.length ? '<p class="lbx-hint">Downloading ' + d.busy.length + ' clip' + (d.busy.length > 1 ? 's' : '') + '…</p>' : '') +
+      '<p class="lbx-hint">Leave From and To empty for the whole video. To use a clip in a Long video, add the clips folder under Your own clips. Publishing other people\'s footage is your call.</p></section>' +
+      '<section><h2 class="lbx-h">Your clips<span>' + d.clips.length + '</span><button type="button" class="skp-btn" onclick="send(\'/studio/clips/reveal\', {})">Show the folder</button></h2>' +
+      (rows ? '<div class="lbx-list lbx-clips">' + rows + '</div>' : '<p class="skp-none">' + (clips.d ? 'No clips yet. Paste a link above to save your first one.' : 'Loading…') + '</p>') + '</section>';
+  }
   window.studioLibraryView = function () {
     if (!lib.d || Date.now() - lib.at > 15000) libLoad();
-    var d = lib.d || { worlds: [], characters: [], props: [] };
-    var TABS = [['worlds', 'Worlds', 'Places built once in detail. A script set in one of these uses it as it is.'],
-      ['characters', 'Characters', 'People and figures. Ask for any movement by name and it is fetched.'],
-      ['props', 'Props', 'Free models fetched the first time a world needs one, then kept.']];
+    var d = lib.d || {};
+    var TABS = [['worlds', 'Worlds', 'Places built once in detail. A script set in one of these uses it as it is.', 'Search worlds'],
+      ['characters', 'Characters', 'People and figures a 3D video can cast. Ask for any movement by name and it is fetched.', 'Search characters'],
+      ['props', 'Props', 'Free models, fetched the first time a world needs one and then kept.', 'Search props'],
+      ['clips', 'Clip downloader', 'Cut a moment out of any video by its link.', '']];
     var cur = TABS.filter(function (t) { return t[0] === lib.tab; })[0] || TABS[0];
-    var tabs = TABS.map(function (t) { return '<button class="' + (t[0] === cur[0] ? 'on' : '') + '" onclick="studioLibTab(\'' + t[0] + '\')">' + t[1] + ' <i>' + d[t[0]].length + '</i></button>'; }).join('');
-    var cards = d[cur[0]].map(function (x) {
-      var foot = x.moves ? x.moves.join(' · ') + (x.outfit ? ' · any outfit colour' : '') : x.textures ? 'textures only' : '';
-      return '<div class="lb-card"><div class="lb-pic"' + (x.pic ? ' style="background-image:url(\'' + esc(x.pic) + '\')"' : '') + '>' + (x.pic ? '' : '<span>' + esc((x.name || '?').slice(0, 1).toUpperCase()) + '</span>') + '</div>' +
-        '<b>' + esc(x.name) + '</b><p>' + esc(x.text || '') + '</p>' + (foot ? '<em>' + esc(foot) + '</em>' : '') + '</div>';
+    var tabs = TABS.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === cur[0]) + '" class="' + (t[0] === cur[0] ? 'on' : '') + '" onclick="studioLibTab(\'' + t[0] + '\')">' + t[1] + '<span>' + (d[t[0]] ? d[t[0]].length : '') + '</span></button>'; }).join('');
+    return '<div class="pgc skp lbx"><div class="skp-head"><div><h1>Library</h1><p>Everything your videos can reuse. Each thing is made or fetched once, then kept for every later video.</p></div></div>' +
+      '<div class="skp-tabs" role="tablist">' + tabs + '</div><p class="skp-lede">' + cur[2] + '</p>' +
+      (cur[0] === 'clips' ? clipsView() : '<input class="skp-find" id="lbx-find" type="search" placeholder="' + cur[3] + '" aria-label="' + cur[3] + '" value="' + esc(lib.q || '') + '" oninput="studioLibFind(this.value)"><div id="lbx-body">' + lbxBody() + '</div>') + '</div>';
+  };
+
+  // ---- Skills: the app's own skills and the craft library, above the user's own (home.html vSkills calls this)
+  var sk = { d: null, at: 0, q: '', open: {} };
+  function skLoad() { sk.at = Date.now(); get('/studio/skills').then(function (d) { sk.d = d; redraw(); }).catch(function () {}); }
+  function skBody() {
+    var d = sk.d || { own: [], craft: [] }, q = sk.q.trim().toLowerCase();
+    var hit = function (x) { return !q || (x.name + ' ' + x.desc + ' ' + (x.repo || '') + ' ' + (x.plugin || '')).toLowerCase().indexOf(q) >= 0; };
+    var row = function (x, tag) { return '<div class="sk-row"><code title="' + esc(x.name) + '">/' + esc(x.name) + '</code><p>' + esc(x.desc || 'No description.') + '</p><em>' + esc(tag) +
+      ' <button class="hlink" style="font-size:11.5px" onclick="studioSkillShow(' + J(x.path) + ')">Show</button></em></div>'; };
+    var own = d.own.filter(hit);
+    var by = {}, order = [];
+    d.craft.filter(hit).forEach(function (x) { if (!by[x.repo]) { by[x.repo] = []; order.push(x.repo); } by[x.repo].push(x); });
+    var all = {}; d.craft.forEach(function (x) { all[x.repo] = 1; });
+    var craft = order.map(function (r) {
+      var xs = by[r], open = sk.open[r] || (q && order.length <= 6);
+      return '<button class="sk-proj" aria-expanded="' + !!open + '" onclick="studioSkillProj(' + J(r) + ')"><s>' + (open ? '▾' : '▸') + '</s><b>' + esc(r) + '</b><i>' + xs.length + '</i><u>' + esc(xs[0].license && xs[0].license !== 'none' ? xs[0].license : 'no licence') + '</u></button>' +
+        (open ? '<div class="sk-in">' + xs.map(function (x) { return row(x, ''); }).join('') + '</div>' : '');
     }).join('');
-    return '<div class="pgc"><div class="ph"><h1>Library</h1><p>Everything a 3D video can reuse. A new place is built once, then kept here for every later video.</p></div>' +
-      '<div class="lb-tabs">' + tabs + '</div><p class="lb-note">' + cur[2] + '</p>' +
-      '<div class="lb-grid lb-' + cur[0] + '">' + (cards || '<div class="none">' + (lib.d ? 'Nothing here yet.' : 'Loading…') + '</div>') + '</div></div>';
+    return '<div class="sk-sec"><div class="sk-h"><b>Framewise</b><i>' + own.length + '</i><span>The steps this app follows to make a video.</span></div>' +
+      (own.map(function (x) { return row(x, x.plugin); }).join('') || '<div class="sk-none">' + (sk.d ? 'Nothing matches.' : 'Loading…') + '</div>') + '</div>' +
+      '<div class="sk-sec"><div class="sk-h"><b>Craft library</b><i>' + d.craft.filter(hit).length + ' in ' + order.length + (q ? ' of ' + Object.keys(all).length : '') + ' projects</i><span>Installed for reference. Each scene is given the ones that fit it.</span></div>' +
+      (craft || '<div class="sk-none">' + (sk.d ? (d.craft.length ? 'Nothing matches.' : 'Not installed yet. Settings, Downloads, Craft library.') : 'Loading…') + '</div>') + '</div>';
+  }
+  function skPaint() { var e = document.getElementById('sk-body'); if (e) e.innerHTML = skBody(); }
+  window.studioSkillFind = function (v) { sk.q = v; skPaint(); };
+  window.studioSkillProj = function (r) { sk.open[r] = !sk.open[r]; skPaint(); };
+  window.studioSkillShow = function (p) { send('/studio/skills/reveal', { path: p }); };
+  window.studioSkillsView = function (yours) {
+    if (!sk.d || Date.now() - sk.at > 60000) skLoad();
+    return '<div class="sk-top"><input class="sk-search" type="search" placeholder="Search skills" aria-label="Search skills" value="' + esc(sk.q) + '" oninput="studioSkillFind(this.value)"></div>' +
+      '<div id="sk-body" style="display:flex;flex-direction:column;gap:16px">' + skBody() + '</div>' +
+      '<div class="sk-yours-h"><b>Yours</b><i>' + (yours || 0) + '</i></div>';
+  };
+
+  // ---- the Skills page itself (home.html vSkills hands it your skills' rows): three tabs, one list each.
+  // Yours: the skills you made, with their actions. Built in: what this app runs, by what it is for, in plain words.
+  // Craft library: the open-source skills kept for reference, by project.
+  var PLAIN = {
+    'start': ['Edit my video', 'The whole edit in order: a few questions, the cut, then the styled video.', 0],
+    'animated-video': ['Animated video', 'Makes a fully animated video from a prompt, or one like a video you paste.', 0],
+    'long-video': ['Long video', 'Makes a 2 to 10 minute documentary-style video from one prompt.', 0],
+    'ugc-ad': ['UGC ad', 'Makes UGC-style ads that open on different hooks, so you can test them.', 0],
+    'stream-clips': ['Clip a stream', 'Finds the best moments of a stream and makes shorts of them.', 0],
+    'clips': ['Clip a long video', 'Turns a podcast or long video into short vertical clips.', 0],
+    'product-video': ['Product video', 'Makes a launch, demo or ad video from a website.', 0],
+    'broll-reel': ['Copy a reel', 'Rebuilds a reel you like, cut for cut, from your own b-roll.', 0],
+    'trial-reels': ['Trial reels', 'Makes Instagram Trial Reel versions of a reel you already made.', 0],
+    'cut': ['Cut', 'Removes retakes, false starts and dead air from your footage.', 1],
+    'style-edit': ['Styled edit', 'Turns an approved cut into the finished video in the style you picked.', 1],
+    'research': ['Research', 'Researches a topic, with sources, before anything is written.', 1],
+    'creator-teardown': ['Creator breakdown', 'Studies a creator\'s videos and measures how they are made.', 1],
+    'motion': ['Motion graphics', 'Builds an animated clip for each beat of an edit.', 1],
+    'motion-design': ['Motion design rules', 'The animation principles every motion clip follows.', 1],
+    'overlays': ['Overlays', 'Changes one visual of a finished edit without redoing the rest.', 1],
+    'logo-pack': ['Logos', 'Fetches a clean logo for every company, app or tool you name.', 1],
+    'brand': ['Brand kit', 'Applies your colours, fonts and logo to every video.', 1],
+    'subtitles': ['Subtitles', 'Makes subtitle files for a finished video in other languages.', 1],
+    'post': ['Post', 'Posts a finished video to your social accounts, now or at a set time.', 2],
+    'viewer-test': ['Viewer test', 'Tests which thumbnail and title would be clicked.', 2],
+    'taste': ['Taste', 'Remembers how you like your videos edited.', 3],
+    'skill-improver': ['Learn from feedback', 'Turns your notes on a finished video into lasting rules for its style.', 3],
+    'skill-maker': ['Make a skill', 'Helps you write your own editing skill.', 3],
+    'setup': ['Setup', 'Installs and checks everything the editor needs.', 4],
+    'update': ['Update', 'Updates the editor to its newest version.', 4],
+    'improve': ['Improve the editor', 'Turns corrections into lasting fixes for the editor itself.', 4]
+  };
+  var GROUPS = ['Make a video', 'Editing steps', 'Publish', 'Learn your taste', 'Upkeep'];
+  var skp = { tab: null, open: {} };
+  function first(s) { s = String(s || '').replace(/\s+/g, ' ').trim(); var i = s.search(/\. /); s = i > 20 ? s.slice(0, i + 1) : s; return s.length > 150 ? s.slice(0, 147).replace(/\s+\S*$/, '') + '…' : s; }
+  function whole(s) { s = String(s || '').trim(); return /[.!?…]$/.test(s) ? s : s.replace(/\s+\S*$/, '') + '…'; }
+  function craftList() { var seen = {}; return ((sk.d || {}).craft || []).filter(function (x) { var k = x.repo + '|' + x.name; if (seen[k]) return false; seen[k] = 1; return true; }); }
+  function title(n) { n = String(n).replace(/[-_:]+/g, ' '); return n.charAt(0).toUpperCase() + n.slice(1); }
+  function skpRow(key, name, desc, full, cmd, path) {
+    var open = !!skp.open[key];
+    return '<div class="skp-row' + (open ? ' open' : '') + '"><button type="button" class="skp-main" aria-expanded="' + open + '" onclick="studioSkpOpen(' + J(key) + ')"><b>' + esc(name) + '</b><span>' + esc(desc) + '</span></button>' +
+      '<code>/' + esc(cmd) + '</code><button type="button" class="skp-btn" onclick="studioSkillShow(' + J(path) + ')">Show file</button>' +
+      (open ? '<p class="skp-full">' + esc(whole(full || desc)) + '</p>' : '') + '</div>';
+  }
+  function skpBuilt(q) {
+    var d = sk.d || { own: [] }, hit = function (x, p) { return !q || (x.name + ' ' + x.desc + ' ' + p[0] + ' ' + p[1]).toLowerCase().indexOf(q) >= 0; };
+    var by = GROUPS.map(function () { return []; });
+    d.own.forEach(function (x) { var p = PLAIN[x.name] || [title(x.name), first(x.desc), 1]; if (hit(x, p)) by[p[2]].push([x, p]); });
+    var ord = Object.keys(PLAIN), at = function (r) { var i = ord.indexOf(r[0].name); return i < 0 ? 999 : i; }; by.forEach(function (xs) { xs.sort(function (a, b) { return at(a) - at(b); }); });
+    var out = by.map(function (xs, i) { return xs.length ? '<section class="skp-grp"><h2>' + GROUPS[i] + '<span>' + xs.length + '</span></h2><div class="skp-list">' + xs.map(function (r) { return skpRow('b:' + r[0].name, r[1][0], r[1][1], r[0].desc, r[0].name, r[0].path); }).join('') + '</div></section>' : ''; }).join('');
+    return out || '<p class="skp-none">' + (sk.d ? 'No built-in skill matches.' : 'Loading…') + '</p>';
+  }
+  function skpCraft(q) {
+    var d = { craft: craftList() }, by = {}, order = [];
+    d.craft.forEach(function (x) { if (q && (x.name + ' ' + x.desc + ' ' + x.repo).toLowerCase().indexOf(q) < 0) return; if (!by[x.repo]) { by[x.repo] = []; order.push(x.repo); } by[x.repo].push(x); });
+    if (!order.length) return '<p class="skp-none">' + (!sk.d ? 'Loading…' : d.craft.length ? 'No craft skill matches.' : 'The craft library is not installed yet. It downloads from Settings.') + '</p>';
+    return '<p class="skp-lede">Open-source video skills kept on this Mac for reference. Each scene of a video is given the ones that fit it. Nothing in them is run.</p><div class="skp-list">' + order.map(function (r) {
+      var xs = by[r], open = !!skp.open['p:' + r] || (q && order.length <= 6), lic = xs[0].license && !/^(none|noassertion|other)$/i.test(xs[0].license) ? xs[0].license : 'No licence stated';
+      return '<div class="skp-proj' + (open ? ' open' : '') + '"><button type="button" class="skp-main" aria-expanded="' + open + '" onclick="studioSkpOpen(' + J('p:' + r) + ')"><b>' + esc(r) + '</b><span>' + xs.length + ' skill' + (xs.length > 1 ? 's' : '') + ' · ' + esc(lic) + '</span></button>' +
+        (open ? '<div class="skp-in">' + xs.map(function (x) { return skpRow('c:' + x.path, title(x.name), first(x.desc), x.desc, x.name, x.path); }).join('') + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function skpBody() { var q = sk.q.trim().toLowerCase(); return skp.tab === 'built' ? skpBuilt(q) : skpCraft(q); }
+  window.studioSkpOpen = function (k) { skp.open[k] = !skp.open[k]; var e = document.getElementById('skp-body'); if (e) e.innerHTML = skpBody(); };
+  window.studioSkpTab = function (t) { skp.tab = t; render(); };
+  window.studioSkpFind = function (v) { sk.q = v; var e = document.getElementById('skp-body'); if (e) e.innerHTML = skpBody(); };
+  window.studioSkillsPage = function (make, yours, n) {
+    if (!sk.d || Date.now() - sk.at > 60000) skLoad();
+    if (!skp.tab) skp.tab = n ? 'yours' : 'built';
+    var d = sk.d || { own: [], craft: [] }, tabs = [['yours', 'Yours', n], ['built', 'Built in', d.own.length], ['craft', 'Craft library', craftList().length]];
+    var body = skp.tab === 'yours' ? '<div class="skp-yours">' + make + yours + '</div>'
+      : '<input class="skp-find" id="skp-find" type="search" placeholder="' + (skp.tab === 'built' ? 'Search built-in skills' : 'Search the craft library') + '" aria-label="Search skills" value="' + esc(sk.q) + '" oninput="studioSkpFind(this.value)"><div id="skp-body">' + skpBody() + '</div>';
+    return '<div class="pgc skp"><div class="skp-head"><div><h1>Skills</h1><p>A skill is a set of steps Claude follows to make or change a video. A style can use one of yours for its edit.</p></div>' +
+      '<button type="button" class="skp-new" onclick="studioSkpTab(\'yours\');newSkill()">New skill</button></div>' +
+      '<div class="skp-tabs" role="tablist">' + tabs.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (skp.tab === x[0]) + '" class="' + (skp.tab === x[0] ? 'on' : '') + '" onclick="studioSkpTab(' + J(x[0]) + ')">' + x[1] + '<span>' + (sk.d || x[0] === 'yours' ? x[2] : '') + '</span></button>'; }).join('') + '</div>' + body + '</div>';
+  };
+
+  // ---- Brand with no kit yet (home.html vBrand hands it the job line and the editor): the form that makes one is the
+  // page, not a button that reveals it; bringing your own file is the second, smaller choice
+  window.studioBrandEmpty = function (job, ed, run) {
+    var pics = bk.pics || [], head = '<div class="skp-head"><div><h1>Brand</h1><p>Your colours, fonts, logo and voice, kept in one place. Once it is set, every video uses it.</p></div></div>' +
+      '<input type="file" id="bk-pick" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onchange="bkFile(this.files[0]);this.value=\'\'">';
+    if (bk.edit) return '<div class="pgc skp brx">' + head + job + '<div class="brx-ed">' + ed + '</div></div>';
+    var fld = function (label, hint, control) { return '<div class="brx-f"><label>' + label + '</label><div>' + control + (hint ? '<p>' + hint + '</p>' : '') + '</div></div>'; };
+    return '<div class="pgc skp brx" ondragover="event.preventDefault()" ondrop="bkDrop(event)">' + head + job +
+      '<section class="brx-card"><h2>Make one with Claude</h2><p class="brx-lede">Give any of these. Claude reads them and writes a draft for you to check before anything is saved.</p>' +
+      fld('Website', '', '<input id="bk-url" class="brx-in" placeholder="example.com" autocomplete="off" spellcheck="false" value="' + esc(bk.url || '') + '" oninput="bk.url=this.value">') +
+      fld('About the brand', 'What you make, who it is for, how it should sound.', '<textarea id="bk-about" class="brx-in" rows="3" oninput="bk.about=this.value">' + esc(bk.about || '') + '</textarea>') +
+      fld('Pictures', pics.length ? esc(pics.map(function (x) { return x.name; }).join(', ')) : 'Logos, screenshots or posts. Up to 6.', '<button type="button" class="skp-btn brx-btn" onclick="document.getElementById(\'bk-img\').click()">' + (pics.length ? 'Change pictures' : 'Add pictures') + '</button><input type="file" id="bk-img" accept="image/*" multiple hidden onchange="bkPics(this.files)">') +
+      '<div class="brx-act"><button type="button" class="skp-new" ' + (run || !BK.claude ? 'disabled' : '') + ' onclick="bkClaude()">' + (run ? 'Making your brand kit…' : 'Make my brand kit') + '</button>' +
+      '<span>' + (BK.claude ? 'Takes a minute or two.' : 'Sign in to Claude in Settings first.') + '</span></div></section>' +
+      '<section class="brx-own"><div><h2>Already have a brand file?</h2><p>A text file that lists your colours, fonts, logo and voice. Drop it anywhere on this page, or:</p></div>' +
+      '<div class="brx-btns"><button type="button" class="skp-btn brx-btn" onclick="document.getElementById(\'bk-pick\').click()">Import a file</button>' +
+      '<button type="button" class="skp-btn brx-btn" onclick="bk.edit=true;bk.text=\'\';render()">Paste text</button>' +
+      '<a class="skp-btn brx-btn" href="/brand/template" download="BRAND.md">Download a template</a></div></section></div>';
   };
 
   // ---- the Claude account that does the editing (Settings)
@@ -163,7 +374,7 @@
   // ---- the bell: what needs you, quietly. Claude's question opens from here, never over the whole window.
   var bell = { open: false, last: '', seen: {} };
   try { bell.seen = JSON.parse(localStorage.getItem('fw-seen') || '{}'); } catch (e) {}
-  function asking() { var a = document.getElementById('askq'); return !!(a && a.classList.contains('on')); }
+  function asking() { var a = document.getElementById('askq'); return !!(a && (a.classList.contains('on') || a.querySelector('.aq-opt, #asko'))); }   // a question the video's own page also has is drawn but not opened: it still counts
   function items() {
     var out = [];
     if (asking()) out.push({ id: 'ask', kind: 'ask', t: 'A question about your video', s: 'Answer it to carry on', js: "studioAsk()" });
@@ -172,14 +383,14 @@
     try {
       (L && L.videos || []).forEach(function (v) {
         var ph = vPh(v), words = { cut: 'The cut is ready to check', approve: 'The preview is ready to approve', edit: 'The edit is ready to watch' }[ph];
-        if (words) out.push({ id: v.dir + '|' + ph, kind: 'turn', t: v.name, s: words, js: 'studioBell(false);openVideo(' + JSON.stringify(v.dir).replace(/"/g, '&quot;') + ')' });
+        if (words) out.push({ id: v.dir + '|' + ph, kind: 'turn', t: v.name, s: words, js: 'studioBell(false);openVideo(' + esc(JSON.stringify(v.dir)) + ')' });
       });
       var ji = jobInfo();
       if (ji) out.push({ id: 'job', kind: 'job', t: ji.label, s: ji.text, js: 'studioBell(false);' + ji.go });
     } catch (e) {}
     return out;
   }
-  window.studioAsk = function () { document.body.classList.add('fw-ask'); studioBell(false); };
+  window.studioAsk = function () { document.body.classList.add('fw-ask'); if (window.askOpen) window.askOpen(); studioBell(false); };
   window.studioBell = function (on) {
     bell.open = on === undefined ? !bell.open : !!on;
     if (bell.open) { items().forEach(function (i) { bell.seen[i.id] = 1; }); try { localStorage.setItem('fw-seen', JSON.stringify(bell.seen)); } catch (e) {} }
@@ -243,6 +454,79 @@
       '<div class="fw-int-foot">' + pill + '<button class="' + (m.ready || open ? 'b2' : 'b1') + ' s" onclick="studioConn(\'modal\', ' + (!open) + ')">' + (open ? 'Done' : m.ready ? 'Manage' : 'Connect') + '</button></div>' +
       (open ? '<div class="fw-int-body">' + stModal() + '</div>' : '') + '</div>';
   }
+  // the Studio voice: a voice model that runs on this computer, installed with one click
+  var pocket = { d: null, at: 0 };
+  function pocketLoad() { pocket.at = Date.now(); get('/studio/pocket').then(function (d) { var was = JSON.stringify(pocket.d); pocket.d = d; if (was !== JSON.stringify(d)) { if (d.ready && typeof VO !== 'undefined') VO = null; redraw(); } if (d.busy) setTimeout(pocketLoad, 4000); }).catch(function () {}); }
+  window.studioPocket = function () { pocket.d = { ready: false, busy: true }; redraw(); send('/studio/pocket', {}).then(function () { setTimeout(pocketLoad, 3000); }); };
+  window.studioMyVoice = function (f) {
+    if (!f) return;
+    pocket.up = true; pocket.msg = ''; redraw();
+    fetch('/studio/myvoice', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).then(function (r) { return r.json(); })
+      .then(function (r) { pocket.up = false; pocket.msg = r.ok ? '' : (r.msg || 'That did not save.'); if (typeof VO !== 'undefined') VO = null; pocketLoad(); redraw(); })
+      .catch(function () { pocket.up = false; pocket.msg = 'That did not save.'; redraw(); });
+  };
+  function pocketConn() {
+    if (!pocket.d || Date.now() - pocket.at > 30000) pocketLoad();
+    var d = pocket.d || {};
+    var pill = d.ready ? '<span class="fw-pill ok">Installed</span>' : d.busy ? '<span class="fw-pill">Installing…</span>' : '<span class="fw-pill">Not installed</span>';
+    var mine = !d.ready ? '' : '<div class="fw-int-body"><div class="fw-mine"><div><b>Your own voice</b><span>' +
+      (pocket.msg ? esc(pocket.msg) : d.mine ? (d.hf ? 'Saved. Pick "My voice" under Studio when you make a video.' : 'Sample saved. One step left: connect Hugging Face below (free).')
+        : 'Add 10 to 30 seconds of yourself speaking clearly, and the narrator speaks in your voice. It stays on this computer.') + '</span></div>' +
+      '<label class="b2 s" style="cursor:pointer">' + (pocket.up ? 'Saving…' : d.mine ? 'Replace' : 'Add a recording') + '<input type="file" accept="audio/*,video/*" style="display:none" onchange="studioMyVoice(this.files[0])"></label></div></div>';
+    return '<div class="fw-int' + (d.ready ? ' is-on open' : '') + '"><div class="fw-int-top"><span class="fw-int-logo"><b>S</b></span>' +
+      '<div class="fw-int-tx"><b>Studio voice</b><span>21 natural narrators that run on this computer: free, offline, nothing sent anywhere. About 1 GB, once.</span></div></div>' +
+      '<div class="fw-int-foot">' + pill + (d.ready || d.busy ? '' : '<button class="b1 s" onclick="studioPocket()">Install</button>') + '</div>' + mine + '</div>';
+  }
+  // the wider craft library: open-source video skills the builders learn from, fetched onto this computer
+  var craftx = { d: null, at: 0 };
+  function craftxLoad() { craftx.at = Date.now(); get('/studio/craftx').then(function (d) { var was = JSON.stringify(craftx.d); craftx.d = d; if (was !== JSON.stringify(d)) redraw(); if (d.busy) setTimeout(craftxLoad, 5000); }).catch(function () {}); }
+  window.studioCraftx = function () { craftx.d = Object.assign({}, craftx.d, { busy: true }); redraw(); send('/studio/craftx', {}).then(function () { setTimeout(craftxLoad, 4000); }); };
+  function craftxConn() {
+    if (!craftx.d || Date.now() - craftx.at > 30000) craftxLoad();
+    var d = craftx.d || {};
+    var pill = d.busy ? '<span class="fw-pill">Fetching… ' + (d.projects || 0) + '</span>' : d.ready ? '<span class="fw-pill ok">' + d.projects + ' projects</span>' : '<span class="fw-pill">Not fetched</span>';
+    return '<div class="fw-int' + (d.ready ? ' is-on' : '') + '"><div class="fw-int-top"><span class="fw-int-logo"><b>C</b></span>' +
+      '<div class="fw-int-tx"><b>Craft library</b><span>Open-source video skills (motion, editing, story, Shorts) fetched from their authors for Framewise to learn from. Kept on this computer; for your team only.</span></div></div>' +
+      '<div class="fw-int-foot">' + pill + (d.busy ? '' : '<button class="' + (d.ready ? 'b2' : 'b1') + ' s" onclick="studioCraftx()">' + (d.ready ? 'Refresh' : 'Fetch') + '</button>') + '</div></div>';
+  }
+  // one setup for every download (voices, models, the 3D kit, sounds, the craft library): Home says when something is
+  // missing, Settings > Storage lists each pack; everything lands in the one editor folder
+  var res = { d: null, at: 0 };
+  function gb(mb) { return mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb + ' MB'; }
+  // first run sets itself up: once per computer the editor's own setup starts by itself (the same as pressing Start setup,
+  // which also starts these downloads); on a computer already set up, missing downloads start by themselves once
+  function once(k) { try { if (localStorage.getItem(k)) return false; localStorage.setItem(k, '1'); return true; } catch (e) { return false; } }
+  function autoSetup(d) {
+    try {
+      var st = (typeof S !== 'undefined' && S) || {}, gs = st.getting_started || null, jobs = st.jobs || [];
+      var hasJob = jobs.some(function (j) { return j.type === 'setup'; });
+      if (gs && !gs.setup && !hasJob && !d.base) { if (once('fw-auto-setup')) send('/job', { type: 'setup' }).then(function () { setTimeout(resLoad, 2000); }); return; }
+      if (d.base && !d.ready && !d.busy && (d.packs || []).length && once('fw-auto-res')) window.studioSetup();
+    } catch (e) {}
+  }
+  function resLoad() { res.at = Date.now(); get('/studio/resources').then(function (d) { var was = JSON.stringify(res.d); res.d = d; autoSetup(d); if (was !== JSON.stringify(d)) redraw(); if (d.busy) setTimeout(resLoad, 4000); }).catch(function () {}); }
+  setTimeout(resLoad, 3500);
+  window.studioSetup = function (ids) { if (res.d) res.d.busy = true; redraw(); send('/studio/resources', ids ? { ids: ids } : {}).then(function () { setTimeout(resLoad, 1500); }); };
+  function resNow(d) { var b = (d.packs || []).filter(function (p) { return p.busy; })[0]; return b ? 'Downloading: ' + b.name : 'Getting ready'; }
+  window.studioResLine = function () {
+    if (!res.d || Date.now() - res.at > 60000) resLoad();
+    var d = res.d; if (!d || d.ready || !(d.packs || []).length) return '';
+    if (d.busy) return '<button class="cf-wait" style="margin-top:10px" onclick="rgo(\'settings\')"><i></i>Setting up: ' + esc(resNow(d)) + '<span style="white-space:nowrap">' + gb(d.left_mb) + ' to go</span></button>';
+    return '<button class="cf-wait" style="margin-top:10px" onclick="studioSetup()">Setup is not finished: ' + gb(d.left_mb) + ' left to download<span style="white-space:nowrap">Launch setup</span></button>';
+  };
+  function resCard() {
+    if (!res.d || Date.now() - res.at > 30000) resLoad();
+    var d = res.d || { packs: [] };
+    var rows = (d.packs || []).map(function (p) {
+      var st = p.ready ? '<span class="fw-pill ok">On this computer</span>' : p.busy ? '<span class="fw-pill">Downloading…</span>' : p.waiting ? '<span class="fw-pill">Next</span>' :
+        p.error ? '<span class="fw-pill bad" title="' + esc(p.error) + '">Did not download</span>' : '<span class="fw-pill">Not downloaded</span>';
+      return '<div class="srow"><div><div>' + esc(p.name) + '</div><div class="t2" style="white-space:normal">' + esc(p.about) + ' · ' + gb(p.mb) + (p.error && !p.ready ? ' · ' + esc(p.error) : '') + '</div></div>' + st + '</div>';
+    }).join('');
+    var head = d.ready ? 'Everything is on this computer.' : d.busy ? esc(resNow(d)) + ', ' + gb(d.left_mb) + ' to go.' : gb(d.left_mb || 0) + ' not downloaded yet.';
+    return '<div class="scd"><div class="srow"><div><div>Tools and resources</div><div class="t2" style="white-space:normal">' + head + ' Each computer downloads its own copies from their publishers into one folder: ' +
+      esc(d.folder || '') + '. What came from where is in SOURCES.md there.</div></div>' +
+      (d.ready || d.busy ? '' : '<button class="b1 s" onclick="studioSetup()">Launch setup</button>') + '</div>' + rows + '</div>';
+  }
   window.studioSettingsView = function () {
     var by = {}; KEYS.concat(STUDIO_KEYS).forEach(function (k) { by[k.id] = k; });
     var pick = function (ids) { return ids.filter(function (i) { return by[i]; }).map(function (i) { return conn(by[i]); }).join(''); };
@@ -254,14 +538,15 @@
       },
       connections: function () {
         return '<div class="fw-sec-h"><h2>Connections</h2><p>Optional services that make videos better. Each is your own account with that service; keys stay on this computer.</p></div>' +
-          group('Voice', 'The narrator', pick(['elevenlabs'])) +
+          group('Voice', 'The narrator', pocketConn() + pick(['huggingface', 'elevenlabs'])) +
           group('Footage and pictures', 'For long videos', pick(['pixabay', 'pexels'])) +
-          group('AI video', 'Generated shots, charged by each service', pick(['gemini', 'runway', 'higgsfield'])) +
-          group('Rendering', 'Where the video is made', modalConn());
+          group('AI video', 'Generated shots, charged by each service', pick(['muapi', 'gemini', 'runway', 'higgsfield'])) +
+          group('Rendering', 'Where the video is made', modalConn()) +
+          group('Craft', 'What the builders learn from', craftxConn());
       },
       publishing: function () { return '<div class="fw-sec-h"><h2>Publishing</h2><p>Post finished videos to your social accounts.</p></div>' + stPost(); },
       storage: function () {
-        return '<div class="fw-sec-h"><h2>Storage</h2><p>Where your videos live, and what Framewise may look through.</p></div>' + stFolder() +
+        return '<div class="fw-sec-h"><h2>Storage</h2><p>Where your videos live, what Framewise downloaded, and what it may look through.</p></div>' + stFolder() + resCard() +
           '<div class="scd"><label class="srow" style="cursor:pointer"><div><div>Recent clips</div><div class="t2">Show clips from Movies, Desktop and Downloads when you start a video</div></div><input type="checkbox" class="st-check" ' + (R && R.scan_home ? 'checked' : '') + ' onchange="scanHome(this.checked)"></label></div>';
       },
       appearance: function () { return '<div class="fw-sec-h"><h2>Appearance</h2><p>The look of the app and the keys the editor uses.</p></div>' + stLook() + stKeys(); },
@@ -272,8 +557,318 @@
       }
     };
     var cur = body[set.tab] ? set.tab : 'account';
-    return '<div class="pgc fw-set"><div class="ph"><h1>Settings</h1></div><div class="fw-set-grid"><nav class="fw-set-nav">' +
-      TABS.map(function (t) { return '<button class="' + (t[0] === cur ? 'on' : '') + '" onclick="studioSet(\'' + t[0] + '\')">' + ic(t[2], 18) + '<span>' + t[1] + '</span></button>'; }).join('') +
-      '</nav><div class="fw-set-body">' + body[cur]() + '</div></div></div>';
+    // the same heading and tabs as Skills and Library; the tab names the section, so its own heading is only its one line
+    return '<div class="pgc skp fw-set stg"><div class="skp-head"><div><h1>Settings</h1></div></div><div class="skp-tabs" role="tablist">' +
+      TABS.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === cur) + '" class="' + (t[0] === cur ? 'on' : '') + '" onclick="studioSet(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') +
+      '</div><div class="fw-set-body">' + body[cur]() + '</div></div>';
   };
+  // ---- the thumbnail and title test: a panel at the side of the window for one video. It starts the test (a job for
+  // the video's own Claude, the viewer-test skill), follows it, and shows every option's share once it is counted.
+  var vt = { dir: null, name: '', d: null, timer: null, starting: false };
+  function vtEsc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function vtLoad() {
+    if (!vt.dir) return;
+    get('/studio/test?dir=' + encodeURIComponent(vt.dir)).then(function (d) {
+      vt.d = d; vtDraw();
+      clearTimeout(vt.timer);
+      if (d.running) vt.timer = setTimeout(vtLoad, 3000);
+    }).catch(function () { vt.d = { failed: 'The test could not be read.' }; vtDraw(); });
+  }
+  function vtBar(share, lead) { return '<span class="vt-bar"><i style="width:' + Math.max(2, share) + '%"' + (lead ? ' class="lead"' : '') + '></i></span>'; }
+  function vtDraw() {
+    var el = document.getElementById('fw-vt');
+    if (!vt.dir) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('aside'); el.id = 'fw-vt'; document.body.appendChild(el); }
+    var d = vt.d || {}, r = d.result, body;
+    var run = '<button class="b1 s" onclick="studioTestRun()"' + (d.running || vt.starting ? ' disabled' : '') + '>' + (r ? 'Test again' : 'Run the test') + '</button>';
+    if (d.running || vt.starting) {
+      body = '<div class="vt-wait"><i></i><div><b>' + vtEsc(d.step || 'Starting the test') + '</b><span>Fifty simulated viewers look at the thumbnails at phone size and pick. A few minutes. You can close this panel; the bell tells you when it is done.</span></div></div>';
+    } else if (r) {
+      var th = (r.thumbs || []).map(function (t, i) {
+        return '<div class="vt-th"><img src="/studio/test/img?dir=' + encodeURIComponent(vt.dir) + '&name=' + encodeURIComponent(t.name) + '&v=' + r.at + '" alt="">' +
+          '<div class="vt-row"><b>' + t.share + '%</b>' + vtBar(t.share, i === 0 && r.thumb_verdict !== 'too close to call') + '<em>' + t.votes + ' of ' + r.viewers + '</em></div>' +
+          ((t.why || []).length ? '<ul>' + t.why.slice(0, 3).map(function (w) { return '<li>' + vtEsc(w) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+      }).join('');
+      var ti = (r.titles || []).map(function (t, i) {
+        return '<div class="vt-ti"><span>' + vtEsc(t.name) + '</span><div class="vt-row"><b>' + t.share + '%</b>' + vtBar(t.share, i === 0 && r.title_verdict !== 'too close to call') + '<em>' + t.votes + ' of ' + r.viewers + '</em></div></div>';
+      }).join('');
+      body = (th ? '<div class="vt-h"><span>Thumbnails</span><em>' + vtEsc(r.thumb_verdict || '') + '</em></div>' + th : '') +
+        (ti ? '<div class="vt-h"><span>Titles</span><em>' + vtEsc(r.title_verdict || '') + '</em></div>' + ti : '') +
+        '<p class="vt-note">' + vtEsc(r.note || '') + '</p>';
+    } else {
+      body = (d.failed ? '<p class="vt-fail">' + vtEsc(d.failed) + '</p>' : '') +
+        '<p class="vt-lede">Shows this video\'s thumbnails and titles to 50 simulated viewers and counts which each would tap. Every group sees them in a different order, so none wins by being first.</p>' +
+        '<p class="vt-note">Simulated viewers are a model\'s judgement of the real pictures, not click data. It uses your Claude plan for a few minutes.</p>';
+    }
+    el.innerHTML = '<div class="vt-top"><div><span class="vt-cap">Thumbnail and title test</span><b>' + vtEsc(vt.name) + '</b></div><button class="vt-x" aria-label="Close" onclick="studioTest(null)">&times;</button></div>' +
+      '<div class="vt-body">' + body + '</div><div class="vt-foot">' + run + '</div>';
+  }
+  window.studioTest = function (dir, name) {
+    clearTimeout(vt.timer);
+    vt.dir = dir || null; vt.name = name || ''; vt.d = null; vt.starting = false;
+    vtDraw();
+    if (dir) vtLoad();
+  };
+  window.studioTestRun = function () {
+    if (!vt.dir || vt.starting) return;
+    vt.starting = true; vtDraw();
+    send('/job', { type: 'viewertest', dir: vt.dir }).then(function (r) {
+      vt.starting = false;
+      if (r && r.msg && r.ok === false) { vt.d = { failed: r.msg }; vtDraw(); return; }
+      vt.d = { running: true, step: 'Starting the test', result: (vt.d || {}).result }; vtDraw();
+      vt.timer = setTimeout(vtLoad, 3000);
+    }).catch(function () { vt.starting = false; vt.d = { failed: 'The test did not start.' }; vtDraw(); });
+  };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && vt.dir) window.studioTest(null); });
+})();
+
+// ---- New video: its own screen (home.html vNew hands every format but Edit my clips to studioNewView).
+// A builder: the format as tabs, the form as labelled rows in sections, and a rail that says what will be made and
+// holds the one action. Under 980 px the rail is a bar at the foot. State and sending are home.html's own
+// (nv.prompt, makeAnimated() and so on): only the markup is new.
+(function () {
+  var st = { vopen: false };
+  var A = function (s) { return esc(s); };
+  function seg(label, opts, cur, set, small) {
+    return '<div class="nw-seg' + (small ? ' sm' : '') + '" role="radiogroup" aria-label="' + A(label) + '">' + opts.map(function (o) {
+      return '<button type="button" role="radio" aria-checked="' + (cur === o[0]) + '" class="' + (cur === o[0] ? 'on' : '') + '" onclick="' + set + J(o[0]) + ';render()">' + A(o[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function field(label, control, hint, opt) {
+    return '<div class="nw-f' + (opt && opt.wide ? ' nw-wide' : '') + '"><div class="nw-fl">' + A(label) + (opt && opt.optional ? '<em>Optional</em>' : '') + '</div><div class="nw-fc">' + control + (hint ? '<p class="nw-h">' + hint + '</p>' : '') + '</div></div>';
+  }
+  function check(kind, key, title, desc) {
+    return '<label class="nw-ck"><input type="checkbox"' + (nv[kind][key] ? ' checked' : '') + ' onchange="nv.' + kind + '.' + key + '=this.checked;render()"><span><b>' + A(title) + '</b><small>' + A(desc) + '</small></span></label>';
+  }
+  function radio(kind, key, val, title, desc) {
+    return '<label class="nw-ck"><input type="radio" name="nw-' + key + '"' + (nv[kind][key] === val ? ' checked' : '') + ' onchange="nv.' + kind + '.' + key + '=' + J(val) + ';render()"><span><b>' + A(title) + '</b><small>' + A(desc) + '</small></span></label>';
+  }
+  function input(kind, key, ph, ready, id) {
+    return '<input class="nw-in" id="' + (id || 'nw-' + key) + '" placeholder="' + A(ph) + '" value="' + A(nv[kind][key] || '') + '" oninput="nv.' + kind + '.' + key + '=this.value;studioNwSync()">';
+  }
+  function area(kind, key, ph, rows, ready, id, change) {
+    return '<textarea class="nw-ta" id="' + (id || 'nw-' + key) + '" rows="' + rows + '" placeholder="' + A(ph) + '" oninput="nv.' + kind + '.' + key + '=this.value;studioNwSync()"' + (change ? ' onchange="render()"' : '') + '>' + A(nv[kind][key] || '') + '</textarea>';
+  }
+  function sec(title, body, note) { return '<section class="nw-sec"><h2>' + A(title) + (note ? '<span>' + A(note) + '</span>' : '') + '</h2>' + body + '</section>'; }
+  var shapeSet = "nv.aspectSet=1;nv.aspect=";
+  var SHAPES = [['9:16', 'Tall 9:16'], ['16:9', 'Wide 16:9']];
+
+  // the voice actor: one line saying who speaks, and the list behind Change
+  var SRC = [['narrator', 'Natural', 'narrator'], ['edge', 'Microsoft', 'edge'], ['pocket', 'Studio', 'pocket'], ['kokoro', 'Offline', 'kokoro'], ['eleven', 'ElevenLabs', 'eleven']];
+  function voiceOf() {
+    if (typeof VO === 'undefined' || !VO || VO.loading || !nv.voice) return null;
+    var src = VO[nv.voice.engine] || { voices: [] }, v = (src.voices || []).filter(function (x) { return x.id === nv.voice.id; })[0];
+    var name = (SRC.filter(function (s) { return s[0] === nv.voice.engine; })[0] || [0, ''])[1];
+    return { name: v ? v.name : nv.voice.id, desc: [v && v.desc, name].filter(Boolean).join(' · '), preview: (v && v.preview) || '' };
+  }
+  function voice() {
+    voiceSec();                                   // home.html's own: loads the voices and picks the default one
+    if (!VO || VO.loading) return '<div class="nw-vo"><div class="nw-vo-cur"><div><span>Loading the voices…</span></div></div></div>';
+    var cur = voiceOf() || { name: 'None', desc: '', preview: '' }, tab = nv.vtab, V = nv.voice;
+    var head = '<div class="nw-vo-cur"><div><b>' + A(cur.name) + '</b><span>' + A(cur.desc) + '</span></div>' +
+      '<button type="button" class="nw-btn" onclick="pickVoice(' + J(V.engine) + ',' + J(V.id) + ',' + J(cur.preview) + ')">Play</button>' +
+      '<button type="button" class="nw-btn" aria-expanded="' + st.vopen + '" onclick="studioNwVoice()">' + (st.vopen ? 'Done' : 'Change') + '</button></div>';
+    if (!st.vopen) return '<div class="nw-vo">' + head + '</div>';
+    var tabs = SRC.filter(function (s) { return s[0] === 'kokoro' || s[0] === 'eleven' || (VO[s[0]] || {}).ready; });
+    var src = VO[tab] || { voices: [], ready: false }, list;
+    var chip = function (v) { return '<button type="button" class="' + (V.engine === tab && V.id === v.id ? 'on' : '') + '" onclick="pickVoice(' + J(tab) + ',' + J(v.id) + ',' + J(v.preview || '') + ')">' + A(v.name) + '</button>'; };
+    if (tab === 'eleven' && !src.ready) list = '<p class="nw-h">Voices from your own ElevenLabs account, paid to ElevenLabs. <button type="button" class="nw-link" onclick="rgo(\'settings\')">Connect it in Settings</button></p>';
+    else if (tab === 'eleven') list = src.voices.length ? '<div class="nw-seg sm">' + src.voices.map(chip).join('') + '</div>' : '<p class="nw-h">' + A(src.msg || 'No voices in your ElevenLabs account yet.') + '</p>';
+    else {
+      var by = {}, order = [];
+      (src.voices || []).forEach(function (v) { var g = v.desc || 'Voices'; if (!by[g]) { by[g] = []; order.push(g); } by[g].push(v); });
+      list = '<div class="nw-vo-list">' + order.map(function (g) { return '<span>' + A(g) + '</span><div class="nw-seg sm">' + by[g].map(chip).join('') + '</div>'; }).join('') + '</div>';
+    }
+    var hint = { narrator: 'Runs on this Mac: free, offline, nothing sent anywhere.', pocket: 'Runs on this Mac: free and offline.',
+      edge: 'Free Microsoft voices. Your script is sent to Microsoft to be spoken, so they need the internet.',
+      kokoro: (VO.kokoro || {}).ready ? 'Runs on this Mac: free and offline.' : 'Installs on your first video (a 350 MB download, once).',
+      eleven: src.ready ? 'Each video uses your ElevenLabs plan.' : '' }[tab];
+    var paces = tab === 'narrator' ? [[0.92, 'Slower'], [1, 'Normal'], [1.08, 'Faster']] : tab === 'pocket' ? [[0.9, 'Slower'], [1, 'Normal'], [1.1, 'Faster']] : null;
+    return '<div class="nw-vo">' + head + '<div class="nw-vo-pick">' + seg('Voice source', tabs.map(function (s) { return [s[0], s[1]]; }), tab, 'nv.vtab=', true) + list +
+      '<div class="nw-vo-foot"><p class="nw-h">Click a voice to hear it. ' + hint + '</p>' + (paces ? '<div class="nw-pace"><span>Pace</span>' + seg('Pace', paces, nv.pace || 1, 'nv.pace=', true) + '</div>' : '') + '</div></div></div>';
+  }
+  window.studioNwVoice = function () { st.vopen = !st.vopen; render(); };
+  // while typing nothing is redrawn (the caret stays put): only the action and the line under it follow
+  window.studioNwSync = function () {
+    var k = nvKind(), b = document.getElementById('make'), n = document.querySelector('.nw-note'); if (!FORMS[k] || !nv[k]) return;
+    var f = FORMS[k](nv[k]); if (b) b.disabled = !f.ok; if (n) n.textContent = f.ok ? f.note : f.need;
+  };
+
+  // each format: its sections, what the rail says, and its action
+  var FORMS = {
+    prompt: function (P) {
+      var s = P.style || '3d';
+      return { body:
+        sec('Brief', field('What is the video about?', area('prompt', 'text', 'A 60 second explainer on how a black hole forms, for curious teenagers', 5, 'promptReady()', 'sprompt'), 'Claude researches it, writes a script in scenes and shows it to you before anything is made.', { wide: 1 })) +
+        sec('Format', field('Style', seg('Style', [['3d', '3D'], ['2d', 'Flat 2D'], ['auto', 'Let Claude pick']], s, 'nv.prompt.style='), s === '3d' ? 'Lit 3D scenes built from the Library\'s worlds, characters and props. Takes longer to make.' : s === '2d' ? 'Flat drawn graphics and charts. Quicker.' : 'Claude picks what suits the topic.') +
+          field('Shape', seg('Shape', SHAPES, aspectOf(), shapeSet), aspectOf() === '9:16' ? 'For TikTok, Reels and Shorts.' : 'For YouTube.') +
+          field('Length', seg('Length', [15, 30, 60, 90, 180, 300].map(function (n) { return [n, n < 120 ? n + ' s' : n / 60 + ' min']; }), P.length, 'nv.prompt.length='))) +
+        sec('Narration', field('Voiceover', check('prompt', 'voice', 'Narrate the script', 'An AI voice reads it. Off: the video carries itself with text and sound.')) + (P.voice ? field('Voice actor', voice()) : '')) +
+        sec('Text and sound', field('Include', check('prompt', 'caption', 'On-screen text', 'Word-timed captions of what is said.') + check('prompt', 'music', 'Music', 'Made for this video, so nothing to licence. It dips under the voice.') +
+          ((S.keys.elevenlabs || {}).set ? check('prompt', 'gensfx', 'Sounds made by ElevenLabs', 'Each scene\'s sounds are made for it on your ElevenLabs account. Off: free recordings are used.') : ''))) +
+        sec('Reference', field('Videos to copy the look of', area('prompt', 'refs', 'Paste links, one a line', 2), 'Only their style is measured. None of their footage is used.', { optional: 1 })),
+        rows: [['Style', { '3d': '3D', '2d': 'Flat 2D', auto: 'Claude picks' }[s]], ['Shape', aspectOf() === '9:16' ? 'Tall 9:16' : 'Wide 16:9'], ['Length', P.length < 120 ? P.length + ' s' : P.length / 60 + ' min'],
+          ['Voice', P.voice ? (voiceOf() || {}).name || 'Loading' : 'None'], ['Captions', P.caption ? 'On' : 'Off'], ['Music', P.music ? 'On' : 'Off']],
+        ok: P.text.trim().length >= 8 && (P.voice || P.caption || P.music), go: 'Make my video', act: 'makeAnimated()',
+        need: P.voice || P.caption || P.music ? 'Say what the video is about to continue.' : 'Turn on a voiceover, on-screen text or music.',
+        note: 'You approve the script first. The video opens in the editor, where you can change anything.' };
+    },
+    long: function (P) {
+      var v = P.visuals || 'auto', own = (P.voiceover || '').trim();
+      var ai = aiOn() ? check('long', 'ai', 'AI-generated shots', 'A few shots made by ' + aiName() + ' for what nobody filmed. Each spends credits on your account there; Claude tells you how many first.') : '';
+      return { body:
+        sec('Brief', field('What is the video about?', area('long', 'text', 'Why honey never spoils, for a curious general audience, calm documentary tone', 5, 'longReady()', 'slong'), 'Claude researches it and shows you the script, with its sources, before anything is made.', { wide: 1 })) +
+        sec('Format', field('Length', seg('Length', [2, 3, 5, 8, 10, 15].map(function (n) { return [n, n + ' min']; }), P.minutes, 'nv.long.minutes='), 'About ' + P.minutes * 4 + ' minutes to make and ' + P.minutes * 2 + ' to render.') +
+          field('Shape', seg('Shape', [['16:9', 'Wide 16:9'], ['9:16', 'Tall 9:16']], P.shape, 'nv.long.shape=')) +
+          field('Look', seg('Look', [['auto', 'Auto'], ['mixed', 'Mixed'], ['real', 'Real footage'], ['animated', 'Fully animated']], v, 'nv.long.visuals='),
+            { auto: 'Decided from your topic: real footage for real people and events, animation for what no camera can show.', mixed: 'Real footage and photos, with animated graphics for the ideas and numbers.', real: 'Only real footage and photographs. Numbers appear on the footage.', animated: 'Every shot is animated for this video. No found footage.' }[v]) +
+          field('Quality', seg('Quality', [['1080', '1080p'], ['4k', '4K']], P.quality || '1080', 'nv.long.quality='), P.quality === '4k' ? '4K takes about four times as long to render.' : '')) +
+        sec('Narration', (own ? '' : field('Voice actor', voice())) +
+          field('Your own recording', input('long', 'voiceover', '~/Desktop/voiceover.m4a', 'longReady()') , 'The path of a recording of you reading your script. The video is cut to your words: no script is written and no AI voice is used.', { optional: 1 })) +
+        sec('Footage', field('Use', check('long', 'youtube', 'Footage found on YouTube', 'A few seconds each from other people\'s videos, listed in your publishing kit. Publishing them is your call.') +
+          check('long', 'photos', 'Free pictures', 'From Wikimedia Commons and Openverse: free to reuse, credited in the kit.') +
+          ((S.keys.pexels || {}).set || (S.keys.pixabay || {}).set ? check('long', 'licensed', 'Licensed stock first', 'Pexels and Pixabay footage is tried before YouTube for every shot.') : '') + ai,
+          'Charts, lists, quotes and big numbers are always made from the script.' + (aiOn() ? '' : ' For AI-generated shots, <button type="button" class="nw-link" onclick="rgo(\'settings\')">connect a service in Settings</button>.')) +
+          field('Your own clips', input('long', 'own', '~/Movies/my-broll'), 'A folder of your footage to use where it fits.', { optional: 1 })) +
+        sec('Text and sound', field('Include', check('long', 'caption', 'Captions', 'Every word, as it is said.') + check('long', 'music', 'Music and sound', 'A track chosen for this video, quiet under the voice, and a sound where something lands.'))),
+        rows: [['Length', P.minutes + ' min'], ['Shape', P.shape === '16:9' ? 'Wide 16:9' : 'Tall 9:16'], ['Look', { auto: 'Auto', mixed: 'Mixed', real: 'Real footage', animated: 'Animated' }[v]], ['Quality', P.quality === '4k' ? '4K' : '1080p'],
+          ['Voice', own ? 'Your recording' : (voiceOf() || {}).name || 'Loading'], ['Captions', P.caption ? 'On' : 'Off'], ['Music', P.music ? 'On' : 'Off']],
+        ok: P.text.trim().length >= 8 || !!own, go: 'Make my video', act: 'makeLong()', need: 'Say what the video is about to continue.',
+        note: 'You approve the script first. The video opens in the editor, where you can change anything.' };
+    },
+    like: function (P) {
+      var inc = check('like', 'match', 'Match the video', 'A voiceover, on-screen text and music wherever the video has them.') +
+        (P.match ? '' : check('like', 'voice', 'AI voiceover', 'The voice actor below reads the script.') + check('like', 'caption', 'On-screen text', 'Word-timed captions of what is said.') + check('like', 'music', 'Music', 'Made for this video, so nothing to licence.'));
+      return { body:
+        sec('Source', field('The video you like', input('like', 'link', 'https://www.youtube.com/shorts/…', 'likeReady()', 'slike'), 'A YouTube, TikTok or Instagram link, or a file\'s path. Its length, pace, structure and look are measured. None of its footage, words or music is reused.', { wide: 1 }) +
+          field('What should yours be about?', area('like', 'topic', 'Leave it empty and Claude suggests topics in the same niche for you to pick', 3), '', { wide: 1, optional: 1 })) +
+        sec('Format', field('Shape', seg('Shape', [['auto', 'Same as the video'], ['9:16', 'Tall 9:16'], ['16:9', 'Wide 16:9']], P.shape, 'nv.like.shape='))) +
+        sec('Narration and sound', field('Include', inc) + (P.match || P.voice ? field('Voice actor', voice(), P.match ? 'Used if the video has a voiceover.' : '') : '')),
+        rows: [['Shape', P.shape === 'auto' ? 'Same as the video' : P.shape === '9:16' ? 'Tall 9:16' : 'Wide 16:9'], ['Length', 'Same as the video'],
+          ['Sound and text', P.match ? 'Matches the video' : ['voice', 'caption', 'music'].filter(function (k) { return P[k]; }).map(function (k) { return { voice: 'Voice', caption: 'Text', music: 'Music' }[k]; }).join(', ') || 'None']],
+        ok: likeOk(), go: 'Make one like this', act: 'makeLike()', need: P.match || P.voice || P.caption || P.music ? 'Paste the video\'s link to continue.' : 'Turn on a voiceover, on-screen text or music.',
+        note: 'You approve the script first. The video opens in the editor, where you can change anything.' };
+    },
+    stream: function (P) {
+      var tall = aspectOf() === '9:16', styles = [['', 'Gaming look']].concat(((L && L.styles) || []).filter(function (c) { return c.id && !c.studying; }).map(function (c) { return [c.id, c.name || c.id]; }));
+      var LEN = { short: '20 to 40 s', mid: '40 to 60 s', long: '60 to 90 s' };
+      return { body:
+        sec('Source', field('Streams or gameplay videos', area('stream', 'links', 'https://www.youtube.com/watch?v=…', 4, 'streamReady()', 'slinks'), 'Up to 5, one a line: YouTube, Twitch or Kick links, a channel link for its newest streams, or a video file\'s path. Only clip videos you have the right to use.', { wide: 1 }) +
+          field('From a channel link', seg('From a channel link', [[1, 'Newest stream'], [3, 'Newest 3'], [5, 'Newest 5']], P.latest, 'nv.stream.latest='), 'Used only when a link is a channel.')) +
+        sec('Clips', field('How many', seg('How many clips', [[1, '1'], [3, '3'], [5, '5']], P.count, 'nv.stream.count=')) +
+          field('Each clip', seg('Each clip', [['short', LEN.short], ['mid', LEN.mid], ['long', LEN.long]], P.length, 'nv.stream.length=')) +
+          field('Shape', seg('Shape', SHAPES, aspectOf(), shapeSet)) +
+          (tall ? field('Layout', radio('stream', 'layout', 'auto', 'Claude decides', 'Facecam on top if there is one, else the best fit.') + radio('stream', 'layout', 'facecam', 'Facecam on top', 'The streamer above, the game below.') +
+            radio('stream', 'layout', 'follow', 'Follow the face', 'For IRL and just-chatting streams.') + radio('stream', 'layout', 'fit', 'Whole frame', 'The full picture over a blurred copy of itself.')) : '')) +
+        sec('Look', field('Style', seg('Style', styles, P.style, 'nv.stream.style='), P.style ? 'Each clip goes through your styled edit: its captions, zooms and cards. A few minutes a clip.' : 'Big captions and a hook title. Quick.') +
+          (P.style ? '' : field('Include', check('stream', 'captions', 'Captions', 'Big word-by-word captions of what is said.') + check('stream', 'titles', 'Hook title', 'A short line on top for the first seconds.')))),
+        rows: [['Clips', String(P.count)], ['Each clip', LEN[P.length]], ['Shape', tall ? 'Tall 9:16' : 'Wide 16:9'], ['Look', (styles.filter(function (x) { return x[0] === P.style; })[0] || styles[0])[1]]],
+        ok: streamOk(), go: 'Find the best moments', act: 'makeStream()', need: 'Paste a stream or video link to continue.',
+        note: 'You pick the moments first. Each clip opens in the editor, where you can change anything.' };
+    },
+    ugc: function (P) {
+      var has = P.clips.trim().length > 0;
+      return { body:
+        sec('Product', field('Name', input('ugc', 'product', 'The product\'s name', 'ugcReady()')) +
+          field('What it does', area('ugc', 'about', 'What it does and why someone would want it', 3, 'ugcReady()'), 'Only what is true. The ad says nothing you do not say here or on its page.') +
+          field('Who it is for', input('ugc', 'audience', 'Busy parents, first-time runners…'), '', { optional: 1 }) + field('Its page', input('ugc', 'link', 'https://'), '', { optional: 1 })) +
+        sec('Filmed clips', field('Clips of the person talking', area('ugc', 'clips', '~/Movies/ugc-takes, or the clips\' paths, one a line', 2, '', '', true), 'Vertical clips: each hook, and the script in one or two takes. Leave empty to get the script and shot list first.', { optional: 1 })) +
+        (has ? sec('The ads', field('Versions', seg('Versions', [[1, '1'], [3, '3'], [5, '5']], P.versions, 'nv.ugc.versions='), 'Each opens on a different hook and shares the rest, so you can test which works.') +
+          field('Product pictures or clips', area('ugc', 'media', 'Paths, one a line', 2), 'Shown over the voice while the product is described.', { optional: 1 }) +
+          field('Include', check('ugc', 'caption', 'Captions', 'Every word, as it is said.') + check('ugc', 'music', 'Music', 'A quiet bed made for this ad.')) +
+          field('Last card', input('ugc', 'cta', 'Link in bio'), '', { optional: 1 })) : ''),
+        rows: has ? [['Makes', P.versions + ' version' + (P.versions > 1 ? 's' : '')], ['Shape', 'Tall 9:16'], ['Captions', P.caption ? 'On' : 'Off'], ['Music', P.music ? 'On' : 'Off']] : [['Makes', 'Hooks, a script and a shot list'], ['Then', 'Film it and come back with the clips']],
+        ok: P.product.trim().length >= 2 && P.about.trim().length >= 8, go: has ? 'Make my ads' : 'Write what to film', act: 'makeUgc()', need: 'Name the product and say what it does to continue.',
+        note: 'Real people and true claims only: never a made-up customer or review.' };
+    }
+  };
+
+  // the heading and the format tabs, shared with Edit my clips (home.html draws that format's own body)
+  window.studioNewHead = function (kind) {
+    var k = KINDS.filter(function (x) { return x[0] === kind; })[0] || KINDS[0];
+    return '<div class="nw-head"><h1>New video</h1><p>' + A(k[2]) + '</p><div class="nw-tabs" role="tablist" aria-label="What kind of video">' + KINDS.map(function (x) {
+      return '<button type="button" role="tab" aria-selected="' + (x[0] === kind) + '" class="' + (x[0] === kind ? 'on' : '') + '" onclick="setKind(' + J(x[0]) + ')">' + A(x[1]) + '</button>';
+    }).join('') + '</div></div>';
+  };
+  // Edit my clips: home.html's own clip picker and its script, attachments, b-roll and notes sections, placed in this
+  // screen (their state, uploads and drag handlers are untouched). The rail's action goes on to the style step.
+  window.studioClipsView = function (picker) {
+    var n = nv.sel.length, k = KINDS[0], up = nv.up.some(function (u) { return !u.bad; }), len = total();
+    var order = n ? '<div class="order" id="order">' + nv.sel.map(function (p, i) { var c = clipOf(p);
+      return '<div draggable="true" data-i="' + i + '"><div class="th" style="background-image:url(\'' + A(c.thumb || '') + '\')"></div><div style="min-width:0"><div class="nw-on">' + (i + 1) + '</div><div class="nw-od">' + (c.duration ? fmtT(c.duration) : A(c.name)) + '</div></div></div>'; }).join('') + '</div>' : '';
+    var join = function (v, title, desc) { return '<label class="nw-ck"><input type="radio" name="nw-join"' + (!!nv.join === v ? ' checked' : '') + ' onchange="nv.join=' + v + ';render()"><span><b>' + title + '</b><small>' + desc + '</small></span></label>'; };
+    var body = sec('Clips', picker, n ? n + ' picked' : '') +
+      sec('Format', (n >= 2 ? field('These ' + n + ' clips are', join(true, 'One video, joined in this order', 'They play back to back.' + (len ? ' About ' + fmtT(len) + ' long.' : '')) + join(false, 'Separate videos', 'Each clip becomes its own video: ' + n + ' in total.')) : '') +
+        (n > 1 ? field('Order', order, 'Drag to change the order they play.') : '') +
+        field('Shape', seg('Shape', SHAPES, aspectOf(), shapeSet), aspectOf() === '9:16' ? 'For TikTok, Reels and Shorts.' : 'For YouTube.')) +
+      '<div class="nw-old">' + scriptSec() + assetSec() + brollSec() + instrSec() + '</div>';
+    var rows = [['Format', k[1]], ['Clips', n ? String(n) + (n > 1 ? (nv.join ? ', joined' : ', separate') : '') : 'None yet'], ['Length', len ? fmtT(len) : 'Not known yet'], ['Shape', aspectOf() === '9:16' ? 'Tall 9:16' : 'Wide 16:9'], ['Script', nv.script ? 'Added' : 'None']];
+    var ok = n && !up, steps = ['Pick the clips you want, in the order they play.', 'Pick the style: a creator\'s look, or your own.', 'Claude cuts and styles it, and the video opens in the editor.'];
+    return '<div class="nw">' + studioNewHead('clips') + '<div class="nw-body"><div class="nw-form"><div class="nw-col nw-full">' + body + '</div></div>' +
+      '<aside class="nw-rail" aria-label="Summary"><div class="nw-sum"><h2>Summary</h2><dl>' + rows.map(function (r) { return '<div><dt>' + A(r[0]) + '</dt><dd>' + A(r[1]) + '</dd></div>'; }).join('') + '</dl></div>' +
+      '<p class="nw-line">' + A(n ? n + ' clip' + (n > 1 ? 's' : '') + (len ? ' · ' + fmtT(len) : '') + ' · ' + rows[3][1] : 'No clips picked yet') + '</p>' +
+      '<div class="nw-act"><button type="button" class="nw-go" id="next"' + (ok ? '' : ' disabled') + ' onclick="rgo(\'style\')">Next: pick a style</button><p class="nw-note">' + (up ? 'Wait for the clips to finish adding.' : n ? 'Step 1 of 2. Nothing starts until you pick a style.' : 'Pick at least one clip to continue.') + '</p></div>' +
+      '<div class="nw-steps"><h2>What happens next</h2><ol>' + steps.map(function (x) { return '<li>' + A(x) + '</li>'; }).join('') + '</ol></div></aside></div></div>';
+  };
+  // Pick a style (step 2 of Edit my clips): the styles as a grid of radio cards (home.html's own pickCard, with its
+  // hover preview), and the same rail: what will be made, and the one action.
+  window.studioStyleView = function (cards) {
+    var n = nv.sel.length, c0 = clipOf(nv.sel[0]), cur = cards.filter(function (c) { return c.id === nv.style; })[0], len = total();
+    var sorted = cards.slice().sort(function (a, b) { return (isDefault(b) - isDefault(a)) || (!!b.studying - !!a.studying) || (!!b.own - !!a.own) || ((b.made || 0) - (a.made || 0)); });
+    var name = cur ? dname(cur) : styleName(nv.style);
+    var rows = [['Clips', n + (n > 1 ? (nv.join ? ', joined' : ', separate') : '')], ['Length', len ? fmtT(Math.round(len)) : 'Not known yet'], ['Shape', aspectOf() === '9:16' ? 'Tall 9:16' : 'Wide 16:9'], ['Script', nv.script ? 'Added' : 'None'], ['Style', name]];
+    var live = S.listening || S.new_claude;
+    return '<div class="nw"><div class="nw-head nw-step"><button type="button" class="nw-back" onclick="rgo(\'new\')">' + ic('back', 14, 2) + 'Clips</button><h1>Pick a style</h1><p>Step 2 of 2. The style decides the captions, zooms, cards and sound of the finished video.</p></div>' +
+      '<div class="nw-body"><div class="nw-form"><div class="nw-col nw-full"><section class="nw-sec"><h2>Styles<span>' + cards.length + '</span><button type="button" class="nw-btn" onclick="openCreate()">New style</button></h2>' +
+      (sorted.length ? '<div class="nw-styles" role="radiogroup" aria-label="Styles">' + sorted.map(function (c) { return pickCard(c, cards.indexOf(c)); }).join('') + '</div>' : '<p class="nw-h">No styles yet. Make one from a creator you like.</p>') + '</section></div></div>' +
+      '<aside class="nw-rail" aria-label="Summary"><div class="nw-sum"><h2>Summary</h2><div class="nw-clip"><span style="background-image:url(\'' + A(c0.thumb || '') + '\')"></span><div><b>' + A(n > 1 ? n + ' clips' : c0.name) + '</b><button type="button" class="nw-link" onclick="rgo(\'new\')">Change clips</button></div></div>' +
+      '<dl>' + rows.map(function (r) { return '<div><dt>' + A(r[0]) + '</dt><dd>' + A(r[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      (cur && cur.runs ? '<p class="nw-h">Runs ' + cur.runs.map(A).join(', then ') + '. <button type="button" class="nw-link" onclick="openStyle(' + J(cur.id) + ')">Open this style</button></p>' : '') + '</div>' +
+      '<p class="nw-line">' + A(n + ' clip' + (n > 1 ? 's' : '') + ' · ' + name) + '</p>' +
+      (live ? '' : '<div class="nw-err">' + connectHTML('Claude is not listening.') + '</div>') +
+      '<div class="nw-act"><button type="button" class="nw-go" id="make" onclick="makeVideo()">Make my video</button><p class="nw-note">First the cut. Captions, zooms and sound start after you approve it.</p></div>' +
+      '<div class="nw-steps"><h2>What happens next</h2><ol><li>Claude cuts your clips and shows you the cut.</li><li>On your OK it adds the style: captions, zooms, cards and sound.</li><li>The video opens in the editor, where you can change anything.</li></ol></div></aside></div></div>';
+  };
+  window.studioNewView = function (kind) {
+    var P = nv[kind], f = FORMS[kind](P), k = KINDS.filter(function (x) { return x[0] === kind; })[0];
+    var rows = [['Format', k[1]]].concat(f.rows);
+    return '<div class="nw">' + studioNewHead(kind) + '<div class="nw-body"><div class="nw-form"><div class="nw-col">' + f.body + '</div></div>' +
+      '<aside class="nw-rail" aria-label="Summary"><div class="nw-sum"><h2>Summary</h2><dl>' + rows.map(function (r) { return '<div><dt>' + A(r[0]) + '</dt><dd>' + A(r[1]) + '</dd></div>'; }).join('') + '</dl></div>' +
+      '<p class="nw-line">' + A(f.rows.map(function (r) { return r[1]; }).slice(0, 4).join(' · ')) + '</p>' +
+      (P.msg ? '<p class="nw-err" role="alert">' + A(P.msg) + '</p>' : '') +
+      '<div class="nw-act"><button type="button" class="nw-go" id="make"' + (f.ok ? '' : ' disabled') + ' onclick="' + f.act + '">' + A(f.go) + '</button><p class="nw-note">' + A(f.ok ? f.note : f.need) + '</p></div>' +
+      '<div class="nw-steps"><h2>What happens next</h2><ol>' + KHOW[kind].map(function (t) { return '<li>' + A(t) + '</li>'; }).join('') + '</ol></div></aside></div></div>';
+  };
+})();
+
+// ============================================================ start-up while macOS is still asking for folder access
+// The first read of a videos folder in Desktop, Documents or Downloads waits for the user's answer to macOS's own
+// question. Until then the page had nothing to draw. This says what is being waited for, and what to do if it was refused.
+(function () {
+  var el = null, shown = false;
+  var A = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var draw = function (a) {
+    if (!a || a.state === 'ok') { if (el) { el.remove(); el = null; } return; }
+    if (!el) { el = document.createElement('div'); el.className = 'fwa'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    shown = true;
+    var key = a.state + '|' + a.folder;
+    if (el.dataset.key === key) return;
+    el.dataset.key = key;
+    el.innerHTML = a.state === 'denied'
+      ? '<div class="fwa-box"><h1>Framewise can’t open your videos folder</h1><p>Access to <b>' + A(a.folder) + '</b> is turned off for Framewise.</p>' +
+        '<ol><li>Open System Settings.</li><li>Go to Privacy &amp; Security, then Files and Folders.</li><li>Under Framewise, turn the folder on.</li></ol>' +
+        '<div class="fwa-act"><button type="button" class="fwa-btn" onclick="studioAccessAgain()">Try again</button></div></div>'
+      : '<div class="fwa-box"><h1>Allow access to your videos folder</h1><p>macOS is asking whether Framewise can open <b>' + A(a.folder) + '</b>. Choose Allow in that window.</p>' +
+        '<p class="fwa-sub">Your videos stay on this computer.</p><p class="fwa-wait"><i></i>Waiting for your answer</p></div>';
+  };
+  var tick = function (again) {
+    fetch('/studio/access' + (again ? '?again=1' : ''), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (a) {
+      draw(a);
+      if (a.state === 'wait') return setTimeout(tick, 1000);
+      if (a.state === 'ok' && shown) setTimeout(function () { var blank = false; try { blank = !L; } catch (e) { blank = true; } if (blank) location.reload(); }, 2500);
+    }).catch(function () { setTimeout(tick, 2000); });
+  };
+  window.studioAccessDraw = draw;
+  window.studioAccessAgain = function () { tick(true); };
+  tick();
 })();

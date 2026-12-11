@@ -54,3 +54,59 @@ The shape of a video that holds attention, from the same measurements: open on a
 moment the video is about (10 to 20 seconds, their name on screen), then the narrator. A new picture every 2 to 3.5
 seconds. Words on screen are the caption line at the bottom, small, with the said word lit; everything else is a
 number or a name, never a sentence. No yellow headline cards one after another.
+
+## Five more graphics, and two additions
+
+- **`word`**: one to three words filling the frame, one after another on the beat, the last in the accent.
+  `{"kind": "word", "text": "time is elastic", "sub": "optional small line"}`. For the idea a section turns on. At
+  most three a video: it is the loudest thing there is.
+- **`versus`**: exactly two numbers side by side, each on its own rising bar, the larger in the accent.
+  `{"kind": "versus", "title": "A day, measured twice", "items": [["Earth", 24], ["Orbit", 38]], "unit": " h",
+  "source": "NASA"}`. Use it instead of `bars` when the point is the gap between two things.
+- **`timeline`**: 2 to 5 dates on a line that draws left to right. `{"kind": "timeline", "title": "A century of
+  tests", "events": [["1905", "Special relativity"], ["1971", "Clocks on jets"]]}`. Each "what" is 2 to 4 words.
+- **`place`**: where and when, lower left, the way a documentary opens a chapter. `{"kind": "place", "text": "Bern,
+  1905", "sub": "Swiss patent office"}`. It sits on the nearest shot's footage, darkened.
+- **`line`**: a line chart drawn point by point, 3 to 12 points, the last value named in the accent. `{"kind":
+  "line", "title": "Time stretch by speed", "points": [["0", 1.0], ["0.5c", 1.15], ["0.99c", 7.09]], "unit": "x",
+  "source": "Lorentz factor"}`. Only real numbers from a source; only the first and last points are labelled.
+- **`paper` with `finding`**: add `"finding": "the result in plain words"` and the paper moves left while a glass
+  KEY FINDING card arrives beside it, after the line is marked.
+- **`over: {"stamp": "CONFIRMED"}`**: a verdict stamped on footage or a picture, a little turned, in the accent.
+  One or two words. For the moment a question in the video is settled, not for decoration.
+- **`map`**: where on Earth. `{"kind": "map", "title": "The polar route", "points": [["London", 51.5, -0.12],
+  ["Tokyo", 35.68, 139.69]]}`: 1 to 5 places as `["name", latitude, longitude]` (decimal degrees, south and west
+  negative, from a source). The world is a dark plate; the camera comes in close for one city and stays wide for two
+  continents; each place is pinned in turn.
+- **`layers`**: what a thing is made of, as plates that come apart. `{"kind": "layers", "title": "The atmosphere",
+  "items": [["Stratosphere", "calm, thin, very cold"], ["Tropopause", "the lid"], ["Troposphere", "all the
+  weather"]], "mark": 2}`: 2 to 5 items, top first, each a name or `["name", "note"]`; `mark` is the one in the accent.
+- **`over: {"count": {"from": 0, "to": 35000, "unit": "ft", "label": "altitude"}}`**: a number running on the
+  footage, lower left: a height climbing, a price, a year. `seconds` sets how long it runs (default 1.6).
+
+## The motion kit: how graphics are drawn
+
+`graphics EDIT` renders every `title`, `word`, `place`, `stat`, `bars`, `versus`, `list`, `tier`, `paper`, `source`,
+`layers`, `timeline` and `quote` shot as a clip with real depth: glass panels tilted in space, glossy bars standing
+on their reflections, a paper lying in perspective with its one line lit, layers pulled apart, the video's own
+footage blurred behind, a slow camera push. Run it before `build`; a graphic that does not render is drawn flat.
+Three fields make them read as designed:
+
+- **`kicker`** on any of them: three or four words in small spaced capitals above the title ("Share of weekly sets"
+  over "Back gets a third"). Write the title as a finding, not a label.
+- **`finding_value`** on a `paper`: the one number of the result ("25"), drawn large on the KEY FINDING card beside
+  `finding` ("FFMI was the ceiling for drug-free lifters"); `finding_kicker` for the card's small line ("Key finding
+  · 157 athletes").
+- **`note`** on a `stat`: one quiet line under the number.
+
+The colours are the video's `look` (ground, ink, accent) from scenes.json, set by the director.
+
+## The 3D stage (bars, versus, stat, tier, paper, source, layers)
+
+These seven kinds are drawn in real 3D when three.js is installed (`templates/stage3d.js`, driven by
+`scripts/motionkit3d.py`): chrome columns on a black mirror floor that really reflects, numbers on slabs of glass that
+refract the video's own footage behind them, a document standing in perspective with its line marked and a glass
+"key finding" card, plates that come apart with a label on each. One studio light for all of them, the film's accent
+as the second light, a camera that travels and arrives. Nothing to write differently: the same shot fields as above.
+A graphic that does not render in 3D is drawn by the flat kit, and that by the build. `"graphics": "flat"` in
+`brief.json` keeps a whole video on the flat kit. The stage never glows: type has a soft drop shadow only.

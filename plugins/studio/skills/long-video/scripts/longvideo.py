@@ -28,6 +28,8 @@ One scene is one spoken line. Its shots share its time equally. A shot is one of
     {"kind": "source", "title": "the paper or article", "by": "authors, journal, year", "highlight": "the line that matters"}
 """
 import argparse
+import math
+import os
 import html
 import json
 import re
@@ -49,23 +51,31 @@ for d in ("animated-video", "stream-clips"):
 import studio  # noqa: E402  (the voice, the words, the render; finding the editor)
 from studio import jload, jsave, duration  # noqa: E402
 import streamclips  # noqa: E402  (yt-dlp, the cover image)
+import motionkit  # noqa: E402  (graphics with depth, glass and light, rendered as clips)
+import motionkit3d  # noqa: E402  (the same graphics in real 3D: chrome, glass, a mirror floor)
+import genshot  # noqa: E402  (AI-generated shots through Muapi: the model for a quality, its price, the generation)
+import storytools  # noqa: E402  (the subjects' real material, the watched videos measured)
 
 MEDIA = ("clip", "stock", "photo", "own", "ai", "bite")
 MAX_AI = 6                # AI-generated shots a video: each one is paid for on the user's own account
-GRAPHICS = ("title", "stat", "bars", "list", "quote", "source", "tier", "paper")
+GRAPHICS = ("title", "stat", "bars", "list", "quote", "source", "tier", "paper", "word", "versus", "timeline", "place", "line", "map", "layers")
 TIER_COLOURS = {"S": "#FF5A5F", "A": "#FF9F43", "B": "#FFD24A", "C": "#5AD17E", "D": "#4D9FFF", "E": "#9B7BFF", "F": "#8B93A1"}
 MAXH = 1080               # the tallest footage fetched; 2160 for a 4K video (brief "quality": "4k")
 MAX_IMAGES = 8            # pictures made by the user's AI image tool a video: each is paid for on their own account
 MAX_MOTION = 12           # animated hero graphics a video: each is built by its own agent, a few minutes apiece
+DISSOLVE_S = 0.4          # how long one animation takes to melt into the next in a fully animated video
+MAX_MOTION_ANIMATED = 40  # a fully animated video (brief "visuals": "animated"): one animation a line, each running the whole line
 NEEDS = {"clip": ("query",), "stock": ("query",), "photo": ("query",), "own": ("file",), "motion": ("visual", "fallback"),
          "ai": ("prompt", "fallback"), "bite": (),
          "title": ("text",), "stat": ("value", "label"),
          "bars": ("items",), "list": ("items",), "quote": ("text",), "source": ("title", "highlight"),
-         "tier": ("tiers",), "paper": ("title", "highlight"), "chart3d": ("items",)}
+         "tier": ("tiers",), "paper": ("title", "highlight"), "chart3d": ("items",),
+         "word": ("text",), "versus": ("items",), "timeline": ("events",), "place": ("text",), "line": ("points",), "map": ("points",), "layers": ("items",)}
 MIN_SHOT_S = 1.2          # a shot shorter than this is dropped: the line's other shots take its time
 PACE_S = 3.4              # more than this a shot on average reads as slow (edited channels change picture every 1.5 to 2.5 s)
 DISPLAY = "Anton"         # the condensed capitals of titles, numbers and labels; everything else is the renderer's sans
-LOOK = {"ground": "#0E0F12", "ink": "#FFFFFF", "accent": "#FFD24A"}
+# one strict look, as the published videos of this kind keep: near-black, white type, ONE accent (an electric blue), glass panels
+LOOK = {"ground": "#0A0C12", "ink": "#FFFFFF", "accent": "#4D8DFF"}
 # small, low, the word being said bright and the rest dim: the footage stays the picture, the captions a guide
 CAPTIONS = {"y_pct": 91, "size_pct": 2.9, "case": "sentence", "effect": "karaoke", "weight": 600, "stroke": True, "inactive_opacity": 0.5}
 UA = "cooked-studio/0.7 (video editor)"
@@ -76,8 +86,24 @@ def scenes_of(edit):
     return (jload(Path(edit) / "scenes.json") or {}).get("scenes") or []
 
 
+VISUALS = ("mixed", "animated", "real")
+
+
+def visuals_of(edit):
+    """The look: the user's choice, else what the director decided for this topic (direction/mode.json), else mixed."""
+    v = str(studio.brief_of(edit).get("visuals") or "auto").lower()
+    if v not in VISUALS:
+        v = str((jload(Path(edit) / "direction" / "mode.json", {}) or {}).get("visuals") or "mixed").lower()
+    return v if v in VISUALS else "mixed"
+
+
 def check(edit):
     errs = list(studio.check_scenes(edit))
+    mode = visuals_of(edit)
+    rows = (jload(Path(edit) / "subjects.json", {}) or {}).get("subjects") or []
+    if rows and mode != "animated":
+        errs += [f"scene {sid}: the line names {sl} and never shows them: give it a photo (\"subject\": \"{sl}\", \"pick\": N) or a clip (\"video\": \"<id>\") from subjects.md"
+                 for sid, sl in storytools.subject_gaps(scenes_of(edit), rows)]
     for s in scenes_of(edit):
         if not isinstance(s, dict):
             continue
@@ -90,15 +116,44 @@ def check(edit):
             if kind not in NEEDS:
                 errs.append(f"scene {s.get('id')} shot {k}: kind must be one of {', '.join(NEEDS)}")
                 continue
+            if mode == "animated" and kind in MEDIA:
+                errs.append(f"scene {s.get('id')} shot {k} ({kind}): this video is fully animated: no footage and no photographs. Make it a motion shot or a graphic")
+                continue
+            if mode == "real" and kind in ("motion", "chart3d"):
+                errs.append(f"scene {s.get('id')} shot {k} ({kind}): this video is real footage and photographs: no animated shots. Put the number on the footage with \"over\"")
+                continue
+            if kind == "photo" and sh.get("subject") and not sh.get("query"):
+                sh["query"] = str(sh["subject"])
             ov = sh.get("over")
-            if ov is not None and not (kind in MEDIA and isinstance(ov, dict) and any(ov.get(x) for x in ("label", "name", "stat", "ring", "clip"))):
-                errs.append(f"scene {s.get('id')} shot {k}: \"over\" goes on footage or a picture and has a label, a name, a stat, a ring or a clip")
+            if mode == "animated" and kind in GRAPHICS and kind not in ("bars", "line", "versus", "timeline", "map", "layers", "tier"):
+                errs.append(f"scene {s.get('id')} shot {k} ({kind}): in a fully animated video words do not get their own card (it reads as a cut to a slide): "
+                            "put them on the animation with \"over\" (a label, a stat, a count, a stamp), or animate the idea in the motion shot")
+                continue
+            if ov is not None and not ((kind in MEDIA or (kind == "motion" and mode == "animated")) and isinstance(ov, dict) and any(ov.get(x) for x in ("label", "name", "stat", "ring", "clip", "stamp", "count"))):
+                errs.append(f"scene {s.get('id')} shot {k}: \"over\" goes on footage or a picture and has a label, a name, a stat, a ring, a clip or a stamp")
             for f in NEEDS[kind]:
                 if not sh.get(f):
                     errs.append(f"scene {s.get('id')} shot {k} ({kind}): no \"{f}\"")
             if kind == "tier" and not (isinstance(sh.get("tiers"), list) and 2 <= len(sh["tiers"]) <= 6 and all(
                     isinstance(t, list) and len(t) == 2 and isinstance(t[1], list) and 1 <= len(t[1]) <= 5 for t in sh["tiers"])):
                 errs.append(f"scene {s.get('id')} shot {k} (tier): \"tiers\" is 2 to 6 rows, each [\"S\", [\"name\", ...]] with 1 to 5 names")
+            if kind == "versus" and not (isinstance(sh.get("items"), list) and len(sh["items"]) == 2 and all(
+                    isinstance(i, list) and len(i) == 2 and isinstance(i[1], (int, float)) for i in sh["items"])):
+                errs.append(f"scene {s.get('id')} shot {k} (versus): \"items\" is exactly two [\"name\", number]")
+            if kind == "timeline" and not (isinstance(sh.get("events"), list) and 2 <= len(sh["events"]) <= 5 and all(
+                    isinstance(i, list) and len(i) == 2 for i in sh["events"])):
+                errs.append(f"scene {s.get('id')} shot {k} (timeline): \"events\" is 2 to 5 [\"when\", \"what\"]")
+            if kind == "line" and not (isinstance(sh.get("points"), list) and 3 <= len(sh["points"]) <= 12 and all(
+                    isinstance(i, list) and len(i) == 2 and isinstance(i[1], (int, float)) for i in sh["points"])):
+                errs.append(f"scene {s.get('id')} shot {k} (line): \"points\" is 3 to 12 [\"label\", number]")
+            if kind == "map" and not (isinstance(sh.get("points"), list) and 1 <= len(sh["points"]) <= 5 and all(
+                    isinstance(i, list) and len(i) == 3 and all(isinstance(v, (int, float)) for v in i[1:]) and -90 <= i[1] <= 90 and -180 <= i[2] <= 180
+                    for i in sh["points"])):
+                errs.append(f"scene {s.get('id')} shot {k} (map): \"points\" is 1 to 5 [\"name\", latitude, longitude]")
+            if kind == "layers" and not (isinstance(sh.get("items"), list) and 2 <= len(sh["items"]) <= 5):
+                errs.append(f"scene {s.get('id')} shot {k} (layers): 2 to 5 items, top first; each a name or [\"name\", \"note\"]")
+            if kind == "word" and len(str(sh.get("text") or "").split()) > 3:
+                errs.append(f"scene {s.get('id')} shot {k} (word): one to three words")
             if kind in ("bars", "list", "chart3d") and not (isinstance(sh.get("items"), list) and 2 <= len(sh["items"]) <= 6):
                 errs.append(f"scene {s.get('id')} shot {k} ({kind}): 2 to 6 items")
             if kind == "motion" and not (isinstance(sh.get("fallback"), dict) and sh["fallback"].get("kind") in GRAPHICS
@@ -113,8 +168,139 @@ def check(edit):
     return errs
 
 
+def story_gaps(edit):
+    """What the research and the beats still lack, before a script is worth checking (references/story.md)."""
+    edit, out = Path(edit), []
+    try:
+        r = (edit / "research.md").read_text(encoding="utf-8")
+    except OSError:
+        r = ""
+    urls = set(re.findall(r"https?://[^\s)>\]]+", r))
+    sites = {re.sub(r"^www\.", "", urllib.parse.urlsplit(u).netloc) for u in urls}
+    mins = float(studio.brief_of(edit).get("minutes") or 2)
+    need_u, need_s = (10, 5) if mins >= 4 else (7, 4) if mins >= 2 else (5, 3)
+    if r and (len(urls) < need_u or len(sites) < need_s):
+        out.append(f"research.md rests on {len(urls)} page(s) from {len(sites)} site(s): a {mins:.0f} minute video needs {need_u} or more pages from at least {need_s} sites "
+                   "(news, the primary source or paper, a reference work, an expert's own words)")
+    if r and not re.search(r"^#+\s*(what people are (watching|asking)|trending)", r, re.I | re.M):
+        out.append("research.md has no \"## What people are watching and asking\" section: what is being searched, watched and reported on this topic right now "
+                   "(recent news, the most-watched videos' angles from models.md, the questions people ask), and the angle this video takes because of it")
+    try:
+        beats = [x for x in (edit / "beats.md").read_text(encoding="utf-8").splitlines() if re.match(r"\s*(\d+[.)]|[-*])\s+\S", x)]
+    except OSError:
+        beats = None
+    if r and beats is None:
+        out.append("no beats.md: write the story in 6 to 10 beats before the script (references/story.md)")
+    elif beats is not None and not 5 <= len(beats) <= 12:
+        out.append(f"beats.md has {len(beats)} beat(s): 6 to 10")
+    if r and not isinstance(jload(edit / "subjects.json", None), dict):
+        out.append('no subjects.json: name who and what the video is about, then run `subjects EDIT`: {"subjects": [{"name": "...", "kind": "person|company|place|event|thing"}]} (an empty list when it names none)')
+    if r and not (edit / "models.md").is_file():
+        out.append("no models.md: run `models EDIT \"<the topic as people search it>\"` and write the script to its TARGET column")
+    sc_ = [x for x in scenes_of(edit) if isinstance(x, dict)]
+    if r and sc_:               # the shape: a hook, an intro, a story, an ending, in that order
+        parts = [str(x.get("part") or "").lower() for x in sc_]
+        lack = [k for k in ("hook", "intro", "story", "ending") if k not in parts]
+        if lack:
+            out.append("the script has no " + ", ".join(lack) + ': mark every line "part": "hook" | "intro" | "story" | "ending" (story.md, step 3) and write the missing part')
+        elif [k for i, k in enumerate(parts) if k and (i == 0 or parts[i - 1] != k)] != ["hook", "intro", "story", "ending"]:
+            out.append("the parts are out of order or split: hook, then intro, then story, then ending, each in one run of lines")
+        elif parts.count("story") < max(3, len(parts) // 2):
+            out.append(f"the story is {parts.count('story')} of {len(parts)} lines: it is most of the video, in 3 to 5 parts")
+        short = [str(x.get("id")) for x in sc_ if len(str(x.get("say") or "").split()) < 9]
+        if len(short) > len(sc_) // 4:
+            out.append("lines too short to be told (under 9 words): " + " ".join(short[:8]) + ". A line is one or two sentences that lead into the next")
+    tj = jload(edit / "thumb.json", None)
+    if r and not (isinstance(tj, dict) and 1 <= len(str(tj.get("words") or "").split()) <= 5):
+        out.append('no thumb.json: fix the title and the thumbnail before the script: {"words": "1 to 5 words that add to the title", "mark": "the one word in the accent"}')
+    return out
+
+
+CLAIM = re.compile(r"\d|\b(first|last|only|never|always|largest|biggest|smallest|fastest|slowest|oldest|youngest|most|least|"
+                   r"every|none|record|invented|discovered|proved|billion|million|thousand|hundred|percent|twice|double|half)\b", re.I)
+
+
+def cmd_claims(edit, gate=False):
+    """EDIT/claims.md: every spoken line that states a number, a date, a name or a superlative, as a row for a fresh
+    agent to verify (URL, the supporting sentence, a verdict). --gate: exit 1 while any row is not `supported`."""
+    edit = Path(edit)
+    f = edit / "claims.md"
+    rows = [(s["id"], str(s.get("say") or s.get("text") or "").strip()) for s in scenes_of(edit) if isinstance(s, dict)]
+    rows = [(i, t) for i, t in rows if t and (CLAIM.search(t) or re.search(r"\b[A-Z][a-z]+ [A-Z][a-z]+", t))]
+    if gate:
+        try:
+            done = {m.group(1): m.group(2).lower() for m in re.finditer(r"^\|\s*([a-z0-9-]+)\s*\|.*\|\s*(supported|wrong|unsupported|)\s*\|\s*$",
+                                                                            f.read_text(encoding="utf-8"), re.M)}
+        except OSError:
+            print("FIX  no claims.md: run longvideo.py claims EDIT and have a fresh agent verify it")
+            return 1
+        bad = [i for i, _ in rows if done.get(i) != "supported"]
+        print("claims: all " + str(len(rows)) + " supported" if not bad else "FIX  claims not supported yet: " + " ".join(bad))
+        return 1 if bad else 0
+    lines = ["# Claims to verify", "",
+             "For each row: search, paste the URL and the sentence on that page that supports the line, and write the verdict",
+             "(`supported`, `wrong` or `unsupported`). Do not look at research.md. A line with two facts needs both supported.", "",
+             "| line | what is said | URL | the sentence that supports it | verdict |", "|---|---|---|---|---|"]
+    lines += [f"| {i} | {t.replace('|', '/')} |  |  |  |" for i, t in rows]
+    f.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"{f}: {len(rows)} line(s) to verify. Give it to a fresh agent, then: longvideo.py claims EDIT --gate")
+    return 0
+
+
+def cmd_subjects(edit):
+    """Gathers each subject's real material (subjects.json names them): Wikipedia's paragraph, their photographs on
+    Wikimedia Commons, the videos they are in. Writes it back into subjects.json and, to read, subjects.md."""
+    edit = Path(edit)
+    d = jload(edit / "subjects.json", None)
+    if not isinstance(d, dict) or not isinstance(d.get("subjects"), list):
+        sys.exit('ERROR: write EDIT/subjects.json first: {"subjects": [{"name": "Elon Musk", "kind": "person"}, {"name": "SpaceX", "kind": "company"}]} (kinds: ' + ", ".join(storytools.KINDS) + ")")
+    rows = storytools.gather(d["subjects"][:8], search_commons, search_youtube)
+    jsave(edit / "subjects.json", {"subjects": rows})
+    (edit / "subjects.md").write_text(storytools.catalog_md(rows), encoding="utf-8")
+    for r in rows:
+        print(f"{r['name']} ({r['kind']}): {len(r.get('photos') or [])} photographs, {len(r.get('videos') or [])} videos")
+    print(f"SUBJECTS {edit / 'subjects.md'}" if rows else "SUBJECTS none named: the video is about an idea, shots are searched by what they show")
+    return 0
+
+
+def script_text(edit):
+    return " ".join(str(s.get("say") or "") for s in scenes_of(edit) if isinstance(s, dict))
+
+
+def cmd_models(edit, topic=""):
+    """models.md: the most-watched videos on the topic, measured (pace, sentence length, questions, how they open), and
+    the draft beside them once there is one. Run before the script, and again after it."""
+    edit = Path(edit)
+    keep = edit / "models.json"
+    d = jload(keep, None)
+    if topic or not isinstance(d, dict):
+        topic = topic or str(studio.brief_of(edit).get("prompt") or "")
+        d = {"topic": topic, "models": storytools.find_models(topic, search_youtube, subs_of, lambda v: (video_info(v) or {}).get("views") or 0)}
+        jsave(keep, d)
+    rows = [{**r, "outline": [tuple(x) for x in r["outline"]]} for r in d["models"]]
+    text = script_text(edit)
+    mine = storytools.measure(text, (jload(edit / "timing.json", {}) or {}).get("length")) if len(text.split()) > 40 else None
+    (edit / "models.md").write_text(storytools.models_md(d["topic"], rows, mine), encoding="utf-8")
+    print(f"MODELS {edit / 'models.md'}: {len(rows)} video(s) measured" + ("" if rows else " (none could be read: YouTube may have stopped answering this computer for a while; "
+                                                                               "run `models` again later, the script can be written to story.md's defaults meanwhile)"))
+    if not rows:
+        keep.unlink(missing_ok=True)        # asked again next time
+    for g in (storytools.draft_gaps(mine, rows) if mine else []):
+        print("FIX  " + g)
+    return 0
+
+
 def cmd_check(edit):
-    errs = check(edit)
+    errs = story_gaps(edit) + check(edit)
+    mj = jload(Path(edit) / "models.json", {}) or {}
+    text = script_text(edit)
+    if not errs and mj.get("models") and len(text.split()) > 40:      # the draft beside the videos people watched
+        errs += storytools.draft_gaps(storytools.measure(text), mj["models"])
+    cr = Path(edit) / "critique.md"
+    if not errs and (Path(edit) / "research.md").is_file() and not (cr.is_file() and re.search(r"^verdict:\s*pass\b", cr.read_text(encoding="utf-8"), re.I | re.M)
+                                                                 and cr.stat().st_mtime >= (Path(edit) / "scenes.json").stat().st_mtime - 2):
+        errs.append("no passing critique.md for this draft: a fresh agent reads the script aloud in its head against models.md and story.md's "
+                    "critic rubric, writes critique.md ending `verdict: pass` or `verdict: rewrite` with the lines to change; rewrite until it passes")
     if errs:
         print("\n".join("FIX  " + e for e in errs))
         return 1
@@ -132,11 +318,22 @@ def cmd_check(edit):
             print(f"FIX  {kinds['ai']} ai shots: {MAX_AI} at most (each is paid for)")
             return 1
         rate = AI_RATE.get(prov[0])
-        print(f"ai   {kinds['ai']} shots of {AI_SECONDS} s on {prov[0].title()}: " +
-              (f"about ${kinds['ai'] * AI_SECONDS * rate:.2f} on the user's account" if rate else "priced by Higgsfield, from the user's balance") +
-              ". Ask before `find`.")
-    if kinds["motion"] > MAX_MOTION:
-        print(f"FIX  {kinds['motion']} motion shots: {MAX_MOTION} at most. Keep them for the ideas a flat graphic cannot show")
+        if prov[0] == "muapi":
+            print(ai_muapi_line(b, [sh for sh in shots if sh["kind"] == "ai"], prov[1]))
+        else:
+            print(f"ai   {kinds['ai']} shots of {AI_SECONDS} s on {prov[0].title()}: " +
+                  (f"about ${kinds['ai'] * AI_SECONDS * rate:.2f} on the user's account" if rate else "priced by Higgsfield, from the user's balance") +
+                  ". Ask before `find`.")
+    mode = visuals_of(edit)
+    if kinds["motion"] > (MAX_MOTION_ANIMATED if mode == "animated" else MAX_MOTION):
+        print(f"FIX  {kinds['motion']} motion shots: {MAX_MOTION_ANIMATED if mode == 'animated' else MAX_MOTION} at most. Keep them for the ideas a flat graphic cannot show")
+        return 1
+    if mode == "animated" and kinds["motion"] < 0.8 * len(sc):
+        print(f"FIX  a fully animated video, but only {kinds['motion']} of {len(sc)} lines have an animated shot: every line is one motion shot that runs the whole line "
+              "(a chart or a map may take a line instead); words and numbers go on it with \"over\"")
+        return 1
+    if mode == "animated" and len(shots) > 1.35 * len(sc):
+        print(f"FIX  {len(shots)} shots on {len(sc)} lines: a fully animated video flows, one animation a line; fold the extra shots into their line's motion shot")
         return 1
     words = sum(len(studio.words_in(s.get("say"))) for s in sc)
     print(f"ok   {len(sc)} lines, {words} words, about {est // 60:.0f}:{est % 60:02.0f}, {len(shots)} shots "
@@ -146,14 +343,22 @@ def cmd_check(edit):
         print(f"FIX  about {est:.0f} s for {want:.0f} s asked: {'add' if est < want else 'cut'} about "
               f"{abs(want - est) * 2.4:.0f} words")
         return 1
-    if est / len(shots) > PACE_S:
+    if mode != "animated" and est / len(shots) > PACE_S:
         print(f"FIX  a shot every {est / len(shots):.1f} s is slow: add shots to the long lines (a new picture every 1.5 to 3 s)")
         return 1
     if kinds["photo"] > 20:
         print(f"FIX  {kinds['photo']} photo shots: 20 at most (the picture sites are slow). Make the others clips or graphics")
         return 1
     g = sum(kinds[k] for k in GRAPHICS) + kinds["motion"]
-    if g > 0.6 * len(shots):
+    marks = g + kinds["chart3d"] + sum(1 for sh in shots if isinstance(sh.get("over"), dict))
+    if mode != "animated" and est / max(1, marks) > 9.0:
+        print(f"FIX  {marks} graphics in {est:.0f} s (one every {est / max(1, marks):.0f} s): an edited video puts a number, a name, a label or a chart on screen every "
+              "5 to 8 seconds, landing on the word that earns it. Add \"over\" to more shots, or a kit graphic")
+        return 1
+    if mode == "real" and g > 0.2 * len(shots):
+        print(f"FIX  {g} of {len(shots)} shots are graphics in a real-footage video: 1 in 5 at most; say the rest with \"over\" on the footage")
+        return 1
+    if mode == "mixed" and g > 0.6 * len(shots):
         print(f"FIX  {g} of {len(shots)} shots are graphics: real footage and pictures carry a video, graphics make the points")
         return 1
     return 0
@@ -183,7 +388,7 @@ def spans(edit):
 
 
 # ---------------------------------------------------------------- finding footage and pictures
-def search_youtube(query, n=6):
+def search_youtube(query, n=6, raw=False):
     v4 = [] if __import__("os").environ.get("STUDIO_IPV6") else ["--force-ipv4"]
     rows, ws = [], query.split()
     # some searches come back empty for no reason one can see ("honey dripping close up"): fewer words, then fewer
@@ -200,6 +405,8 @@ def search_youtube(query, n=6):
         if rows:
             break
         time.sleep(1)
+    if raw:                     # as YouTube ranks them: for a subject's own interviews and for the most-watched videos on a topic
+        return [c for c in rows if 20 <= c["duration"] <= 7200]
     good = [c for c in rows if 20 <= c["duration"] <= 2400]       # not a Short's 10 s, not a 3 hour stream
     return sorted(good or [c for c in rows if 8 <= c["duration"] <= 7200], key=lambda c: -title_score(c))
 
@@ -378,11 +585,29 @@ def best_moment(vid, text, taken=()):
     return times[i], float(s[i])
 
 
+def video_info(vid):
+    """One YouTube video by its id: {"id", "duration", "title", "channel", "views"}, or None."""
+    v4 = [] if __import__("os").environ.get("STUDIO_IPV6") else ["--force-ipv4"]
+    r = subprocess.run(streamclips.ytdlp() + ["--no-warnings", "--no-playlist", *v4, "--skip-download", "--print", "%(id)s\t%(duration)s\t%(title)s\t%(channel)s\t%(view_count)s",
+                                             "https://www.youtube.com/watch?v=" + str(vid)], capture_output=True, text=True, timeout=90)
+    p = (r.stdout.strip().splitlines() or [""])[-1].split("\t")
+    try:
+        return {"id": p[0], "duration": float(p[1]), "title": p[2], "channel": p[3], "views": int(p[4]) if p[4].isdigit() else 0}
+    except (IndexError, ValueError):
+        return None
+
+
 def fetch_clip(edit, key, sh, need, w, h, used):
-    cands = search_youtube(sh["query"])
+    if sh.get("video"):          # a moment of one named video (the subject's own interview, from subjects.md): no search, no passing over
+        one_ = video_info(re.sub(r"^.*(?:v=|youtu\.be/)", "", str(sh["video"]))[:11])
+        if not one_:
+            return {"missing": f"the video {sh['video']} could not be read"}
+        cands, sh = [one_], {**sh, "pick": 0, "query": sh.get("query") or sh.get("see") or one_["title"]}
+    else:
+        cands = search_youtube(sh["query"])
     if not cands:
         return {"missing": "nothing found on YouTube for this search"}
-    if not GAME.search(str(sh["query"])):       # unless a game is what was asked for
+    if not sh.get("video") and not GAME.search(str(sh["query"])):       # unless a game is what was asked for
         plain = [c for c in cands if not GAME.search(f"{c.get('title', '')} {c.get('channel', '')}")]
         cands = plain or cands
     first = min(len(cands) - 1, max(0, int(sh.get("pick") or 0)))
@@ -415,7 +640,12 @@ def fetch_clip(edit, key, sh, need, w, h, used):
                                                  "--download-sections", f"*{a:.1f}-{a + need + 2.5:.1f}", "--merge-output-format", "mp4",
                                                  "-o", str(raw), url], capture_output=True, text=True, timeout=300)
         if r.returncode or not raw.exists():
-            why = (r.stderr.strip().splitlines() or ["the download failed"])[-1][:160]
+            # YouTube's "Sign in to confirm you're not a bot": it has stopped answering this computer for a while (measured: after
+            # about 60 downloads in half an hour). Nothing here works round that; the shot becomes stock footage or a photograph.
+            why = "YouTube has stopped answering this computer for now (too many requests in a short time): wait an hour, or use stock footage and photographs" \
+                if "confirm you" in r.stderr else (r.stderr.strip().splitlines() or ["the download failed"])[-1][:160]
+            if "confirm you" in r.stderr:
+                break
             continue
         got = duration(raw)
         tmp = edit / "shots" / f"{key}.try.mp4"
@@ -572,13 +802,33 @@ def ai_provider():
     try:
         studio.use_editor()
         from ai_editor import keys
-        for name in ("runway", "higgsfield", "gemini"):
+        for name in ("muapi", "runway", "higgsfield", "gemini"):
             k = keys.get(name)[0]
             if k:
                 return name, k
     except ImportError:
         pass
     return None
+
+
+def ai_quality(b, sh):
+    q = str(sh.get("quality") or b.get("ai_quality") or "good").lower()
+    return q if q in genshot.TIERS else "good"
+
+
+def ai_muapi_line(b, ai_shots, key):
+    """`check`'s line for Muapi: each shot priced by Muapi's own free estimate, the total, and the balance when known."""
+    sz = studio.SIZES.get(b.get("aspect"), studio.SIZES["9:16"])
+    wide, total, unknown, models = sz[0] >= sz[1], 0.0, 0, set()
+    for sh in ai_shots:
+        got = genshot.pick(ai_quality(b, sh))
+        c = genshot.estimate(got[0], genshot.payload(got[1], sh.get("prompt") or "", wide, AI_SECONDS, sh.get("camera") or "")) if got else None
+        models.add(got[0] if got else "no model")
+        total, unknown = total + (c or 0), unknown + (c is None)
+    bal = genshot.balance(key)
+    return (f"ai   {len(ai_shots)} shots of {AI_SECONDS} s on Muapi ({', '.join(sorted(models))}): ${total:.2f} on the user's account" +
+            (f", {unknown} not priced" if unknown else "") + (f"; their balance is ${bal:.2f}" if bal is not None else "") +
+            (". The balance is too low: say so." if bal is not None and bal < total else "") + ". Ask before `find`.")
 
 
 def http_json(url, headers, body=None, timeout=60):
@@ -738,8 +988,8 @@ def cmd_charts(edit):
         sh, key, dur = sp["shot"], sp["key"], round(sp["b"] - sp["a"], 2)
         d = edit / "motion" / key
         (d / "assets").mkdir(parents=True, exist_ok=True)
-        if not studio.three_assets(d):
-            print(f"{key}: three.js is not installed (studio.py three-setup): flat bars will be used")
+        if not (studio.three_assets(d) and studio.kit_into(d)):
+            print(f"{key}: three.js or the 3D kit is not installed (studio.py three-setup, kit-setup): flat bars will be used")
             bad += 1
             continue
         data = {"items": [[str(n), float(v)] for n, v in sh["items"][:7]], "title": str(sh.get("title") or ""), "unit": str(sh.get("unit") or ""),
@@ -774,6 +1024,94 @@ def cmd_charts(edit):
     return 0
 
 
+def cmd_graphics(edit, only=None):
+    """Every graphic shot the motion kit can draw (motionkit.KINDS), rendered as a clip with depth, glass and light:
+    EDIT/motion/<key>/renders/clip.mp4, three at a time, no agent. The video's own footage is blurred behind each. One
+    that does not render is drawn flat at build, as before."""
+    edit = Path(edit).resolve()
+    root = studio.use_editor()
+    import motion
+    tm, sc = jload(edit / "timing.json"), jload(edit / "scenes.json")
+    if not tm:
+        sys.exit("ERROR: run studio.py voice first.")
+    all_sp, db = spans(edit), jload(edit / "shots.json", {}) or {}
+    todo = [sp for sp in all_sp if kit_shot(sp["shot"]) and (not only or sp["key"] in only)]
+    if not todo:
+        print("0 graphics for the motion kit")
+        return 0
+    ok, why = motion.ensure_tools()
+    if not ok:
+        sys.exit("ERROR: the motion tools are missing: " + str(why))
+    look0, (w, h) = studio.look_of(sc), studio.size_of(edit)
+    look = {**LOOK, **{k: v for k, v in (sc.get("look") or {}).items() if k in LOOK}} if isinstance(sc.get("look"), dict) else dict(LOOK)
+    gsap = motion.home() / "motion" / "node_modules" / "gsap" / "dist" / "gsap.min.js"
+
+    import hashlib
+    kit_ver = hashlib.sha256(Path(motionkit.__file__).read_bytes() + Path(motionkit3d.__file__).read_bytes() + motionkit3d.STAGE.read_bytes()).hexdigest()[:12]   # a changed kit draws every graphic again
+    flat = studio.brief_of(edit).get("graphics") == "flat"      # the brief can keep every graphic on the flat kit
+
+    def one(sp):
+        sh, key, dur = kit_shot(sp["shot"]), sp["key"], round(sp["b"] - sp["a"], 2)
+        d = edit / "motion" / key
+        (d / "assets").mkdir(parents=True, exist_ok=True)
+        bgf = backdrop(edit, sp, all_sp, db)
+        stamp = json.dumps([sh, dur, w, h, look, bgf, kit_ver], sort_keys=True, default=str)
+        if (d / "kit.stamp").exists() and (d / "kit.stamp").read_text(encoding="utf-8") == stamp and (d / "renders" / "clip.mp4").exists():
+            return key, "ok (already rendered)"
+        bg = None
+        if bgf and (edit / bgf).is_file():       # a small copy: it is only ever seen blurred
+            r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(edit / bgf), "-vf", "scale=960:-2", "-frames:v", "1", "-q:v", "4", str(d / "assets" / "bg.jpg")], capture_output=True)
+            bg = "bg.jpg" if not r.returncode else None
+        try:      # fields the kit cannot read (a word where a number goes): this graphic is drawn by the build, the others still render
+            flat_got = motionkit.part(sh["kind"], sh, w, h, look, bg)
+            deep = None if flat else motionkit3d.part(sh["kind"], sh, w, h, look, bg)      # real 3D first for the kinds that have it
+        except (TypeError, ValueError, KeyError, IndexError):
+            return key, "its fields could not be read: drawn flat instead"
+        if deep and not studio.three_assets(d):
+            deep = None
+        if not flat_got and not deep:
+            return key, "no kit graphic for this kind"
+        beat = {"id": key, "type": "scene", "props": {}, "start": sp["a"], "dur": dur, "clock": "video", "size": [w, h], "words": [], "line": "", "before": "", "after": ""}
+        shutil.copy(root / "skills" / "motion" / "template" / "hyperframes.json", d / "hyperframes.json")
+        if gsap.exists():
+            shutil.copy(gsap, d / "assets" / "gsap.min.js")
+        jsave(d / "beat.json", beat)
+        for what, got in (("in 3D", deep), ("", flat_got)):      # the 3D stage, then the flat kit if that did not render
+            if not got:
+                continue
+            if what:
+                shutil.copy(motionkit3d.STAGE, d / "assets" / "stage3d.js")
+            page = motion.fill_template(beat, look0)
+            page = page.replace('<div id="viewport"><div id="rail"><div id="scene">', '<div id="viewport"><div id="rail"><div id="scene">\n<!-- real-text: the graphic\'s own words and numbers are its content -->' + got[0], 1)
+            page = page.replace("</body>", got[1] + "\n  </body>", 1)
+            (d / "index.html").write_text(page, encoding="utf-8")
+            (d / "gates.json").unlink(missing_ok=True)
+            (d / "renders" / "clip.mp4").unlink(missing_ok=True)
+            subprocess.run([sys.executable, str(root / "lib" / "ai_editor" / "run.py"), str(root / "skills" / "motion" / "scripts" / "motion.py"), "check", str(d)], capture_output=True, text=True)
+            f = d / "renders" / "clip.mp4"
+            if f.exists() and not (what and look_at(f)["empty"]):      # a 3D clip with empty frames did not draw: the flat kit takes it
+                (d / "kit.stamp").write_text(stamp, encoding="utf-8")
+                return key, ("rendered " + what).strip()
+        return key, "did not render: drawn flat instead"
+    with ThreadPoolExecutor(3) as ex:
+        for key, what in ex.map(one, todo):
+            print(f"{key}: {what}", flush=True)
+    return 0
+
+
+def kit_shot(sh):
+    """The shot as the motion kit draws it (a versus is two bars; a motion shot is not the kit's), or None."""
+    if not isinstance(sh, dict) or sh.get("kind") not in motionkit.KINDS:
+        return None
+    return sh
+
+
+def kit_clip(edit, key):
+    d = Path(edit) / "motion" / key
+    f = d / "renders" / "clip.mp4"
+    return f if f.exists() and (d / "kit.stamp").exists() else None
+
+
 def fetch_ai(edit, key, sh, need, w, h):
     prov = ai_provider()
     if not prov or not studio.brief_of(edit).get("ai"):
@@ -781,7 +1119,9 @@ def fetch_ai(edit, key, sh, need, w, h):
     raw = edit / "shots" / f"{key}.ai.mp4"
     prompt = str(sh["prompt"]) + " Cinematic, natural light, realistic, no text, no captions, no logos."
     try:
-        if prov[0] == "runway":
+        if prov[0] == "muapi":
+            genshot.generate(prov[1], prompt, raw, w >= h, AI_SECONDS, ai_quality(studio.brief_of(edit), sh), sh.get("camera") or "")
+        elif prov[0] == "runway":
             gen_runway(prompt, raw, w >= h, prov[1])
         elif prov[0] == "higgsfield":
             gen_higgsfield(prompt, raw, w >= h, prov[1], sh.get("image_url"))
@@ -871,6 +1211,14 @@ PHOTO_GAP_S = 1.2                  # between two pictures: one at a time and unh
 COOL = {}                          # site -> the time it may be asked again, after it said "too many requests"
 
 
+def subject_photos(edit, sl):
+    """The photographs gathered for one subject (subjects.json), in the catalogue's own order."""
+    for r in (jload(Path(edit) / "subjects.json", {}) or {}).get("subjects") or []:
+        if r.get("slug") == sl:
+            return list(r.get("photos") or [])
+    return []
+
+
 def fetch_photo(edit, key, sh, w, h):
     """One picture at a time. A site that says "too many requests" rests for as long as it asks (2 minutes for
     Wikimedia); while both rest, this waits for the first to come back rather than give the shot up."""
@@ -883,15 +1231,23 @@ def fetch_photo(edit, key, sh, w, h):
                     continue
                 asked = True
                 try:
-                    cands = search(sh["query"])
+                    cands = subject_photos(edit, sh.get("subject")) if sh.get("subject") and search is search_commons else search(sh["query"])
                     if not cands:
                         continue
                     wide = [x for x in cands if (x["w"] >= x["h"]) == (w >= h)] or cands
-                    order = (wide + [x for x in cands if x not in wide])
+                    order = cands if sh.get("subject") else (wide + [x for x in cands if x not in wide])
                     c = order[min(len(order) - 1, max(0, int(sh.get("pick") or 0)))]
                     import net
+                    u = urllib.parse.urlsplit(str(c["url"]))
+                    if u.scheme != "https" or not u.hostname or "." not in u.hostname or re.fullmatch(r"[\d.]+", u.hostname):
+                        c = None      # never a file, this computer or a bare address
+                        continue
                     with net.urlopen(urllib.request.Request(c["url"], headers={"User-Agent": UA}), 60) as r:
-                        raw.write_bytes(r.read())
+                        data = r.read(40_000_001)
+                    if len(data) > 40_000_000 or not data[:12].startswith((b"\xff\xd8", b"\x89PNG", b"GIF8", b"RIFF", b"II*", b"MM\x00*")):
+                        c = None      # too large, or not a picture at all
+                        continue
+                    raw.write_bytes(data)
                     break
                 except Exception as e:      # the network, "too many requests": the next site
                     c, why = None, f"the picture sites did not answer ({type(e).__name__})"
@@ -976,6 +1332,11 @@ def cmd_find(edit, only=None):
             if got is None:
                 got = fetch_clip(edit, key, sh, need, w, h, used) if (studio.brief_of(edit).get("footage") or {}).get("youtube", True) \
                     else {"missing": "stock footage needs a Pexels key (longvideo.py setkey), and YouTube footage is off"}
+        elif sh["kind"] == "clip" and (studio.brief_of(edit).get("footage") or {}).get("licensed_first"):
+            # for a monetised channel: licensed stock (Pexels, Pixabay) is tried before a few seconds of someone's YouTube video
+            got = fetch_stock(edit, key, sh, need, w, h)
+            if got is None or got.get("missing"):
+                got = fetch_clip(edit, key, sh, need, w, h, used)
         else:
             got = fetch_clip(edit, key, sh, need, w, h, used) if sh["kind"] == "clip" else \
                 fetch_photo(edit, key, sh, w, h) if sh["kind"] == "photo" else fetch_own(edit, key, sh, need, w, h)
@@ -995,8 +1356,13 @@ def cmd_find(edit, only=None):
                 if not alt.get("missing"):
                     got = {**alt, "instead": "a picture (no footage: " + why + ")"}
         return key, {**got, "kind": sh["kind"], "query": sh.get("query"), "stamp": stamp_of(sh, need)}
-    with ThreadPoolExecutor(4) as ex:
-        for key, got in ex.map(one, todo):
+    def one_safe(sp):      # a shot whose fields are malformed (a word where a number goes) is reported missing; the others still run
+        try:
+            return one(sp)
+        except Exception as e:   # noqa: BLE001
+            return sp["key"], {"missing": f"this shot could not be read ({type(e).__name__})", "kind": sp["shot"].get("kind"), "query": sp["shot"].get("query")}
+    with ThreadPoolExecutor(2) as ex:        # two at a time: four got this computer refused by YouTube half way through a video
+        for key, got in ex.map(one_safe, todo):
             db[key] = got
             jsave(edit / "shots.json", db)
             print(f"MISSING {key}: {got.get('query')} ({got['missing']})" if got.get("missing") else
@@ -1006,6 +1372,18 @@ def cmd_find(edit, only=None):
                    if isinstance(got.get("match"), float) and got["match"] < WEAK_MATCH else "") +
                   (f"PICTURE {key}: {got['instead']}. " if got.get("instead") else "") +
                   f"{key}: {got.get('title') or got.get('file')}"[:110])
+    # measured on a real video: 17 of 48 shots missed with four searches running at once and all 17 were found when asked
+    # again (the video sites slow a burst of requests). So what is missing is asked for once more, one at a time.
+    again = [sp for sp in todo if (db.get(sp["key"]) or {}).get("missing") and sp["shot"]["kind"] not in ("bite", "own")]
+    if again and len(again) < len(todo):
+        import time
+        print(f"asking again for {len(again)} shot(s), one at a time", flush=True)
+        for sp in again:
+            time.sleep(1.5)
+            key, got = one(sp)
+            db[key] = got
+            jsave(edit / "shots.json", db)
+            print(f"MISSING {key}: {got.get('query')} ({got['missing']})" if got.get("missing") else f"found on the second ask: {key}", flush=True)
     keys = {sp["key"] for sp in spans(edit)}
     for k in [k for k in db if k not in keys]:          # a shot the script no longer has
         if db[k].get("file"):
@@ -1184,6 +1562,121 @@ def lines_of(words, lo=7, hi=22, gap=0.7):
     return out
 
 
+# ---------------------------------------------------------------- cleaning a recorded voice
+FILLERS = {"um", "umm", "uh", "uhh", "uhm", "er", "erm", "ah", "hmm", "mm", "mhm"}
+DF_SHA = {"aarch64": "4601e7f4e4c03e59a4c5b5000216ef3add3e808799cfccd95e14e83ea4611081",      # the published 0.5.6 files, checked before they run
+          "x86_64": "d3be84003acb7c23e738ad7f70a158ec779a8d233a82e7fa3e717d112eb5b50f"}
+DF_VER = "0.5.6"          # DeepFilterNet's own prebuilt command (MIT/Apache, 28 MB, no Python): takes room noise and hiss off a voice
+GAP_KEEP = 0.32           # a pause between phrases is kept this long: the breath in it goes, the rhythm stays
+PAD = 0.045               # kept before every word, so no word is clipped
+PAD_END = 0.11            # and after it
+
+
+def deep_filter():
+    """The deep-filter command, fetched once into ~/.ai-video-editor/bin. None when it cannot be had (then ffmpeg's own denoiser is used)."""
+    import platform
+    import audio_lib
+    f = audio_lib.home() / "bin" / "deep-filter"
+    if f.is_file() and f.stat().st_size > 1000000:
+        return f
+    if platform.system() != "Darwin":
+        return None
+    arch = "aarch64" if platform.machine() == "arm64" else "x86_64"
+    try:
+        import hashlib
+        f.parent.mkdir(parents=True, exist_ok=True)
+        data = audio_lib.get(f"https://github.com/Rikorose/DeepFilterNet/releases/download/v{DF_VER}/deep-filter-{DF_VER}-{arch}-apple-darwin", 240)
+        if hashlib.sha256(data).hexdigest() != DF_SHA[arch]:      # not the file that was published: never made runnable
+            return None
+        part = f.with_name(f"deep-filter.part{os.getpid()}")
+        part.write_bytes(data)
+        part.chmod(0o755)
+        part.replace(f)
+        subprocess.run(["xattr", "-d", "com.apple.quarantine", str(f)], capture_output=True)
+        return f if subprocess.run([str(f), "--version"], capture_output=True).returncode == 0 else None
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def cut_plan(words, total):
+    """What to keep of a spoken take: [(start, end)] and what went. Fillers go, a phrase said twice in a row keeps only
+    its second saying, and a pause longer than GAP_KEEP is shortened to it. Every kept word keeps PAD on both sides."""
+    norm = lambda w: re.sub(r"[^a-z0-9']", "", str(w).lower())     # noqa: E731
+    drop = set()
+    for i, w in enumerate(words):
+        if norm(w["w"]) in FILLERS:
+            drop.add(i)
+    live = [i for i in range(len(words)) if i not in drop]
+    restarts = 0
+    k = 0
+    while k < len(live):                      # "the best way, the best way to grow": the first saying is the false start
+        for n in (5, 4, 3, 2):
+            a, b = live[k:k + n], live[k + n:k + 2 * n]
+            if len(b) == n and [norm(words[i]["w"]) for i in a] == [norm(words[i]["w"]) for i in b] and all(len(norm(words[i]["w"])) > 1 for i in a):
+                drop.update(a)
+                restarts += 1
+                k += n - 1
+                break
+        k += 1
+    keep, fillers = [], len([i for i in drop if norm(words[i]["w"]) in FILLERS])
+    gone = sorted((words[i]["start"], words[i]["end"]) for i in drop)
+    clear = lambda a, z: not any(g0 < z and a < g1 for g0, g1 in gone)        # noqa: E731  (no cut word inside this stretch)
+    for i, w in enumerate(words):
+        if i in drop:
+            continue
+        a, z = max(0.0, w["start"] - PAD), min(total, w["end"] + PAD_END)       # a word's end is heard a little after its timing says
+        for g0, g1 in gone:                                                      # never back into a cut word
+            if g1 <= w["start"] and g1 > a:
+                a = min(w["start"], g1 + 0.02)
+            if g0 >= w["end"] and g0 < z:
+                z = max(w["end"], g0 - 0.02)
+        if keep and a - keep[-1][1] <= GAP_KEEP and clear(keep[-1][1], a):
+            keep[-1][1] = max(keep[-1][1], z)          # close enough and nothing cut between: one stretch
+        else:
+            if keep and clear(keep[-1][1], a):          # a long pause: keep GAP_KEEP of it, split either side
+                keep[-1][1] = min(total, keep[-1][1] + GAP_KEEP / 2)
+                a = max(keep[-1][1], a - GAP_KEEP / 2)
+            keep.append([a, z])
+    if keep:
+        keep[-1][1] = min(total, keep[-1][1] + 0.25)    # the last word rings out
+    return [(round(a, 3), round(z, 3)) for a, z in keep if z - a > 0.05], {"fillers": fillers, "restarts": restarts}
+
+
+def clean_voice(src, out, words):
+    """A recorded take cleaned the way an editor would: noise off, every um and false start cut, breaths out of the long
+    pauses, then levelled. Returns what was done. No word is clipped: cuts fall only in the gaps between words."""
+    src, out = Path(src), Path(out)
+    tmp = out.with_suffix(".dn.wav")
+    df = deep_filter()
+    done = False
+    if df:
+        d = out.parent / "df"
+        d.mkdir(exist_ok=True)
+        r = subprocess.run([str(df), str(src), "-o", str(d)], capture_output=True, text=True)
+        got = d / src.name
+        if not r.returncode and got.is_file():
+            shutil.move(str(got), str(tmp))
+            done = True
+        shutil.rmtree(d, ignore_errors=True)
+    if not done:                                  # ffmpeg's own spectral denoiser, gentler
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-af", "afftdn=nr=10:nf=-40", str(tmp)], check=True)
+    total = duration(tmp)
+    keep, what = cut_plan(words, total)
+    if not keep:
+        keep = [(0.0, total)]
+    parts = "".join(f"[0:a]atrim={a}:{z},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={max(0.0, z - a - 0.012):.3f}:d=0.012[p{i}];"
+                    for i, (a, z) in enumerate(keep))
+    chain = "highpass=f=80,deesser,acompressor=threshold=-18dB:ratio=3:attack=8:release=120,loudnorm=I=-16:TP=-1.5:LRA=11"
+    fc = parts + "".join(f"[p{i}]" for i in range(len(keep))) + f"concat=n={len(keep)}:v=0:a=1,{chain}[o]"
+    script = out.with_suffix(".fc.txt")
+    script.write_text(fc, encoding="utf-8")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-/filter_complex", str(script), "-map", "[o]", "-ar", "48000", str(out)], check=True)
+    tmp.unlink(missing_ok=True)
+    script.unlink(missing_ok=True)
+    return {**what, "cuts": max(0, len(keep) - 1), "before": round(total, 1), "after": round(duration(out), 1), "denoised": "deep-filter" if done else "ffmpeg",
+            "words_clipped": 0}
+
+
 def cmd_voiceover(edit, src):
     """The user's recording as the video's voice: audio/vo.wav, words.json, timing.json (engine "own"), and
     scenes.json with one scene a spoken line (ids l01, l02, ...) whose shots Claude then writes. Run again after the
@@ -1192,7 +1685,16 @@ def cmd_voiceover(edit, src):
     if not src.is_file():
         sys.exit(f"ERROR: no recording at {src}")
     (edit / "audio").mkdir(parents=True, exist_ok=True)
-    studio.to_wav(src, edit / "audio" / "vo.wav")
+    raw = edit / "audio" / "vo.raw.wav"
+    studio.to_wav(src, raw)
+    (edit / "audio" / "vo.raw.words.json").unlink(missing_ok=True)
+    first = streamclips.words_of(raw, edit / "audio" / "vo.raw.words.json")      # the take as recorded: where its words are
+    if len(first) < 8:
+        sys.exit("ERROR: almost nothing is said in that recording.")
+    cleaned = clean_voice(raw, edit / "audio" / "vo.wav", first)
+    jsave(edit / "audio" / "vo.clean.json", cleaned)
+    print(f"CLEANED {cleaned['before']} s -> {cleaned['after']} s: {cleaned['fillers']} um(s) and {cleaned['restarts']} restarted phrase(s) cut, "
+          f"{cleaned['cuts']} cut(s) in all, 0 words clipped, noise taken off with {cleaned['denoised']}. Tell the user these numbers.")
     (edit / "audio" / "vo.words.raw.json").unlink(missing_ok=True)
     words = streamclips.words_of(edit / "audio" / "vo.wav", edit / "audio" / "vo.words.raw.json")
     if len(words) < 8:
@@ -1219,6 +1721,205 @@ def cmd_voiceover(edit, src):
 
 
 # ---------------------------------------------------------------- animated graphics (one clip-builder agent each)
+DIRECTION_NOTE = """ THE FILM'S DIRECTION COMES FIRST. This video was designed as one film before any scene was built. Read `{md}` (the
+ design system, and the paragraph for scene `{key}`), and LOOK at the approved style frames with the Read tool: {frames}. Your scene
+ must look like it was cut from the same film as those frames: link `assets/system.css` (and `assets/system.js` when it is there) in
+ your index.html and use ITS colours, type, panels, labels and easing; invent none of your own. Where the direction and anything above
+ disagree about the look, the direction wins."""
+
+
+def direction_gaps(edit):
+    """What the film's direction still lacks before any scene is built (references/direction.md)."""
+    d, out = Path(edit) / "direction", []
+    if not (d / "direction.md").is_file():
+        return ["no direction/direction.md: design the whole film first (references/direction.md): the look for this topic, one design system, a frame for every scene"]
+    if (jload(d / "mode.json", {}) or {}).get("visuals") not in VISUALS:
+        out.append('no direction/mode.json: {"visuals": "mixed" | "real" | "animated", "why": "..."}')
+    if not (d / "system.css").is_file() or (d / "system.css").stat().st_size < 400:
+        out.append("no direction/system.css: the design system every scene imports (colours, type, panels, labels, easing) as CSS variables and classes")
+    pngs = sorted((d / "frames").glob("*.png")) if (d / "frames").is_dir() else []
+    if len(pngs) < 3:
+        out.append(f"{len(pngs)} style frame(s): build 3 or more in direction/frames/*.html with the design system, then `frames EDIT` renders them")
+    rv = d / "review.md"
+    if not out and not (rv.is_file() and re.search(r"^verdict:\s*pass\b", rv.read_text(encoding="utf-8"), re.I | re.M)):
+        out.append("no passing direction/review.md: a fresh agent looks at direction/frames.jpg against references/direction.md's rubric and writes review.md ending "
+                   "`verdict: pass` or `verdict: redo` with what to change; redo the frames until it passes")
+    return out
+
+
+def chrome():
+    """The headless browser the animation tool already has (for a still of a page), or None."""
+    import os
+    home = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor")
+    hf = home / "motion" / "node_modules" / ".bin" / "hyperframes"
+    try:
+        r = subprocess.run([str(hf), "browser", "path"], capture_output=True, text=True, timeout=60)
+        f = Path((r.stdout.strip().splitlines() or [""])[-1])
+        return f if f.is_file() else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def cmd_frames(edit):
+    """Renders the director's style frames (direction/frames/*.html, each a still page the size of the video that
+    links ../system.css) to PNG, and puts them on one sheet to look at: direction/frames.jpg."""
+    from PIL import Image
+    edit = Path(edit).resolve()
+    d = edit / "direction" / "frames"
+    pages = sorted(d.glob("*.html")) if d.is_dir() else []
+    if not pages:
+        sys.exit("ERROR: no direction/frames/*.html. Write the style frames first (references/direction.md).")
+    exe = chrome()
+    if not exe:
+        sys.exit("ERROR: the animation tool's browser is missing: run the setup skill.")
+    w, h = studio.size_of(edit)
+    made = []
+    for f in pages:
+        out = f.with_suffix(".png")
+        r = subprocess.run([str(exe), "--headless", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files", f"--window-size={w},{h}",
+                            "--virtual-time-budget=2500", f"--screenshot={out}", f.as_uri()], capture_output=True, text=True, timeout=120)
+        if out.is_file() and out.stat().st_size > 2000:
+            made.append(out)
+        else:
+            print(f"FIX  {f.name} did not render: " + (r.stderr.strip().splitlines() or ["no picture"])[-1][:160])
+    if not made:
+        return 1
+    tw_, th_ = 960, int(960 * h / w)
+    cols = 2 if len(made) > 1 else 1
+    sheet = Image.new("RGB", (tw_ * cols, th_ * ((len(made) + cols - 1) // cols)), (30, 30, 30))
+    for i, f in enumerate(made):
+        sheet.paste(Image.open(f).convert("RGB").resize((tw_, th_)), ((i % cols) * tw_, (i // cols) * th_))
+    sheet.save(edit / "direction" / "frames.jpg", quality=90)
+    print(f"FRAMES {len(made)} on {edit / 'direction' / 'frames.jpg'}. Look at it, then have a fresh agent review it (direction/review.md).")
+    return 0
+
+
+MOTION_MIN = 2.0   # a scene's median change a frame, on the 96x54 luma frame: films people made measure 4.4 to 9.8; ours measured 0.6 to 2.4 and read as slides.
+                   # Not higher: a drifting camera would buy the number and is worse than stillness. The quiet seconds are the real test (references/motion.md)
+QUIET = 1.0        # a whole second under this is a slide, wherever the median lands
+
+
+def look_at(f, fps_default=30.0):
+    """A film measured the way craft/motionmaxxing's look.py does (its thresholds, on a 96x54 luma frame): runs of more
+    than 3 empty frames (std under 1.5), stretches of 0.6 s or more where nothing changes (mean change under 0.35 of
+    255), and how much the picture moves on average (films people made: about 4.4 to 9.8). Returns
+    {"empty": [(a, b)], "frozen": [(a, b)], "motion": x, "seconds": s}; times in seconds."""
+    import cv2
+    import numpy as np
+    cap = cv2.VideoCapture(str(f))
+    fps = cap.get(cv2.CAP_PROP_FPS) or fps_default
+    prev, flat, diffs = None, [], []
+    while True:
+        ok, fr = cap.read()
+        if not ok:
+            break
+        g = cv2.cvtColor(cv2.resize(fr, (96, 54), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY).astype(np.float32)
+        flat.append(bool(g.std() < 1.5 and g.max() - g.min() < 8))
+        diffs.append(float(np.abs(g - prev).mean()) if prev is not None else 9.0)
+        prev = g
+    cap.release()
+
+    def runs(mask, least):
+        out, k = [], 0
+        for i, m in enumerate(list(mask) + [False]):
+            if m:
+                k += 1
+            else:
+                if k >= least:
+                    out.append((round((i - k) / fps, 2), round(i / fps, 2)))
+                k = 0
+        return out
+    n = max(1, int(fps))                      # the quiet seconds: whole seconds whose average change is under QUIET, joined
+    quiet = runs([float(np.mean(diffs[i:i + n])) < QUIET for i in range(1, max(1, len(diffs) - n + 1))], 1)
+    quiet = [(a, round(z + 1.0, 2)) for a, z in quiet]
+    return {"empty": runs(flat, 4), "frozen": runs([d < 0.35 for d in diffs], int(0.6 * fps)), "motion": round(float(np.median(diffs)) if diffs else 0.0, 2),
+            "quiet": quiet, "seconds": round(len(diffs) / fps, 2)}
+
+
+def cmd_look(edit, only=None):
+    """Measures every animated scene and the finished video: empty frames, frozen stretches, how much the picture
+    moves and which seconds are too quiet. Prints a FIX for each scene that fails, with the times. --only: just these
+    scenes, from their latest render even when another gate still fails (what a scene's builder runs after each check)."""
+    edit = Path(edit).resolve()
+    if only:
+        films = [(k, edit / "motion" / k / "renders" / "clip.mp4") for k in only]
+        films = [(k, f) for k, f in films if f.is_file()]
+    else:
+        films = [(sp["key"], studio.clip_of(edit, sp["key"])) for sp in spans(edit) if sp["shot"]["kind"] == "motion"]
+        films = [(k, f) for k, f in films if f] + ([("video", edit / "render.mp4")] if (edit / "render.mp4").is_file() else [])
+    bad = 0
+    for key, f in films:
+        m = look_at(f)
+        if not m["seconds"]:
+            bad += 1
+            print(f"FIX  {key}: could not be read")
+            continue
+        why = []
+        if m["empty"]:
+            why.append("empty frames at " + ", ".join(f"{a}-{z} s" for a, z in m["empty"][:4]))
+        fz = [x for x in m["frozen"] if key != "video" or x[1] - x[0] >= 1.5]      # in the whole video a held photograph is normal; a long one is not
+        if fz:
+            why.append("nothing moves at " + ", ".join(f"{a}-{z} s" for a, z in fz[:4]))
+        if key != "video" and m["motion"] < MOTION_MIN:
+            why.append(f"it moves too little (change {m['motion']} a frame; it must reach {MOTION_MIN}, films people made measure 4 to 10)")
+        if key != "video" and m["quiet"]:
+            why.append("too quiet at " + ", ".join(f"{a}-{z} s" for a, z in m["quiet"][:4]) + " (give those seconds a camera move, a second layer moving, or the next event)")
+        if why:
+            bad += 1
+        print(("FIX  " if why else "ok   ") + f"{key}: " + ("; ".join(why) if why else f"moves {m['motion']} a frame, no empty or frozen stretch"))
+    print(f"LOOK {len(films)} measured, {bad} to fix")
+    return 1 if bad else 0
+
+
+def cmd_filmsheet(edit):
+    """Every animated scene of the film side by side, in order (its first, middle and last frame), to judge as one film:
+    EDIT/sheets/film-N.jpg, 4 scenes a sheet, each row labelled with its shot."""
+    import cv2
+    import numpy as np
+    edit = Path(edit).resolve()
+    rows = []
+    for sp in spans(edit):
+        f = studio.clip_of(edit, sp["key"]) if sp["shot"]["kind"] == "motion" else None
+        if not f:
+            continue
+        cap = cv2.VideoCapture(str(f))
+        n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        tiles = []
+        for frac in (0.06, 0.5, 0.94):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(n * frac))
+            ok, fr = cap.read()
+            tiles.append(cv2.resize(fr, (640, 360)) if ok else np.zeros((360, 640, 3), np.uint8))
+        cap.release()
+        row = np.hstack(tiles)
+        cv2.putText(row, sp["key"], (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4)
+        cv2.putText(row, sp["key"], (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+        rows.append(row)
+    if not rows:
+        print("0 animated scenes built yet")
+        return 1
+    (edit / "sheets").mkdir(exist_ok=True)
+    for f in (edit / "sheets").glob("film-*.jpg"):
+        f.unlink()
+    for k in range(0, len(rows), 4):
+        out = edit / "sheets" / f"film-{k // 4 + 1}.jpg"
+        cv2.imwrite(str(out), np.vstack(rows[k:k + 4]))
+        print(out)
+    print(f"FILM {len(rows)} scene(s). A fresh agent judges these sheets beside direction/frames.jpg (references/direction.md, the film review) and writes "
+          "motion/<key>/notes.md for every scene to redo.")
+    return 0
+
+
+FLOW_NOTE = """ This is shot {n} of {total} in ONE continuous animated film, not a clip by itself. The shots melt into each other
+ (a {d} s dissolve), so: (1) the whole frame is alive from the first frame to the last, the camera never stops and nothing waits on an
+ empty or dark frame; (2) the last {d} s of this clip are extra time under the dissolve: keep moving through them, add nothing new;
+ (3) the same world in every shot: the same ground colour, the same ONE accent colour, the same line weight, type and lighting given in
+ the look, so two shots side by side read as one film; (4) fill the frame: the subject is large (at least half the frame's height), lit,
+ with depth behind it (layers, soft light, particles or a gradient field), never thin lines on black; (5) no big words alone on the
+ screen: words are small labels on the thing they name. The shot before this one shows: {prev}. Begin where that leaves the eye (the
+ same side of the frame, the same scale) and carry its movement on. The shot after this one shows: {next}. End moving toward it. The
+ captions sit in the bottom fifth: keep that calm."""
+
+
 def cmd_briefs(edit):
     """EDIT/motion/<key>/ for every `motion` shot: the animation template, beat.json and brief.md that one
     ai-editor:clip-builder agent builds into a full-frame animated clip of exactly that shot's length."""
@@ -1233,6 +1934,12 @@ def cmd_briefs(edit):
     if not todo:
         print("0 briefs: no motion shots")
         return 0
+    gaps = direction_gaps(edit) if (edit / "research.md").is_file() else []     # a researched video is directed before it is built
+    if gaps:
+        print("\n".join("FIX  " + g for g in gaps))
+        return 1
+    ddir = edit / "direction"
+    frames = sorted((ddir / "frames").glob("*.png")) if (ddir / "frames").is_dir() else []
     ok, why = motion.ensure_tools()
     if not ok:
         sys.exit("ERROR: the motion tools are missing: " + str(why))
@@ -1242,8 +1949,11 @@ def cmd_briefs(edit):
     says = {s["id"]: s.get("say", "") for s in sc["scenes"]}
     order = [s["id"] for s in sc["scenes"]]
     for n, sp in enumerate(todo, 1):
-        sh, key, dur = sp["shot"], sp["key"], round(sp["b"] - sp["a"], 2)
+        flow = visuals_of(edit) == "animated"
+        sh, key, dur = sp["shot"], sp["key"], round(sp["b"] - sp["a"] + (DISSOLVE_S if flow else 0), 2)
         i = order.index(sp["sid"])
+        j = todo.index(sp)
+        prev_v, next_v = (todo[j - 1]["shot"].get("visual") if j else None), (todo[j + 1]["shot"].get("visual") if j + 1 < len(todo) else None)
         mine = [{"w": x["w"], "t": round(x["start"] - sp["a"], 2)} for x in words if sp["a"] <= x["start"] < sp["b"]]
         beat = {"id": key, "type": "scene", "props": {}, "start": sp["a"], "dur": dur, "clock": "video", "size": [w, h], "words": mine,
                 "line": says[sp["sid"]], "before": says[order[i - 1]] if i else "", "after": says[order[i + 1]] if i + 1 < len(order) else ""}
@@ -1256,16 +1966,27 @@ def cmd_briefs(edit):
         shutil.copy(root / "skills" / "motion" / "template" / "hyperframes.json", d / "hyperframes.json")
         if gsap.exists():
             shutil.copy(gsap, d / "assets" / "gsap.min.js")
+        mj = studio.CRAFT / "motionmaxxing" / "runtime" / "motion.js"      # the measured-ease runtime (craft/motionmaxxing, Apache-2.0)
+        if mj.is_file():
+            shutil.copy(mj, d / "assets" / "motion.js")
+        for f in ("system.css", "system.js"):       # the film's design system, the same file in every scene
+            if (ddir / f).is_file():
+                shutil.copy(ddir / f, d / "assets" / f)
         jsave(d / "beat.json", beat)
         visual = str(sh["visual"]) + (" Use exactly these numbers and names, nothing invented: " + json.dumps(sh["data"]) if sh.get("data") else "") + \
-            " This is one shot inside a documentary cut from real footage: it must look designed and deep (layers, light, a moving camera," \
-            " easing), not a slide. The captions sit in the bottom fifth: keep that calm."
+            (FLOW_NOTE.format(prev=prev_v or "nothing: this is the first shot, so it opens the film (start already in motion, never on an empty frame)",
+                              next=next_v or "nothing: this is the last shot, so it settles and holds", d=DISSOLVE_S, n=j + 1, total=len(todo)) if flow else
+             " This is one shot inside a documentary cut from real footage: it must look designed and deep (layers, light, a moving camera,"
+             " easing), not a slide. The captions sit in the bottom fifth: keep that calm.")
         three = studio.THREE_NOTE if studio.three_assets(d) else ""
+        if three:
+            studio.kit_into(d)      # the loaders and the free model library, beside three.js
         (d / "brief.md").write_text(three.join(studio.BRIEF.split("\n{start}Build:", 1)[:1] + ["\n{start}Build:" + studio.BRIEF.split("\n{start}Build:", 1)[1]]).format(
             id=key, card=root / "skills" / "motion" / "references" / "clip-brief-card.md", dir=d, w=w, h=h, dur=dur,
-            title=sc.get("title") or "", prompt=b.get("prompt") or "", look=json.dumps(look), visual=visual,
+            title=sc.get("title") or "", prompt=b.get("prompt") or "", look=json.dumps(look),
+            visual=visual + (DIRECTION_NOTE.format(md=ddir / "direction.md", frames=", ".join(str(f) for f in frames[:5]), key=key) if frames else ""),
             say=beat["line"], before=beat["before"], after=beat["after"], words=json.dumps(mine), n=n, total=len(todo), first="", last="",
-            start="- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
+            start=studio.motion_note(root / "lib" / "ai_editor" / "run.py", edit, key, dur) + studio.assets3d_note() + studio.craft_ext_note(f"{visual} {sc.get('title') or ''}", "html") + "- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
             env=f'AI_EDITOR_HOME="{os.environ["AI_EDITOR_HOME"]}" ' if os.environ.get("AI_EDITOR_HOME") else "",
             run=root / "lib" / "ai_editor" / "run.py", motion=root / "skills" / "motion" / "scripts" / "motion.py",
             rounds=motion.ROUNDS), encoding="utf-8")
@@ -1275,9 +1996,104 @@ def cmd_briefs(edit):
 
 
 # ---------------------------------------------------------------- sound
+# Measured on two published documentaries of this kind against our own first mix (0.4 s windows, November 2026): theirs
+# run 11 to 12 dB between the loud and the quiet moments and fall to near silence at times; ours ran 4.4 dB, a wall of
+# sound. So the music is a quiet bed that rests, the voice owns the mix, and a sound marks a change that matters, not
+# every cut.
+REAL_MUSIC_GAIN = 0.6     # a real track, already levelled to MUSIC_RMS
+MUSIC_GAIN = 0.085         # the bed under the voice (it was 0.42): at this the quiet moments measure as theirs do
+MIX_RANGE_DB = 9.0        # loud to quiet (90th to 10th percentile of 0.4 s windows): under this the mix has no air
+
+
+MUSIC_RMS = 0.05          # a real track is levelled to this before the bed gain, so a loud master and a quiet one sit the same
+
+
+def music_bed(edit, n, sr, read):
+    """The video's own music as the bed (EDIT/audio/music.mp3|wav|m4a, put there by `music --use` or by the user): looped
+    to length if short, levelled, faded at both ends. None when there is no file."""
+    import numpy as np
+    f = next((x for x in (Path(edit) / "audio" / f"music.{e}" for e in ("mp3", "wav", "m4a", "flac", "ogg")) if x.is_file()), None)
+    if not f:
+        return None
+    x = read(f)
+    if x.shape[1] < sr:
+        return None
+    start = min(x.shape[1] // 6, int(4 * sr))          # past a slow intro, so the bed is already playing
+    x = x[:, start:]
+    while x.shape[1] < n:                               # a short track plays again, crossed over its own end
+        k = min(int(2 * sr), x.shape[1] // 4)
+        ramp = np.linspace(0, 1, k)
+        x = np.concatenate([x[:, :-k], x[:, -k:] * (1 - ramp) + x[:, :k] * ramp, x[:, k:]], axis=1)
+    x = x[:, :n]
+    rms = float(np.sqrt((x ** 2).mean())) or 1.0
+    x = x * (MUSIC_RMS / rms)
+    # a piece has its own quiet intro and loud middle (measured on one track: 10 dB between them), which under a voice is
+    # heard as the music coming and going. Its level is ridden slowly, so it sits within about 3 dB the whole way.
+    hop = int(0.5 * sr)
+    lv = np.array([np.sqrt((x[:, i:i + 4 * hop] ** 2).mean()) for i in range(0, max(1, x.shape[1] - hop), hop)]) + 1e-6
+    gain = np.clip(MUSIC_RMS / lv, 0.6, 2.4) ** 0.8
+    k = 9
+    gain = np.convolve(np.pad(gain, k, mode="edge"), np.ones(k) / k, mode="same")[k:-k]
+    x = x * np.interp(np.arange(x.shape[1]), np.arange(len(gain)) * hop + 2 * hop, gain)
+    fade = int(1.5 * sr)
+    x[:, :fade] *= np.linspace(0, 1, fade)
+    x[:, -fade:] *= np.linspace(1, 0, fade)
+    return x
+
+
+def cmd_sfx_setup():
+    """Fetch the recorded sound effects once (CC0, about 30 short files) into ~/.ai-video-editor/sfx."""
+    studio.use_editor()
+    import audio_lib
+    got = audio_lib.sfx_setup()
+    print("sfx: " + ", ".join(f"{k} {v}" for k, v in got.items()))
+    return 0 if any(got.values()) else 1
+
+
+def cmd_music(edit, feel="", bpm="", use=None):
+    """Real music for the bed. With no --use: list tracks that fit (feel in the catalogue's words, tempo lo-hi). With
+    --use "<title>": fetch it into EDIT/audio/music.mp3 and note the credit for the publishing kit."""
+    edit = Path(edit)
+    studio.use_editor()
+    import audio_lib
+    tm = jload(edit / "timing.json") or {}
+    if use:
+        got = audio_lib.get_music(use)
+        if not got:
+            print(f"FIX  no track called \"{use}\" could be fetched: pick one `music EDIT` lists")
+            return 1
+        (edit / "audio").mkdir(exist_ok=True)
+        for old in (edit / "audio").glob("music.*"):
+            old.unlink()
+        shutil.copy(got[0], edit / "audio" / "music.mp3")
+        jsave(edit / "audio" / "music.json", {"title": use, "credit": got[1], "source": "incompetech.com", "license": "CC BY 4.0"})
+        print(f"music: {use} -> {edit / 'audio' / 'music.mp3'}. Credit (goes in the kit): {got[1]}")
+        return 0
+    lo_hi = tuple(float(x) for x in bpm.split("-")) if re.fullmatch(r"\d+-\d+", bpm or "") else None
+    rows = audio_lib.find_music(feel, lo_hi, max(60, int((tm.get("length") or 120) * 0.5)), str(studio.brief_of(edit).get("prompt") or ""), 8)
+    if not rows:
+        print("no track fits: fewer feels, or a wider tempo. Feels: " + ", ".join(audio_lib.CALM))
+        return 1
+    for _, t in rows:
+        print(f"{str(t.get('title')):<34} {str(t.get('bpm') or '?'):>4} bpm  {t.get('length', '')}  [{t.get('feel', '')}]  {str(t.get('instruments', ''))[:40]}: {str(t.get('description', ''))[:70]}")
+    print("Pick the quietest, sparsest one that suits the subject: longvideo.py music EDIT --use \"<title>\"")
+    return 0
+
+
+def mix_range(x, sr):
+    """How far the quiet moments sit below the loud ones, in dB (90th minus 10th percentile of 0.4 s windows)."""
+    import numpy as np
+    m = x.mean(axis=0) if getattr(x, "ndim", 1) > 1 else x
+    w = int(0.4 * sr)
+    if len(m) < w * 5:
+        return 99.0
+    db = 20 * np.log10(np.sqrt((m[:len(m) // w * w].reshape(-1, w) ** 2).mean(axis=1)) + 1e-9)
+    return float(np.percentile(db, 90) - np.percentile(db, 10))
+
+
 def cmd_sound(edit, mood="linear"):
-    """audio/mix.wav: the voice, the music ducked under it, and a quiet sound on the cuts (a tick when a graphic
-    lands, a soft whoosh on every third change of footage)."""
+    """audio/mix.wav: the voice, a quiet bed of music that rests (out under a sound bite, out before a new section,
+    out for the close's last line), and a sound only where something lands: a section, a number, a graphic."""
     edit = Path(edit)
     studio.use_editor()
     import sound
@@ -1286,43 +2102,78 @@ def cmd_sound(edit, mood="linear"):
     if not tm:
         sys.exit("ERROR: no timing.json. Run studio.py voice first.")
     mood = mood if mood in sound.MOODS else "linear"
-    n = int((tm["length"] + 0.05) * sound.SR)
+    sr = sound.SR
+    n = int((tm["length"] + 0.05) * sr)
     sp = spans(edit)
-    bed = np.zeros((2, n))
-    if b["music"]:
-        sections = [(r["start"], "hook" if k == 0 else "payoff" if k == len(tm["scenes"]) - 1 else "action")
-                    for k, r in enumerate(tm["scenes"])]
-        got, _ = sound.compose(mood, tm["length"], None, [s["a"] for s in sp[1:]], 0, sections)
-        bed = np.pad(got, ((0, 0), (0, max(0, n - got.shape[1]))))[:, :n] * 0.42
-    fx = np.zeros((2, n))
-    root = sound.MOODS[mood]["root"]
     sect, seen = {}, None
     for sc_ in scenes_of(edit):
         if sc_.get("section") and sc_["section"] != seen:
             seen = sc_["section"]
             sect[sc_["id"]] = True
-    for k, s in enumerate(sp[1:], 1):                    # a sound on every change of picture, quiet under the voice
-        kind, first = s["shot"]["kind"], s["key"].endswith("-1") and sect.get(s["sid"])
-        if first and s["a"] > 3:                          # a new section: a swell into it
-            sound.place(fx, sound.sfx_swell(1.4, root, k), s["a"] - 1.4, 0.13)
-        if kind in ("stat", "title", "motion"):
-            sound.place(fx, sound.sfx_hit(root, k), s["a"], 0.24)
-        elif kind in GRAPHICS:
-            sound.place(fx, sound.sfx_tick(k), s["a"], 0.3)
-            if kind in ("list", "bars"):                  # each row lands with its own tick
-                for j in range(1, min(6, len(s["shot"].get("items") or []))):
-                    sound.place(fx, sound.sfx_tick(k + j), s["a"] + 0.25 + j * 0.3, 0.16)
-        elif k % 2 == 0:
-            sound.place(fx, sound.sfx_whoosh(0.55, True, k % 3), s["a"] - 0.45, 0.085, pan=(-0.4 if k % 4 == 0 else 0.4))
+    starts = [s["a"] for s in sp[1:] if s["key"].endswith("-1") and sect.get(s["sid"]) and s["a"] > 3]
+    bed = np.zeros((2, n))
+    if b["music"]:
+        sections = [(r["start"], "hook" if k == 0 else "payoff" if k == len(tm["scenes"]) - 1 else "action")
+                    for k, r in enumerate(tm["scenes"])]
+        real = music_bed(edit, n, sr, sound.read_audio)
+        if real is not None:                          # a real track (music --use, or the user's own file)
+            bed = real * REAL_MUSIC_GAIN
         else:
-            sound.place(fx, sound.sfx_click(k % 5), s["a"], 0.14)
+            got, _ = sound.compose(mood, tm["length"], None, starts, 0, sections)
+            bed = np.pad(got, ((0, 0), (0, max(0, n - got.shape[1]))))[:, :n] * MUSIC_GAIN
+        # One steady bed from the first second to the last. It used to rest before every section and for the first words,
+        # and to dip under every sentence: the user heard the music "start, go, drop, start again" with each clip. It now
+        # only steps back, slowly, while someone is speaking on camera.
+        env = np.ones(n)
+        for s in sp:
+            if s["shot"]["kind"] == "bite":
+                env[max(0, int((s["a"] - 0.5) * sr)):min(n, int((s["b"] + 0.5) * sr))] = 0.25
+        k = max(1, int(1.2 * sr))
+        env = np.convolve(np.pad(env, k, mode="edge"), np.ones(k) / k, mode="same")[k:-k]
+        bed = bed * env
+    fx = np.zeros((2, n))
+    root = sound.MOODS[mood]["root"]
+    import audio_lib
+    rec = lambda kind, k: audio_lib.sfx(kind, k, sound.read_audio)    # noqa: E731  (a recorded effect when the library is fetched)
+
+    landed = []                                        # every effect by itself too: (kind, sound, when, gain), for the layers
+
+    def land(kind, k, at, gain, synth):
+        x = rec(kind, k)
+        y, g_ = (x if x is not None else synth()), gain * (0.5 if x is not None else 1.0)
+        sound.place(fx, y, at, g_)
+        landed.append((kind, y, at, g_))
+    for k, s in enumerate(sp[1:], 1):                    # a sound where something lands; a plain change of footage is silent
+        kind = s["shot"]["kind"]
+        if s["a"] in starts:                              # a new section: a riser into it
+            x = rec("riser", k)
+            if x is not None:
+                sound.place(fx, x, s["a"] - x.shape[1] / sr, 0.05)
+                landed.append(("riser", x, s["a"] - x.shape[1] / sr, 0.05))
+            else:
+                y = sound.sfx_swell(1.2, root, k)
+                sound.place(fx, y, s["a"] - 1.2, 0.07)
+                landed.append(("riser", y, s["a"] - 1.2, 0.07))
+        if kind in ("stat", "title", "chart3d", "tier", "paper") or (kind == "motion" and visuals_of(edit) != "animated"):   # in one flowing film a new scene is not an event
+            land("impact", k, s["a"], 0.11, lambda: sound.sfx_hit(root, k))
+        elif kind in GRAPHICS:
+            land("tick", k, s["a"], 0.1, lambda: sound.sfx_tick(k))
+        elif isinstance(s["shot"].get("over"), dict) and any(s["shot"]["over"].get(x) for x in ("stat", "ring", "clip", "label")):
+            land("swipe", k, s["a"] + 0.12, 0.07, lambda: sound.sfx_tick(k))      # a number or a mark arriving on the footage
     vo = edit / "audio" / "vo.wav"
-    mix = bed + fx
+    mix, v, dg = bed + fx, None, np.ones(n)
     if tm["engine"] != "none" and vo.exists():
         v = sound.read_audio(vo, tm["length"] + 0.05)[:, :n]
-        mix = sound.duck(mix, v) + v
+        dg = np.full(n, 10 ** (-9 / 20))                # the bed sits at one level under the whole narration: no dip a sentence, no swell a pause
+        mix = (bed + fx) * dg + v
     lufs, tp = sound.master(mix, edit / "audio" / "mix.wav")
-    print(json.dumps({"file": str(edit / "audio" / "mix.wav"), "lufs": lufs, "true_peak": tp, "music": b["music"], "cuts": len(sp) - 1}))
+    studio.write_stems(edit, tm, sound, mix, bed if b["music"] else None, v, landed, dg)
+    rng = mix_range(sound.read_audio(edit / "audio" / "mix.wav", tm["length"] + 0.05), sr)
+    print(json.dumps({"file": str(edit / "audio" / "mix.wav"), "lufs": lufs, "true_peak": tp, "music": b["music"], "cuts": len(sp) - 1,
+                      "range_db": round(rng, 1)}))
+    if rng < MIX_RANGE_DB and tm["engine"] != "none":
+        print(f"FLAT MIX: only {rng:.1f} dB between the loud and the quiet moments ({MIX_RANGE_DB:.0f} or more reads as produced). "
+              "The voice has no air round it: check it was recorded with pauses between lines, or turn the music off.")
     return 0
 
 
@@ -1350,6 +2201,24 @@ def tw(text, size, weight=700):
     except ImportError:
         pass
     return len(str(text)) * size * 0.56
+
+
+def world_map(edit):
+    """The world as a dark plate in the video's own look: EDIT/shots/_worldmap.png, the whole globe edge to edge, 2:1
+    (templates/worldmap.png is the land, from the public-domain Natural Earth, 1:50m land and country lines)."""
+    out = Path(edit) / "shots" / "_worldmap.png"
+    if out.is_file():
+        return out
+    try:
+        import numpy as np
+        from PIL import Image
+        land = np.asarray(Image.open(Path(__file__).resolve().parents[1] / "templates" / "worldmap.png").convert("L"), dtype=np.float32)[..., None] / 255.0
+        g = np.array([int(LOOK["ground"][i:i + 2], 16) for i in (1, 3, 5)], dtype=np.float32)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray((g + land * 34).clip(0, 255).astype("uint8")).save(out)
+        return out
+    except Exception:   # noqa: BLE001
+        return None
 
 
 def graphic(S, sh, a, b, W, H, look):
@@ -1466,24 +2335,164 @@ def graphic(S, sh, a, b, W, H, look):
                 S.shape(a + tj, b, track="Graphics", x=cx, y=y, w=cw_ * 0.92, h=rh * 0.62, radius=rh * 0.16, fill="#0B0C0F", opacity=0.55, anim=pop)
                 T(name, tj, x=cx, y=y, w=int(cw_ * 0.86), size=int(min(rh * 0.3, cw_ * 0.86 / max(4, len(str(name))) * 1.7)), weight=700, color=ink, anim=pop, track="Graphics top")
     elif kind == "paper":       # research that lifts off the page: the paper tilts up, its text greys, one line is marked
-        pw, ph = W * 0.6, H * 0.82
+        pw, ph = W * (0.54 if sh.get("finding") else 0.6), H * 0.82
+        px = W * (0.36 if sh.get("finding") else 0.5)      # the paper moves left when its finding sits beside it
         tilt = {"rotation": [[0, -9, "out"], [0.7, -3, "out"], [d, -1.5, "linear"]], "scale": [[0, 0.84, "out"], [0.7, 1.0, "out"], [d, 1.06, "linear"]],
                 "y": [[0, H * 0.6, "out"], [0.7, H * 0.44, "out"]]}
-        S.shape(a, b, track="Graphics", x=W / 2, y=H * 0.44, w=pw, h=ph, radius=s * 0.008, fill="#FBF9F3",
+        S.shape(a, b, track="Graphics", x=px, y=H * 0.44, w=pw, h=ph, radius=s * 0.008, fill="#FBF9F3",
                 shadow={"blur": 80, "y": 34, "opacity": 0.6}, anim={"in": "fade", "out": "none", "dur": 0.25}, keys=tilt)
         if sh.get("journal"):
-            T(str(sh["journal"]).upper(), 0.2, x=W / 2, y=H * 0.1, w=int(pw * 0.84), size=int(s * 0.02), weight=600, color="#8A8F99", anim=up, track="Graphics top")
-        T(sh["title"], 0.25, x=W / 2, y=H * 0.19, w=int(pw * 0.84), size=int(s * 0.042), weight=800, color="#16181D", line_height=1.16, anim=up, track="Graphics top")
+            T(str(sh["journal"]).upper(), 0.2, x=px, y=H * 0.1, w=int(pw * 0.84), size=int(s * 0.02), weight=600, color="#8A8F99", anim=up, track="Graphics top")
+        T(sh["title"], 0.25, x=px, y=H * 0.19, w=int(pw * 0.84), size=int(s * 0.042), weight=800, color="#16181D", line_height=1.16, anim=up, track="Graphics top")
         if sh.get("by"):
-            T(sh["by"], 0.3, x=W / 2, y=H * 0.3, w=int(pw * 0.84), size=int(s * 0.024), weight=500, color="#5B5F68", anim=up, track="Graphics top")
+            T(sh["by"], 0.3, x=px, y=H * 0.3, w=int(pw * 0.84), size=int(s * 0.024), weight=500, color="#5B5F68", anim=up, track="Graphics top")
         body = str(sh.get("abstract") or "")
         if body:
-            T(body[:420], 0.35, x=W / 2, y=H * 0.44, w=int(pw * 0.84), size=int(s * 0.023), weight=400, color="#3A3E47", opacity=0.55, line_height=1.5,
+            T(body[:420], 0.35, x=px, y=H * 0.44, w=int(pw * 0.84), size=int(s * 0.023), weight=400, color="#3A3E47", opacity=0.55, line_height=1.5,
               anim={"in": "fade", "out": "none", "dur": 0.4}, track="Graphics top")
         hy = H * (0.64 if body else 0.5)
-        T(sh["highlight"], min(0.9, d / 2), x=W / 2, y=hy, w=int(pw * 0.86), size=int(s * 0.04), weight=800, color="#16181D", line_height=1.45,
+        T(sh["highlight"], min(0.9, d / 2), x=px, y=hy, w=int(pw * 0.86), size=int(s * 0.04), weight=800, color="#16181D", line_height=1.45,
           box={"color": acc, "pad": [14, 6], "radius": 5, "opacity": 0.95}, anim={"in": "pop", "out": "none", "dur": 0.25},
           keys={"scale": [[0, 1.0, "out"], [d, 1.05, "linear"]]}, track="Graphics top")
+        if sh.get("finding"):   # the result in plain words on a glass card at the right, after the line is marked
+            fw, fh, fx, fy, t0 = W * 0.28, H * 0.32, W * 0.81, H * 0.36, min(1.3, d * 0.6)
+            S.shape(a + t0, b, track="Graphics top", x=fx, y=fy, w=fw, h=fh, radius=s * 0.02, fill="#0B0C0F", opacity=0.82, stroke={"color": "#FFFFFF2E", "width": 2},
+                    shadow={"blur": 44, "y": 16, "opacity": 0.45}, anim={"in": "slide-up", "out": "none", "dur": 0.25})
+            kk = " ".join("KEY FINDING")
+            T(kk, t0 + 0.05, x=fx - fw / 2 + s * 0.03 + tw(kk, s * 0.016, 600) / 2, y=fy - fh / 2 + s * 0.04, w=int(fw), size=int(s * 0.016), weight=600, color=acc, align="left",
+              anim={"in": "fade", "out": "none", "dur": 0.2}, track="Graphics top")
+            T(sh["finding"], t0 + 0.12, x=fx, y=fy + s * 0.015, w=int(fw * 0.82), size=int(s * 0.034), weight=700, color=ink, line_height=1.25, align="left",
+              anim={"in": "fade", "out": "none", "dur": 0.25}, track="Graphics top")
+    elif kind == "word":        # one to three words filling the frame, one after another on the beat
+        ws = str(sh["text"]).upper().split()[:3]
+        step = min(0.42, d / (len(ws) + 1))
+        size = min(s * 0.4, W * 0.84 / max(anton_w(w, 1.0) for w in ws))
+        for i, w in enumerate(ws):
+            last = i == len(ws) - 1
+            S.text(w, a + i * step, b if last else a + (i + 1) * step, track="Graphics", x=W / 2, y=H * 0.4, w=int(W * 0.94), size=int(size), font=DISPLAY, weight=400,
+                   color=acc if last and len(ws) > 1 or sh.get("accent") else ink, anim={"in": "pop", "out": "none", "dur": 0.12},
+                   keys={"scale": [[0, 1.12, "out"], [0.18, 1.0, "out"], [max(0.3, d), 1.05, "linear"]]})
+        if sh.get("sub"):
+            T(sh["sub"], step * len(ws), x=W / 2, y=H * 0.66, w=int(W * 0.7), size=int(s * 0.045), weight=600, color=ink, opacity=0.8, anim=up)
+    elif kind == "versus":      # two numbers side by side, the larger in the accent, each with its own bar rising
+        (n1, v1), (n2, v2) = sh["items"]
+        top_v = max(abs(float(v1)), abs(float(v2))) or 1.0
+        if sh.get("title"):
+            T(str(sh["title"]).upper(), 0, x=W / 2, y=H * 0.1, w=int(W * 0.86), size=int(s * 0.085), font=DISPLAY, weight=400, color=ink, anim=up)
+        base, full, bw_ = H * 0.72, H * 0.4, W * 0.16
+        for i, (name, v) in enumerate(((n1, v1), (n2, v2))):
+            cx, on, t0 = W * (0.34 if i == 0 else 0.66), float(v) == max(float(v1), float(v2)), 0.15 + i * 0.25
+            bh_ = max(10.0, full * abs(float(v)) / top_v)
+            grow = min(0.8, max(0.35, d * 0.3))
+            S.shape(a + t0, b, track="Graphics", x=cx, y=base - bh_ / 2, w=bw_, h=bh_, radius=s * 0.012, fill=acc if on else ink, opacity=1 if on else 0.3,
+                    keys={"h": [[0, 6, "out"], [grow, bh_, "out"]], "y": [[0, base - 3, "out"], [grow, base - bh_ / 2, "out"]]})
+            T(f"{v:g}{sh.get('unit') or ''}", t0 + grow * 0.7, x=cx, y=base - bh_ - s * 0.07, w=int(W * 0.3), size=int(s * 0.1), font=DISPLAY, weight=400,
+              color=acc if on else ink, anim=pop)
+            T(str(name).upper(), t0, x=cx, y=base + s * 0.05, w=int(W * 0.3), size=int(s * 0.036), weight=700, color=ink, anim=up)
+        if sh.get("source"):
+            T("Source: " + sh["source"], 0.3, x=W / 2, y=H * 0.835, w=int(W * 0.8), size=int(s * 0.024), weight=500, color=ink, opacity=0.55)
+    elif kind == "timeline":    # a line drawn left to right, each date arriving on it in turn
+        ev = sh["events"][:5]
+        if sh.get("title"):
+            T(str(sh["title"]).upper(), 0, x=W / 2, y=H * 0.13, w=int(W * 0.86), size=int(s * 0.085), font=DISPLAY, weight=400, color=ink, anim=up)
+        x0, x1, y = W * 0.12, W * 0.88, H * 0.45
+        draw = min(1.2, d * 0.5)
+        S.shape(a + 0.1, b, track="Graphics bg", x=(x0 + x1) / 2, y=y, w=x1 - x0, h=max(3, s * 0.004), radius=2, fill=ink, opacity=0.35,
+                keys={"w": [[0, 2, "out"], [draw, x1 - x0, "out"]], "x": [[0, x0, "out"], [draw, (x0 + x1) / 2, "out"]]})
+        for i, (when, what) in enumerate(ev):
+            cx = x0 + (x1 - x0) * (i / (len(ev) - 1))
+            t0 = min(max(0.0, d - 0.4), 0.2 + draw * i / (len(ev) - 1) if len(ev) > 1 else 0.2)
+            last = i == len(ev) - 1
+            dot = s * (0.03 if last else 0.02)
+            S.shape(a + t0, b, track="Graphics", x=cx, y=y, w=dot, h=dot, radius=dot / 2, fill=acc if last else ink, anim=pop)
+            T(str(when).upper(), t0, x=cx, y=y - s * 0.075, w=int((x1 - x0) / len(ev) * 1.1), size=int(s * 0.06), font=DISPLAY, weight=400, color=acc if last else ink, anim=pop)
+            T(what, t0 + 0.08, x=cx, y=y + s * 0.085, w=int((x1 - x0) / len(ev) * 0.95), size=int(s * 0.028), weight=600, color=ink, opacity=0.85, line_height=1.25, anim=up)
+    elif kind == "place":       # where and when, lower left, the way a documentary opens a chapter
+        size = min(s * 0.13, W * 0.8 / max(1.0, anton_w(str(sh["text"]).upper(), 1.0)))
+        x0, y = W * 0.06, H * 0.62
+        S.shape(a + 0.05, b, track="Graphics", x=x0 + s * 0.004, y=y + (s * 0.03 if sh.get("sub") else 0), w=max(4, s * 0.007), h=size * (1.5 if sh.get("sub") else 1.0), fill=acc,
+                keys={"h": [[0, 2, "out"], [0.35, size * (1.5 if sh.get("sub") else 1.0), "out"]]})
+        tx = str(sh["text"]).upper()
+        T(tx, 0.12, x=x0 + s * 0.03 + anton_w(tx, size) / 2, y=y, w=int(W * 0.86), size=int(size), font=DISPLAY, weight=400, color=ink, align="left", anim=up)
+        if sh.get("sub"):
+            sb = " ".join(str(sh["sub"]).upper())
+            T(sb, 0.3, x=x0 + s * 0.03 + tw(sb, s * 0.026, 600) / 2, y=y + size * 0.72, w=int(W * 0.8), size=int(s * 0.026), weight=600, color=acc, align="left",
+              anim={"in": "fade", "out": "none", "dur": 0.3})
+    elif kind == "line":        # a line chart drawn point by point, the last value named in the accent
+        pts = sh["points"][:12]
+        vals = [float(v) for _, v in pts]
+        lo, hi = min(vals), max(vals)
+        lo = 0.0 if lo >= 0 and lo < hi * 0.5 else lo
+        if sh.get("title"):
+            T(str(sh["title"]).upper(), 0, x=W / 2, y=H * 0.1, w=int(W * 0.86), size=int(s * 0.085), font=DISPLAY, weight=400, color=ink, anim=up)
+        x0, x1, y0, y1 = W * 0.16, W * 0.8, H * 0.7, H * 0.26
+        panel(W / 2, (y0 + y1) / 2, W * 0.84, (y0 - y1) + H * 0.2)
+        S.shape(a + 0.1, b, track="Graphics", x=(x0 + x1) / 2, y=y0 + s * 0.012, w=x1 - x0, h=2, fill=ink, opacity=0.25)
+        P = [(x0 + (x1 - x0) * i / (len(pts) - 1), y0 - (y0 - y1) * ((v - lo) / ((hi - lo) or 1.0))) for i, v in enumerate(vals)]
+        draw = min(1.6, d * 0.55)
+        th = max(4, s * 0.007)
+        for i in range(len(P) - 1):
+            (xa, ya), (xb, yb) = P[i], P[i + 1]
+            ln, ang = math.hypot(xb - xa, yb - ya), math.degrees(math.atan2(yb - ya, xb - xa))
+            S.shape(a + 0.25 + draw * i / (len(P) - 1), b, track="Graphics", x=(xa + xb) / 2, y=(ya + yb) / 2, w=ln + th * 0.6, h=th, radius=th / 2, rotation=ang, fill=acc,
+                    anim={"in": "fade", "out": "none", "dur": 0.12})
+        for i in (0, len(P) - 1):
+            t0 = 0.25 + (draw if i else 0)
+            S.shape(a + t0, b, track="Graphics top", x=P[i][0], y=P[i][1], w=th * 2.6, h=th * 2.6, radius=th * 1.3, fill=ink if i == 0 else acc, anim=pop)
+            lab = f"{vals[i]:g}{sh.get('unit') or ''}"
+            if i:
+                left(lab, t0, P[i][0] + s * 0.02, P[i][1], s * 0.06, W * 0.2, weight=800, color=acc, anim=pop)
+            else:
+                right(lab, t0, P[i][0] - s * 0.02, P[i][1], s * 0.04, W * 0.14, weight=700, color=ink, anim=pop)
+            T(str(pts[i][0]), 0.2, x=P[i][0], y=y0 + s * 0.05, w=int(W * 0.2), size=int(s * 0.03), weight=600, color=ink, opacity=0.7)
+        if sh.get("source"):
+            T("Source: " + sh["source"], 0.3, x=W / 2, y=H * 0.79, w=int(W * 0.8), size=int(s * 0.026), weight=500, color=ink, opacity=0.6)
+    elif kind == "map":         # where on Earth: the world as a dark plate, the camera easing toward the places, each pinned in turn
+        pts = [(str(n), float(la), float(lo)) for n, la, lo in sh["points"][:5]]
+        clat, clon = sum(p[1] for p in pts) / len(pts), sum(p[2] for p in pts) / len(pts)
+        spread = max([abs(q[2] - clon) for q in pts] + [abs(q[1] - clat) * 2 for q in pts] + [1.0])
+        z = max(1.15 if W >= H else 3.6, min(3.2 if W >= H else 5.0, 110.0 / (spread + 18.0)))                # one city: close in; two continents: the whole map
+        mw, mh = W * z, W * z / 2
+        mx0, my0 = W / 2 - (clon + 180) / 360 * mw, H * 0.47 - (90 - clat) / 180 * mh
+        mx0 = min(0.0, max(W - mw, mx0))
+        my0 = min(0.0, max(H - mh, my0)) if mh >= H else (H - mh) / 2      # the plate always fills the frame's height when it can
+        f = world_map(getattr(S, "edit", None)) if getattr(S, "edit", None) else None
+        if f:
+            S.image(f"shots/{f.name}", a, b, track="Graphics bg", x=mx0 + mw / 2, y=my0 + mh / 2, w=mw, h=mh,
+                    anim={"in": "fade", "out": "none", "dur": 0.3}, keys={"scale": [[0, 0.94, "out"], [min(1.2, d * 0.5), 1.0, "out"], [d, 1.02, "linear"]]})
+        if sh.get("title"):
+            T(str(sh["title"]).upper(), 0, x=W / 2, y=H * 0.1, w=int(W * 0.86), size=int(s * 0.085), font=DISPLAY, weight=400, color=ink, anim=up)
+        for i, (name, la_, lo_) in enumerate(pts):
+            px, py = mx0 + (lo_ + 180) / 360 * mw, my0 + (90 - la_) / 180 * mh
+            t0 = min(max(0.0, d - 0.4), 0.7 + i * min(0.7, d * 0.5 / len(pts)))
+            dot = s * 0.022
+            S.shape(a + t0, b, track="Graphics", x=px, y=py, w=dot * 3.2, h=dot * 3.2, radius=dot * 1.6, fill="#FFFFFF00", stroke={"color": acc, "width": max(2, int(s * 0.003))},
+                    anim={"in": "fade", "out": "none", "dur": 0.2}, keys={"scale": [[0, 0.3, "out"], [0.5, 1.0, "out"], [max(0.6, d - t0), 1.25, "linear"]]})
+            S.shape(a + t0, b, track="Graphics top", x=px, y=py, w=dot, h=dot, radius=dot / 2, fill=acc, anim=pop)
+            ls = s * 0.036
+            side = -1 if px > W * 0.7 else 1
+            (left if side > 0 else right)(name.upper(), t0 + 0.1, px + side * dot * 2.2, py, ls, W * 0.3, weight=800, color=ink, anim=pop,
+                                          shadow={"blur": 14, "y": 3, "opacity": 0.8}, track="Graphics top")
+    elif kind == "layers":      # what a thing is made of: plates that come apart, the top one first, each named at its side
+        items = [(i if isinstance(i, list) else [i, ""]) for i in sh["items"][:5]]
+        if sh.get("title"):
+            T(str(sh["title"]).upper(), 0, x=W / 2, y=H * 0.1, w=int(W * 0.86), size=int(s * 0.085), font=DISPLAY, weight=400, color=ink, anim=up)
+        n_, pw_, ph_ = len(items), W * 0.34, s * 0.1
+        cx, top_, bot_ = W * 0.36, H * 0.26, H * 0.72
+        gap_ = (bot_ - top_) / max(1, n_ - 1)
+        mid = (top_ + bot_) / 2
+        for i, (name, note) in enumerate(items):
+            y1, y0 = top_ + i * gap_, mid + (i - (n_ - 1) / 2) * ph_ * 0.5       # closed: a tight stack; open: spread down the frame
+            last = bool(sh.get("mark") is not None and int(sh.get("mark") or 0) == i + 1)
+            t_open = min(0.9, d * 0.35)
+            S.shape(a, b, track="Graphics", x=cx, y=y1, w=pw_ * (1 - 0.05 * i), h=ph_, radius=s * 0.014, fill=acc if last else "#FFFFFF", opacity=0.95 if last else max(0.16, 0.5 - 0.09 * i),
+                    stroke={"color": "#FFFFFF55", "width": 2}, shadow={"blur": 30, "y": 14, "opacity": 0.5}, anim={"in": "fade", "out": "none", "dur": 0.25},
+                    keys={"y": [[0, y0, "out"], [0.25, y0, "out"], [0.25 + t_open, y1, "out"]]})
+            t0 = min(max(0.0, d - 0.4), 0.3 + t_open + i * 0.12)
+            S.shape(a + t0, b, track="Graphics", x=cx + pw_ / 2 + W * 0.045, y=y1, w=W * 0.06, h=max(2, s * 0.003), fill=ink, opacity=0.5, keys={"w": [[0, 2, "out"], [0.25, W * 0.06, "out"]]})
+            left(str(name), t0 + 0.1, cx + pw_ / 2 + W * 0.085, y1 - (s * 0.018 if note else 0), s * 0.042, W * 0.34, weight=800, color=acc if last else ink, anim=up)
+            if note:
+                left(str(note), t0 + 0.18, cx + pw_ / 2 + W * 0.085, y1 + s * 0.026, s * 0.024, W * 0.34, weight=500, color=ink, opacity=0.65, anim={"in": "fade", "out": "none", "dur": 0.2})
     elif kind == "source":
         pw, ph = W * 0.7, H * 0.68
         S.shape(a, b, track="Graphics", x=W / 2, y=H * 0.4, w=pw, h=ph, radius=s * 0.012, fill="#F7F4EC",
@@ -1512,16 +2521,25 @@ def overlay(S, ov, a, z, W, H, look):
     s, d = min(W, H), z - a
     hold = min(z, a + max(1.6, min(d, 3.2)))
     sh = {"blur": 18, "y": 4, "opacity": 0.7}
-    if ov.get("label"):
-        S.text(str(ov["label"]).upper(), a + 0.08, hold, track="Graphics", x=W / 2, y=H * 0.44, w=int(W * 0.86), size=int(s * 0.15), font=DISPLAY,
-               weight=400, color="#FFFFFF", line_height=1.02, shadow=sh, anim={"in": "pop", "out": "fade", "dur": 0.18})
+    if ov.get("label"):         # lower left, in the kit's own type: a short accent rule, then the words. Not capitals across the middle of the picture
+        lab = str(ov["label"]).strip()
+        if not any(c.islower() for c in lab):       # written in capitals: as a person would write it, small words and units small
+            small = {"a", "an", "the", "of", "in", "on", "or", "and", "to", "per", "km", "m", "kg", "mph", "vs"}
+            ws = lab.lower().split()
+            lab = " ".join(w if (i and w.strip(".,") in small) else w[:1].upper() + w[1:] for i, w in enumerate(ws))
+        ls = min(s * 0.095, W * 0.8 / max(6, len(lab)) * 1.75)
+        x0, y = W * 0.06, H * 0.69
+        S.shape(a + 0.05, hold, track="Graphics", x=x0 + s * 0.035, y=y - ls * 0.82, w=s * 0.07, h=max(4, s * 0.006), radius=3, fill=look["accent"],
+                anim={"in": "fade", "out": "fade", "dur": 0.2}, keys={"w": [[0, 4, "out"], [0.4, s * 0.07, "out"]], "x": [[0, x0 + 2, "out"], [0.4, x0 + s * 0.035, "out"]]})
+        S.text(lab, a + 0.1, hold, track="Graphics", x=x0 + min(W * 0.84, tw(lab, ls, 800)) / 2, y=y, w=int(W * 0.86), size=int(ls), font="Inter",
+               weight=800, color="#FFFFFF", align="left", line_height=1.04, shadow={"blur": 28, "y": 6, "opacity": 0.75}, anim={"in": "slide-up", "out": "fade", "dur": 0.25})
     if ov.get("name"):
         size = s * 0.07
         x0, y = W * 0.055, H * 0.72
         S.shape(a + 0.1, hold, track="Graphics", x=x0 - s * 0.012, y=y + (size * 0.5 if ov.get("role") else 0), w=max(4, s * 0.006), h=size * (2.0 if ov.get("role") else 1.0),
                 fill=look["accent"], anim={"in": "fade", "out": "fade", "dur": 0.2})
-        S.text(str(ov["name"]).upper(), a + 0.1, hold, track="Graphics", x=x0 + anton_w(ov["name"], size) / 2 + s * 0.01, y=y, w=int(W * 0.6), size=int(size),
-               font=DISPLAY, weight=400, color="#FFFFFF", align="left", shadow=sh, anim={"in": "slide-up", "out": "fade", "dur": 0.22})
+        S.text(str(ov["name"]), a + 0.1, hold, track="Graphics", x=x0 + tw(str(ov["name"]), size * 0.8, 800) / 2 + s * 0.01, y=y, w=int(W * 0.6), size=int(size * 0.8),
+               font="Inter", weight=800, color="#FFFFFF", align="left", shadow=sh, anim={"in": "slide-up", "out": "fade", "dur": 0.22})
         if ov.get("role"):
             rs = s * 0.026
             S.text(str(ov["role"]).upper(), a + 0.2, hold, track="Graphics", x=x0 + tw(str(ov["role"]).upper(), rs, 600) / 2 + s * 0.01, y=y + size * 1.0, w=int(W * 0.6),
@@ -1552,6 +2570,38 @@ def overlay(S, ov, a, z, W, H, look):
             nt = s * 0.019
             S.text(mono(ov["note"]), a + 0.26, hold, track="Graphics", x=x0 + min(cw * 0.9, tw(mono(ov["note"]), nt, 600)) / 2, y=cy + chh / 2 - s * 0.045, w=int(cw * 0.92),
                    size=int(nt), weight=600, color="#FFFFFF", opacity=0.6, align="left", anim={"in": "fade", "out": "fade", "dur": 0.2})
+    if isinstance(ov.get("count"), dict):      # a number running on the footage, lower left: an altitude climbing, a price, a year
+        c = ov["count"]
+        v0, v1 = float(c.get("from") or 0), float(c.get("to") or 0)
+        unit, cs = str(c.get("unit") or ""), s * 0.15
+        run = max(0.6, min(d - 0.5, float(c.get("seconds") or 1.6)))
+        steps = max(4, min(22, int(run / 0.07)))
+        fm = (lambda v: f"{v:,.0f}") if abs(v1) >= 100 or float(v1).is_integer() and float(v0).is_integer() else (lambda v: f"{v:,.1f}")
+        x0, y = W * 0.06, H * 0.66
+        wmax = anton_w(fm(v1), cs)
+        for i in range(steps + 1):
+            k = 1 - (1 - i / steps) ** 2.2
+            t0, t1 = a + 0.15 + run * i / steps, (a + 0.15 + run * (i + 1) / steps) if i < steps else hold
+            txt = fm(v0 + (v1 - v0) * k)
+            S.text(txt, t0, t1, track="Graphics", x=x0 + wmax - anton_w(txt, cs) / 2, y=y, w=int(W * 0.6), size=int(cs), font=DISPLAY, weight=400, color="#FFFFFF", shadow=sh,
+                   anim={"in": "pop", "out": "none", "dur": 0.16} if i == 0 else ({"in": "none", "out": "fade", "dur": 0.2} if i == steps else None))
+        if unit:
+            S.text(unit.upper(), a + 0.15, hold, track="Graphics", x=x0 + wmax + s * 0.02 + tw(unit.upper(), cs * 0.3, 700) / 2, y=y + cs * 0.22, w=int(W * 0.3), size=int(cs * 0.3),
+                   weight=700, color=look["accent"], align="left", shadow=sh, anim={"in": "fade", "out": "fade", "dur": 0.2})
+        if c.get("label"):
+            lb = mono(c["label"])
+            S.text(lb, a + 0.2, hold, track="Graphics", x=x0 + tw(lb, s * 0.02, 600) / 2, y=y - cs * 0.62, w=int(W * 0.5), size=int(s * 0.02), weight=600, color="#FFFFFF", opacity=0.75,
+                   align="left", shadow=sh, anim={"in": "fade", "out": "fade", "dur": 0.2})
+    if ov.get("stamp"):         # a verdict stamped on the picture, a little turned: SOLVED, FALSE, CONFIRMED
+        st = str(ov["stamp"]).upper()[:14]
+        size = min(s * 0.11, W * 0.34 / max(1.0, anton_w(st, 1.0)))
+        sw, shh = anton_w(st, size) + s * 0.07, size * 1.5
+        cx, cy = W * 0.74, H * 0.64
+        k = {"scale": [[0, 1.7, "out"], [0.16, 1.0, "out"], [d, 1.02, "linear"]]}
+        S.shape(a + 0.3, hold, track="Graphics", x=cx, y=cy, w=sw, h=shh, radius=s * 0.012, rotation=-7, fill="#0B0C0F99", stroke={"color": look["accent"], "width": max(4, int(s * 0.007))},
+                anim={"in": "pop", "out": "fade", "dur": 0.14}, keys=k)
+        S.text(st, a + 0.3, hold, track="Graphics top", x=cx, y=cy, w=int(sw), size=int(size), font=DISPLAY, weight=400, color=look["accent"], rotation=-7,
+               anim={"in": "pop", "out": "fade", "dur": 0.14}, keys=k)
     if isinstance(ov.get("ring"), dict):       # a thin circle drawn on the footage round the thing being talked about, with its measure beside it
         r = ov["ring"]
         cx, cy, rad = W * float(r.get("x", 50)) / 100, H * float(r.get("y", 45)) / 100, s * float(r.get("r", 16)) / 100
@@ -1634,10 +2684,20 @@ def cmd_build(edit):
     look = {**LOOK, **{k: v for k, v in (sc.get("look") or {}).items() if k in LOOK}} if isinstance(sc.get("look"), dict) else dict(LOOK)
     W, H = studio.size_of(edit)
     S = scene.Scene(W, H, studio.FPS, background=look["ground"], edit=edit)
-    S.track("Footage"); S.track("Graphics bg"); S.track("Graphics"); S.track("Graphics top")
+    flow, flow_n = visuals_of(edit) == "animated", [0]
+    S.track("Footage")
+    if flow:
+        S.track("Footage B")
+    S.track("Graphics bg"); S.track("Graphics"); S.track("Graphics top")
     miss, fell, all_sp = [], [], spans(edit)
     stills = [(sp["n"], db[sp["key"]]["file"]) for sp in all_sp if sp["shot"]["kind"] in MEDIA
               and str((db.get(sp["key"]) or {}).get("file") or "").endswith(".jpg") and (edit / db[sp["key"]]["file"]).exists()]
+    film = None
+    if flow and all_sp and all(sp["shot"]["kind"] == "motion" and studio.clip_of(edit, sp["key"]) for sp in all_sp):
+        # a fully animated video's picture is ONE file: the scenes joined, each melting into the next
+        film = studio.film_of(edit, [(studio.clip_of(edit, sp["key"]), sp["b"] - sp["a"]) for sp in all_sp], W, H, DISSOLVE_S)
+        if film:
+            S.video(film.name, 0, tm["length"], track="Footage", volume=0, x=W / 2, y=H / 2, w=W, h=H, name="Film")
     for sp in all_sp:
         sh, a, z, d = sp["shot"], sp["a"], sp["b"], sp["b"] - sp["a"]
         if sh["kind"] == "chart3d":           # the 3D chart's clip (longvideo.py charts); with none, the same numbers as flat bars
@@ -1646,6 +2706,10 @@ def cmd_build(edit):
                 S.video(str(clip.relative_to(edit)), a, z, track="Footage", volume=0, x=W / 2, y=H / 2, w=W, h=H)
                 continue
             sh = {**sh, "kind": "bars", "items": sh["items"][:6]}
+        kc = kit_clip(edit, sp["key"]) if kit_shot(sh) else None
+        if kc:                              # the motion kit drew it with depth and light: the clip is the whole picture
+            S.video(str(kc.relative_to(edit)), a, z, track="Footage", volume=0, x=W / 2, y=H / 2, w=W, h=H, name=str(sh.get("title") or sh.get("text") or sh["kind"])[:40])
+            continue
         if sh["kind"] in GRAPHICS or (sh["kind"] == "motion" and not studio.clip_of(edit, sp["key"])):
             bg = backdrop(edit, sp, all_sp, db)
             if bg:
@@ -1657,7 +2721,20 @@ def cmd_build(edit):
         if sh["kind"] == "motion":
             clip = studio.clip_of(edit, sp["key"])
             if clip:
-                S.video(str(clip.relative_to(edit)), a, z, track="Footage", volume=0, x=W / 2, y=H / 2, w=W, h=H)
+                if film:
+                    pass
+                elif flow:        # one animation melts into the next: this one stays to its own end underneath while the next fades in over it
+                    # two rows, in turn. The upper one fades in over the lower clip's last moments and fades out over the next
+                    # lower clip's first: so every join is a dissolve, whichever row the clip is on
+                    tail = max(0.0, min(DISSOLVE_S, duration(clip) - d))
+                    upper = flow_n[0] % 2 == 1
+                    flow_n[0] += 1
+                    S.video(str(clip.relative_to(edit)), a, min(tm["length"], z + tail), track="Footage B" if upper else "Footage", volume=0, x=W / 2, y=H / 2, w=W, h=H,
+                            anim={"in": "fade" if a > 0.01 else "none", "out": "fade" if z + tail < tm["length"] - 0.01 else "none", "dur": DISSOLVE_S} if upper else None)
+                else:
+                    S.video(str(clip.relative_to(edit)), a, z, track="Footage", volume=0, x=W / 2, y=H / 2, w=W, h=H)
+                if flow and isinstance(sh.get("over"), dict):
+                    overlay(S, sh["over"], a + 0.4, z, W, H, look)
             else:                       # its animation did not pass: the simple graphic written beside it
                 fell.append(sp["key"])
                 graphic(S, sh["fallback"], a, z, W, H, look)
@@ -1700,18 +2777,20 @@ def cmd_build(edit):
         prev_hud = bool(r and rows)
     for s in sc["scenes"]:           # where a line's fact comes from, small, while it is said
         r = next((r for r in tm["scenes"] if r["id"] == s["id"]), None)
-        if r and s.get("source") and not any(x["kind"] in ("bars", "source") for x in s["shots"]):
+        # off unless the brief asks ("show_sources": true). The user's words: "stop mentioning the source tag... it's looking ugly".
+        # The sources are in the publishing kit, where they belong; with the option on they sit small in the bottom right corner.
+        if r and s.get("source") and b.get("show_sources") and not any(x["kind"] in ("bars", "source") for x in s["shots"]):
             S.text("Source: " + (s.get("source_label") or domain(s["source"])), r["start"] + 0.2, r["start"] + r["dur"], track="Graphics top",
-                   x=W * 0.03 + W * 0.2, y=H * 0.045, w=int(W * 0.4), size=int(min(W, H) * 0.022), weight=500, color="#FFFFFF", align="left",
-                   box={"color": "#000000", "pad": [10, 5], "radius": 6, "opacity": 0.55}, anim={"in": "fade", "out": "fade", "dur": 0.2})
+                   x=W * 0.97 - W * 0.2, y=H * 0.965, w=int(W * 0.4), size=int(min(W, H) * 0.016), weight=500, color="#FFFFFF", opacity=0.55, align="right",
+                   anim={"in": "fade", "out": "fade", "dur": 0.2})
     if b["text"] and words:
         style = {**CAPTIONS, **(sc.get("captions") or {})}
         for r in tm["scenes"]:
             mine = [{"w": x["w"], "start": x["start"], "end": x["end"]} for x in words if r["start"] <= x["start"] < r["start"] + r["dur"]]
             if mine:
                 S.captions(mine, style=style, start=r["start"], end=r["start"] + r["dur"], track="Captions")
-    if (edit / "audio" / "mix.wav").exists():
-        S.audio("audio/mix.wav", 0, tm["length"], track="Sound")
+    studio.add_sound(S, edit, tm, sc["scenes"])
+    S.sc["tracks"] = [t for t in S.sc["tracks"] if t.get("items")]      # no empty rows on the timeline
     S.sc["duration"] = tm["length"]
     jsave(edit / studio.SCENE_FILE, S.done())
     n = len(spans(edit))
@@ -1726,10 +2805,15 @@ def cmd_build(edit):
 
 # ---------------------------------------------------------------- thumbnails and the publishing kit
 def cmd_thumbs(edit, title):
-    """Three thumbnail options, 1280x720: the sharpest frames of three different shots with the title on them."""
+    """Three thumbnail options, 1280x720, composed by thumbs.py: one subject cut out on a dark ground, 1 to 5 words in
+    heavy capitals, one word in the accent. The words come from EDIT/thumb.json ({"words", "mark", "frame"}: written with
+    the title, before the script), else the title's first words. `frame` names a shot file to use first."""
     import cv2
     from PIL import Image
+    import thumbs
     edit = Path(edit)
+    tj = jload(edit / "thumb.json", {}) or {}
+    words = " ".join(str(tj.get("words") or title).split()[:5])
     db = jload(edit / "shots.json", {}) or {}
     files = [edit / g["file"] for g in db.values() if g.get("file") and (edit / g["file"]).exists()]
     if not files:
@@ -1739,23 +2823,28 @@ def cmd_thumbs(edit, title):
         fr = cv2.imread(str(f)) if f.suffix == ".jpg" else streamclips.best_frame(f, 3)
         if fr is not None:
             g = cv2.cvtColor(cv2.resize(fr, (320, 180)), cv2.COLOR_BGR2GRAY)
-            scored.append((min(1.0, cv2.Laplacian(g, cv2.CV_64F).var() / 600.0) + 0.5 * (1 - abs(float(g.mean()) - 125) / 125), f))
+            first = 2.0 if tj.get("frame") and Path(str(tj["frame"])).name == f.name else 0.0
+            scored.append((first + min(1.0, cv2.Laplacian(g, cv2.CV_64F).var() / 600.0) + 0.5 * (1 - abs(float(g.mean()) - 125) / 125), fr))
     out = edit / "exports"
     out.mkdir(exist_ok=True)
-    made = []
-    with tempfile.TemporaryDirectory() as td:
-        for i, (_, f) in enumerate(sorted(scored, key=lambda x: -x[0])[:3], 1):
-            src = Path(td) / f"{i}.mp4"
-            if f.suffix == ".jpg":      # a still as a one-frame clip, so one function draws every thumbnail
-                Image.open(f).convert("RGB").resize((1280, 720)).save(Path(td) / f"{i}.jpg")
-                subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-i", str(Path(td) / f"{i}.jpg"), "-t", "1", "-r", "10",
-                                "-pix_fmt", "yuv420p", str(src)], check=True)
-            else:
-                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(f), "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720",
-                                "-an", str(src)], check=True)
-            if streamclips.thumb(src, title, out / f"thumbnail-{i}.jpg"):
-                made.append(f"thumbnail-{i}.jpg")
-    print(f"THUMBS {len(made)} in {out}: " + " ".join(made))
+    # of the eight sharpest, the ones a thumbnail can be built on come first: a face, or one thing that stands clear of its ground
+    faces = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml") if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data") else None
+    cand = []
+    for sc_, fr in sorted(scored, key=lambda x: -x[0])[:8]:
+        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))
+        cut = thumbs.cutout(im)
+        _, fill = thumbs.subject_box(cut) if cut is not None else (None, 0.0)
+        g = cv2.cvtColor(cv2.resize(fr, (480, int(480 * fr.shape[0] / fr.shape[1]))), cv2.COLOR_BGR2GRAY)
+        face = faces is not None and len(faces.detectMultiScale(g, 1.2, 5, minSize=(60, 60))) > 0
+        cand.append((sc_ + (1.0 if 0.06 <= fill <= 0.55 else 0.0) + (0.8 if face else 0.0), fr))
+    made, used = [], []
+    for i, (_, fr) in enumerate(sorted(cand, key=lambda x: -x[0])[:3], 1):
+        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))
+        used.append(thumbs.make(im, words, out / f"thumbnail-{i}.jpg", layout=thumbs.LAYOUTS[(i - 1) % 3], accent=LOOK["accent"], mark=tj.get("mark")))
+        made.append(f"thumbnail-{i}.jpg")
+    print(f"THUMBS {len(made)} in {out}: " + " ".join(made) + f"   words: {words.upper()}   layouts: {' '.join(used)}")
+    if len(words.split()) > 5 or not tj.get("words"):
+        print("  no thumb.json words: used the title's first words. Write 1 to 5 words that add to the title, not repeat it.")
     return 0 if made else 1
 
 
@@ -1788,9 +2877,39 @@ def kit_text(kit, sc, tm, db):
         out += ["Sources", *[f"- {u}" for u in sources], ""]
     if credits:
         out += ["Footage and pictures", *[f"- {c}" for c in credits], ""]
+    if kit.get("music_credit"):
+        out += ["Music", str(kit["music_credit"]), ""]
+    if kit.get("voice_credit"):
+        out += ["Voice", str(kit["voice_credit"]), ""]
     if kit.get("tags"):
         out += ["## Tags", ", ".join(str(t) for t in kit["tags"]), ""]
     return "\n".join(out)
+
+
+def kit_gaps(kit, chapters):
+    """What a publishing kit still lacks, by YouTube's own limits and how the page shows it. chapters: ["0:00 Name", ...]."""
+    out = []
+    titles = [str(t) for t in kit.get("titles") or []]
+    if len(titles) != 3:
+        out.append("3 titles: one for search (the words people type), one for browse (curiosity), one between")
+    out += [f'title over 60 characters ({len(t)}), it is cut off on a phone: "{t[:40]}..."' for t in titles if len(t) > 60]
+    if len(set(t.lower() for t in titles)) < len(titles):
+        out.append("two titles are the same")
+    lines = [x for x in str(kit.get("description") or "").splitlines() if x.strip()]
+    if len(lines) < 3:
+        out.append("description: two opening lines that stand alone (they show above 'more'), then what the video covers")
+    elif any(len(x) > 150 for x in lines[:2]):
+        out.append("description: each of the first two lines under 150 characters (the page shows only those)")
+    tags = [str(t) for t in kit.get("tags") or []]
+    if not 10 <= len(tags) <= 15:
+        out.append(f"{len(tags)} tags: 10 to 15, the exact topic first")
+    if len(", ".join(tags)) > 500:
+        out.append("tags are over 500 characters together: YouTube drops the rest")
+    if chapters:
+        ts = [int(c.split()[0].split(":")[0]) * 60 + int(c.split()[0].split(":")[1]) for c in chapters]
+        if len(ts) < 3 or ts[0] != 0 or any(z - a < 10 for a, z in zip(ts, ts[1:])):
+            out.append("chapters: YouTube needs 3 or more, the first at 0:00, each 10 s or longer (merge the short sections)")
+    return out
 
 
 def cmd_kit(edit):
@@ -1798,10 +2917,23 @@ def cmd_kit(edit):
     kit, sc, tm = jload(edit / "kit.json"), jload(edit / "scenes.json"), jload(edit / "timing.json")
     if not isinstance(kit, dict) or not kit.get("description"):
         sys.exit('ERROR: write EDIT/kit.json first: {"titles": [3 options], "description": "...", "tags": [...]}')
+    rows_, ch, seen_ = {r["id"]: r for r in tm["scenes"]}, [], None
+    for s_ in sc["scenes"]:
+        if s_.get("section") and s_["section"] != seen_ and s_["id"] in rows_:
+            seen_ = s_["section"]
+            ch.append(f"{mmss(0 if not ch else rows_[s_['id']]['start'])} {seen_}")
+    gaps = kit_gaps(kit, ch)
+    if gaps:
+        print("\n".join("FIX  " + g for g in gaps))
     (edit / "exports").mkdir(exist_ok=True)
+    credit = (jload(edit / "audio" / "music.json") or {}).get("credit")     # a real track's licence asks for this line
+    if credit and (edit / "audio" / "music.mp3").exists():
+        kit = {**kit, "music_credit": credit}
+    if (tm or {}).get("engine") == "pocket":        # the voice model's licence asks for a credit
+        kit = {**kit, "voice_credit": studio.POCKET_CREDIT}
     (edit / "exports" / "publish.md").write_text(kit_text(kit, sc, tm, jload(edit / "shots.json", {}) or {}), encoding="utf-8")
     print(f"KIT {edit / 'exports' / 'publish.md'}")
-    return 0
+    return 1 if gaps else 0
 
 
 # ---------------------------------------------------------------- the render, checked at every cut
@@ -1846,7 +2978,27 @@ def cmd_qa(edit):
 
 # ---------------------------------------------------------------- Shorts from the finished video
 # measured on published Shorts of this kind: three or four words in capitals a little below the middle, the said word white and the rest grey
-SHORT_CAPTIONS = {"size_pct": 4.6, "case": "upper", "effect": "karaoke", "weight": 800, "stroke": True, "words_per_caption": 3, "y_pct": 61, "inactive_opacity": 0.55}
+SHORT_CAPTIONS = {"size_pct": 4.6, "case": "upper", "effect": "karaoke", "weight": 800, "stroke": True, "words_per_caption": 3, "y_pct": 61, "inactive_opacity": 0.55,
+                  "emphasis_color": LOOK["accent"]}
+PLAIN = set("about after again because before being could every first other their there these thing things think those through under where which while would".split())
+
+
+def key_words(words):
+    """Marks the words a Short's captions put in the accent: numbers, and the long words that carry the point (at most one in four)."""
+    out, since = [], 9
+    for x in words:
+        w = re.sub(r"[^\w%$]", "", str(x["w"]))
+        hit = bool(re.search(r"\d", w)) or (len(w) >= 8 and w.lower() not in PLAIN and since >= 3)
+        since = 0 if hit else since + 1
+        out.append({**x, "emph": True} if hit else x)
+    return out
+
+
+def hook_word(title, words):
+    """One word for the card a Short opens on: the title's longest word, or the first long word said."""
+    c = [w for w in re.findall(r"[A-Za-z0-9%$']+", str(title)) if w.lower() not in PLAIN and len(w) > 2]
+    c = c or [re.sub(r"[^\w]", "", str(x["w"])) for x in words[:12] if len(str(x["w"])) > 4]
+    return max(c, key=len).upper() if c else ""
 
 
 def short_ranges(sc, tm, count=3, lo=14.0, hi=58.0):
@@ -1917,8 +3069,14 @@ def cmd_shorts(edit, count=3, reveal=False):
                weight=400, color="#FFFFFF", line_height=1.04, anim={"in": "pop", "out": "none", "dur": 0.2})
         mine = [{"w": x["w"], "start": round(x["start"] - p["a"], 3), "end": round(min(x["end"], p["b"]) - p["a"], 3)}
                 for x in words if p["a"] <= x["start"] < p["b"]]
+        hook = str(p.get("hook") or hook_word(p["title"], mine))
+        if hook:                # the first second: one word over the picture, then it is gone
+            hs = min(W * 0.36, W * 0.88 / max(1.0, anton_w(hook, 1.0)))
+            S.shape(0, 0.9, track="Hook bg", x=W / 2, y=H * 0.43, w=W, h=bh, fill="#0A0C12", opacity=0.72, anim={"in": "none", "out": "fade", "dur": 0.2})
+            S.text(hook, 0, 0.9, track="Hook", x=W / 2, y=H * 0.43, w=int(W * 0.94), size=int(hs), font=DISPLAY, weight=400, color=LOOK["accent"],
+                   anim={"in": "pop", "out": "fade", "dur": 0.14}, keys={"scale": [[0, 1.15, "out"], [0.2, 1.0, "out"], [0.9, 1.06, "linear"]]})
         if mine:
-            S.captions(mine, style=SHORT_CAPTIONS, start=0, end=d, track="Captions")
+            S.captions(key_words(mine), style=SHORT_CAPTIONS, start=0, end=d, track="Captions")
         S.sc["duration"] = d
         name = f"studio.short{n}.scene.json"
         jsave(edit / name, S.done())
@@ -1935,6 +3093,14 @@ def cmd_shorts(edit, count=3, reveal=False):
 
 # ---------------------------------------------------------------- self-check
 def demo():
+    ws = [{"w": "So", "start": 0.5, "end": 0.7}, {"w": "um,", "start": 0.8, "end": 1.1}, {"w": "the", "start": 1.3, "end": 1.4}, {"w": "best", "start": 1.4, "end": 1.6},
+          {"w": "way", "start": 1.6, "end": 1.8}, {"w": "the", "start": 2.6, "end": 2.7}, {"w": "best", "start": 2.7, "end": 2.9}, {"w": "way", "start": 2.9, "end": 3.1},
+          {"w": "to", "start": 3.1, "end": 3.2}, {"w": "grow", "start": 3.2, "end": 3.5}, {"w": "is", "start": 5.0, "end": 5.1}, {"w": "consistency.", "start": 5.1, "end": 5.8}]
+    keep, what = cut_plan(ws, 6.5)
+    assert what == {"fillers": 1, "restarts": 1}, what
+    assert keep[0][0] <= 0.5 - PAD + 1e-6 and all(a < z for a, z in keep) and sum(z - a for a, z in keep) < 4.0, keep
+    assert not any(a < 0.95 < z or a < 1.5 < z for a, z in keep), "the um and the false start are out"
+    assert any(a <= 3.2 - PAD + 1e-6 and z >= 3.5 for a, z in keep), "a kept word keeps its padding"
     with tempfile.TemporaryDirectory() as td:
         e = Path(td)
         jsave(e / "brief.json", {"prompt": "x", "aspect": "16:9", "voice": False, "text": True, "music": False})
@@ -1969,6 +3135,24 @@ def demo():
                         {"hook-2": {"file": "shots/hook-2.mp4", "from": "https://www.youtube.com/watch?v=abc", "title": "City", "by": "Chan"}})
         assert "0:00 Intro" in text and "- https://www.example.org/a" in text and "City by Chan: https://www.youtube.com/watch?v=abc" in text, text
         assert domain("https://www.nature.com/articles/x") == "nature.com" and mmss(125) == "2:05"
+        kg = kit_gaps({"titles": ["A", "B", "C" * 61], "description": "One.\nTwo.\nThree.", "tags": ["x"] * 12}, ["0:00 a", "0:05 b", "0:40 c"])
+        assert len(kg) == 2 and "60 characters" in kg[0] and "chapters" in kg[1], kg
+        kw = key_words([{"w": "The"}, {"w": "satellite"}, {"w": "gains"}, {"w": "38"}, {"w": "microseconds"}])
+        assert [bool(x.get("emph")) for x in kw] == [False, True, False, True, False], kw
+        assert hook_word("Why time slows down", []) == "SLOWS"
+        more = json.loads(json.dumps(good))
+        more["scenes"][0]["shots"] = [{"kind": "word", "text": "time is elastic"}, {"kind": "versus", "items": [["Earth", 24], ["Orbit", 38]], "unit": " h"},
+                                      {"kind": "place", "text": "Bern, 1905", "sub": "Swiss patent office"}]
+        more["scenes"][2]["shots"] = [{"kind": "timeline", "events": [["1905", "Special relativity"], ["1971", "Clocks on jets"], ["1977", "GPS test"]]},
+                                      {"kind": "line", "points": [["0", 1.0], ["0.5c", 1.15], ["0.9c", 2.29], ["0.99c", 7.09]], "unit": "x"},
+                                      {"kind": "paper", "title": "A paper", "highlight": "The line.", "finding": "Moving clocks run slow."}]
+        jsave(e / "scenes.json", more)
+        assert check(e) == [], check(e)
+        assert cmd_build(e) == 0
+        more["scenes"][0]["shots"][1]["items"].append(["Moon", 3])
+        jsave(e / "scenes.json", more)
+        assert any("exactly two" in x for x in check(e)), check(e)
+        jsave(e / "scenes.json", good)
         subs = [(0.0, 3.0, "we started the company in a garage"), (3.0, 6.0, "and then the board decided"), (6.0, 9.5, "to fire me from my own company."), (40.0, 43.0, "later on")]
         win = best_window(subs, ["board", "fire"])
         assert win and win[0] <= 3.0 and "fire me" in win[2] and best_window(subs, ["rocket", "moon"]) is None, win
@@ -2003,8 +3187,16 @@ def demo():
         jsave(e / "scenes.json", ai)
         assert any("fallback" in x for x in check(e)), check(e)
         jsave(e / "scenes.json", good)
+        keep = (genshot.pick, genshot.estimate, genshot.balance)      # Muapi's price line, with a stand-in for its three calls
+        genshot.pick, genshot.estimate, genshot.balance = (lambda q, cat=None: (q + "-model", ["prompt"])), (lambda m, body: 0.36), (lambda k: 0.5)
+        try:
+            ln = ai_muapi_line({"aspect": "16:9", "ai_quality": "best"}, [{"prompt": "a"}, {"prompt": "b", "quality": "draft"}, {"prompt": "c", "quality": "nonsense"}], "k")
+        finally:
+            genshot.pick, genshot.estimate, genshot.balance = keep
+        assert "3 shots" in ln and "$1.08" in ln and "best-model, draft-model" in ln and "balance is $0.50" in ln and "too low" in ln, ln
         assert title_score({"title": "Tokyo 4K drone footage", "duration": 300}) > title_score({"title": "Tokyo explained | podcast", "duration": 300})
         assert fit_cmd("a", "b", 1920, 1080)[-1] == "b" and "-t" in fit_cmd("a", "b", 1920, 1080, 3.0)
+    assert storytools.demo() == 0 and motionkit.demo() == 0 and genshot.cmd_demo() == 0
     print("longvideo demo ok")
     return 0
 
@@ -2016,8 +3208,19 @@ def main(argv):
     sub.add_parser("tools")
     for name in ("check", "sheet", "build", "kit", "briefs", "qa", "charts"):
         sub.add_parser(name).add_argument("edit")
+    p = sub.add_parser("graphics"); p.add_argument("edit"); p.add_argument("--only", nargs="*")
     sub.add_parser("bites").add_argument("edit")
+    sub.add_parser("subjects").add_argument("edit")
+    sub.add_parser("frames").add_argument("edit")
+    sub.add_parser("filmsheet").add_argument("edit")
+    q = sub.add_parser("look")
+    q.add_argument("edit")
+    q.add_argument("--only", nargs="*")
+    p = sub.add_parser("models"); p.add_argument("edit"); p.add_argument("topic", nargs="?", default="")
     p = sub.add_parser("find"); p.add_argument("edit"); p.add_argument("--only", nargs="*")
+    p = sub.add_parser("claims"); p.add_argument("edit"); p.add_argument("--gate", action="store_true")
+    p = sub.add_parser("music"); p.add_argument("edit"); p.add_argument("--feel", default=""); p.add_argument("--bpm", default=""); p.add_argument("--use")
+    sub.add_parser("sfx-setup")
     p = sub.add_parser("voiceover"); p.add_argument("edit"); p.add_argument("file")
     p = sub.add_parser("shorts"); p.add_argument("edit"); p.add_argument("--count", type=int, default=3); p.add_argument("--reveal", action="store_true")
     p = sub.add_parser("sound"); p.add_argument("edit"); p.add_argument("--mood", default="linear")
@@ -2029,7 +3232,10 @@ def main(argv):
             "kit": lambda: cmd_kit(a.edit), "briefs": lambda: cmd_briefs(a.edit), "setkey": cmd_setkey,
             "voiceover": lambda: cmd_voiceover(a.edit, a.file), "shorts": lambda: cmd_shorts(a.edit, a.count, a.reveal),
             "bites": lambda: cmd_bites(a.edit), "qa": lambda: cmd_qa(a.edit), "tools": cmd_tools, "demo": demo,
-            "charts": lambda: cmd_charts(a.edit)}[a.cmd]()
+            "charts": lambda: cmd_charts(a.edit), "claims": lambda: cmd_claims(a.edit, a.gate),
+            "subjects": lambda: cmd_subjects(a.edit), "models": lambda: cmd_models(a.edit, a.topic),
+            "frames": lambda: cmd_frames(a.edit), "filmsheet": lambda: cmd_filmsheet(a.edit), "look": lambda: cmd_look(a.edit, a.only), "graphics": lambda: cmd_graphics(a.edit, a.only),
+            "music": lambda: cmd_music(a.edit, a.feel, a.bpm, a.use), "sfx-setup": cmd_sfx_setup}[a.cmd]()
 
 
 if __name__ == "__main__":

@@ -493,7 +493,8 @@ const scOpen=id=>id in scSecs?!!scSecs[id]:false,scSave=(k,o)=>{try{localStorage
 function scTabsOf(it){const m={text:'Text',shape:'Shape',video:'Video',image:'Image',card:'Card',captions:'Captions'}[it.type];
   return [...(m?[['main',m]]:[]),...(/^(video|audio)$/.test(it.type)?[['audio','Audio']]:[]),...(scVis(it)?[['anim','Animation']]:[]),...(/^(video|audio)$/.test(it.type)?[['speed','Speed']]:[])]}
 const SCI={left:'<svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h8M2 12h11"/></svg>',center:'<svg viewBox="0 0 16 16"><path d="M2 4h12M4 8h8M2.5 12h11"/></svg>',right:'<svg viewBox="0 0 16 16"><path d="M2 4h12M6 8h8M3 12h11"/></svg>'};
-SC.insp=function(){if(!SC.on||(scPcol()?SC.noprops:SC.noside))return;const ids=[...SC.sel].filter(k=>scGet(k)),B=$('ibody');
+SC.insp=function(){if(!SC.on)return;{const k=[...SC.sel].filter(x=>scGet(x)).join(','),was=SC._opk;SC._opk=k;if(k&&k!==was&&(scPcol()?SC.noprops:SC.noside))return scOpenInsp()}   // fork: a new pick opens Properties when the panel is closed; closing it with that pick still on keeps it closed
+  if(scPcol()?SC.noprops:SC.noside)return;const ids=[...SC.sel].filter(k=>scGet(k)),B=$('ibody');
   if(!ids.length){if(!scPcol()){if(tool&&tool!=='insp')return;if(tool!=='insp')openTool('insp')}const h='<p class="ihead"><b>Nothing picked</b><span>Click anything on the video or the timeline to change it here.</span></p>';if(B._h!==h)B.innerHTML=B._h=h;return}
   if(!scPcol()){if(tool&&tool!=='insp'&&!SC.pick)return;if(tool!=='insp')openTool('insp')}SC.pick=0;const t=scNow(),its=ids.map(k=>scGet(k).it),one=its[0],solo=its.length===1;
   const sh=p=>its.every(i=>scFields(i).includes(p)),val=p=>p==='volume_db'?Math.round(Math.max(SCDBMIN,scDb(one.volume??1))*10)/10:KEYP.includes(p)?scVal(one,p,t):scPath(one,p),
@@ -549,7 +550,7 @@ SC.insp=function(){if(!SC.on||(scPcol()?SC.noprops:SC.noside))return;const ids=[
   const kd=solo&&scKd(),kg=kd&&KG.find(x=>x[0]===kd.g),kk=kd?scKeysAt(one,kg[2],kd.u):[],ke=kk.length?kk[0][2]||'linear':null;   // the keyframe picked on the lane
   const kh=kk.length?`<div class="isec sckds"><div class="tf"><span>${kg[1]} keyframe</span><div class="tfv"><em class="num">${fmtx(one.start+kd.u)}</em></div></div><div class="tf"><span>Ease to the next</span><div class="tfv"><select id="scke" aria-label="ease to the next keyframe">${(SCEASE.some(o=>o[0]===ke)?SCEASE:[[ke,ke],...SCEASE]).map(([k,n])=>`<option value="${k}"${k===ke?' selected':''}>${n}</option>`).join('')}</select></div></div><button class="ifull" id="sckdel">Delete keyframe</button></div>`:'';
   const tabs=tl.length>1?`<div class="sctabs" role="tablist">${tl.map(([k,n])=>`<button role="tab" class="${k===tab?'on':''}" data-tab="${k}" aria-selected="${k===tab}">${n}</button>`).join('')}</div>`:'';
-  const h=`<p class="ihead"><b>${nm}</b><span>${sub}</span></p>${tabs}${kh}${body}<button class="ifull" id="scdel">Delete</button>`;
+  const h=`<p class="ihead"><b>${nm}</b>${sub===nm?'':`<span>${sub}</span>`/* fork: not the same word twice */}</p>${tabs}${kh}${body}<button class="ifull" id="scdel">Delete</button>`;
   B.dataset.kind=kind;if(B._h===h||SC.scrub)return;const f=document.activeElement;if(f&&B.contains(f)&&f.dataset.p&&/^(number|textarea|color|select-one)$/.test(f.type))return;B._h=h;B.innerHTML=h};
 $('ibody').addEventListener('toggle',e=>{const d=e.target,g=d.dataset&&d.dataset.sec;if(!g||scOpen(g)===d.open)return;scSecs[g]=d.open;scSave('review-scsec',scSecs)},true);
 // a slider and its number are the same field: either one moves the other, live; the number may show a scaled value (% for 0-1)
@@ -691,7 +692,7 @@ SC.txSync=function(){if(!SC.on||typeof W==='undefined'||!W.length)return;const m
 document.addEventListener('pointerdown',e=>{if(!SC.on||e.button||!e.target.closest('#stage')||e.target.closest('#scover,button,input,select,textarea,[contenteditable],.pmenu')||!SC.sel.size&&!SC.crop)return;SC.edDone();SC.sel.clear();SC.crop=false;SC.show()});
 
 // the side panel's ×: closed stays closed (a pick never opens it, so the video never jumps); Properties or any rail tool opens it
-try{SC.noside=localStorage.getItem('review-scside')==='0'}catch(e){}
+try{const v=localStorage.getItem('review-scside');SC.noside=v===null?innerWidth<1280:v==='0'}catch(e){}   // fork: in a narrow window the side panel starts closed so the video has the room; your own choice is kept
 function scSide(open){SC.noside=!open;document.body.classList.toggle('scnoside',!open);try{localStorage.setItem('review-scside',open?'1':'0')}catch(e){}}
 document.body.classList.toggle('scnoside',!!SC.noside);
 const scOT=openTool;openTool=function(n){if(n==='insp'&&scPcol()){scProps(true);return}if(SC.on&&n&&SC.noside)scSide(true);const r=scOT(n);$('xbody').hidden=n!=='sctext';if(scPcol())$('ibody').hidden=false;if(n==='sctext'){$('tsht').textContent='Text';$('railtext').classList.add('on');SC.textPanel()}return r};
@@ -861,7 +862,8 @@ document.addEventListener('keydown',e=>{if(!SC.on||typingIn(e.target)||SC.edit||
 
 // ---- Properties in a column of its own beside the tool panel, CapCut desktop's middle panel: Media, Text or Sounds stay open
 // on the left while a pick shows its settings here. On a narrow window it shares the left panel as before
-SC.pmq=matchMedia('(min-width:1100px)');
+SC.pmq=matchMedia('(min-width:1400px)');   // fork: Properties gets a column of its own only from 1400px (was 1100), below that two side panels crushed the video
+
 function scPcol(){return SC.on&&SC.pmq.matches}
 try{SC.noprops=localStorage.getItem('review-scprops')==='0'}catch(e){}
 function scProps(open){SC.noprops=!open;document.body.classList.toggle('scnoprops',!open);$('railinsp').classList.toggle('on',open);try{localStorage.setItem('review-scprops',open?'1':'0')}catch(e){}if(open){$('ibody')._h=null;SC.insp()}}
@@ -870,7 +872,7 @@ function scProps(open){SC.noprops=!open;document.body.classList.toggle('scnoprop
   document.querySelector('main').insertBefore(ps,document.querySelector('.left'));$('pclose').onclick=()=>scProps(false);
   document.body.classList.toggle('scnoprops',!!SC.noprops);
   const st=document.createElement('style');st.textContent=`#pside{display:none}
-@media (min-width:1100px){body.scene:not(.scnoprops) #pside{display:flex;grid-area:1/2/3/3;width:300px;flex-direction:column;background:var(--panel);border-right:1px solid var(--line);overflow:hidden;min-height:0}
+@media (min-width:1400px){body.scene:not(.scnoprops) #pside{display:flex;grid-area:1/2/3/3;width:300px;flex-direction:column;background:var(--panel);border-right:1px solid var(--line);overflow:hidden;min-height:0}
 body.scene main{grid-template-columns:auto auto minmax(0,1fr) auto auto}body.scene .stagewrap{grid-area:1/3/2/4}body.scene .transport{grid-area:2/3/3/4}
 body.scene main>#rszside{grid-area:1/4/3/5}body.scene main>aside{grid-area:1/5/3/6}#pside #ibody{display:block}
 #pside .tsh button{margin-left:auto;width:28px;height:28px;border-radius:7px;font-size:18px;color:var(--muted)}#pside .tsh button:hover{background:var(--hover);color:var(--ink)}

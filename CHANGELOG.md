@@ -2,6 +2,407 @@
 
 What changed for every user, newest first.
 
+## studio 0.25.0 (this fork, 2026-12-11)
+
+- **One design system on every screen.** Measured before: 16 type sizes, 10 weights and 9 corner sizes across eight
+  pages, page titles at three sizes, capital-letter section labels, half a page in a typewriter font. Now: six sizes
+  (12 13 14 16 20 24), three weights, four corner sizes, sentence case, one typeface, in the app and the editor.
+  `plugins/studio/theme/snap.py` applies it to every style rule, so a new screen cannot drift. Checked against the
+  signs list of the unslop skill (Damir Sokolovsky, CC BY 4.0), kept on this Mac as reference.
+- **The voice actor list no longer buries the form**: one row a group in a box that scrolls, so Style, Shape, Length
+  and the Make button stay in view.
+- **Activity names each row by its video**, not by a code.
+- **A video you deleted no longer leaves "Working" lit** in the sidebar.
+- **Sounds made by ElevenLabs** (New video, Include): each scene's sounds are made for it on your own ElevenLabs
+  account, kept so none is paid for twice; free recordings are the fallback. A refused key now says which permission
+  to switch on.
+- Connections: no letter-in-a-box tiles, no glow on status dots.
+- **New video is rebuilt as its own screen** (`plugins/studio/theme/home.js`, `studioNewView`): the format as tabs, the
+  form as labelled rows in sections, the voice actor as one line with the list behind Change, and a summary rail that
+  says what will be made and holds the one action. In a narrow window the rail is a bar under the form. Nothing
+  overlaps or clips from 800 to 1470 px wide. Edit my clips is in the same screen: its clip picker, script,
+  attachments, b-roll and notes as sections, and Next: pick a style in the rail. Pick a style, the step after it, is the
+  same screen too: the styles as a grid, the clips and the chosen style in the rail.
+- Skills is three tabs, one list each: Yours, Built in and Craft library. Built-in skills have a plain name and one
+  line on what they do, grouped by what they are for; the full text opens on a click. The craft library is listed by
+  project, each skill once.
+- Library has the same heading and tabs as Skills, with a search on each tab. Worlds stay a picture grid; characters
+  and props, which have no pictures, are lists instead of rows of empty tiles. The clip downloader is a labelled form
+  with your saved clips listed under it.
+- Settings has the same heading and tabs as Skills and Library, in one column. Connections are a list (the service
+  and what it is for, its state, one button) instead of cards of different shapes; every card uses the same sizes.
+- Brand with no kit yet opens on the form that makes one (website, a few lines, pictures); bringing your own file is
+  the smaller choice under it. Styles uses the same tabs as the other pages and no longer repeats New style as a tile.
+- Home lists your newest videos as rows (picture, name, where each stands, Open) in place of the count in a pill.
+  Videos is named as the sidebar names it, has New video in its heading and a count beside each section.
+- Video cards end in one row: a dot and where the video stands, then a small Open. A video you exported says
+  Exported, not that it is waiting for you; the card's facts include its length.
+- In a narrow window the editor's side panel starts closed, so the video has the room; Properties opens it. Its back
+  link says Videos, and the Claude control shows no session id in the app. Activity uses the same rows as the other lists.
+- Brand with a saved kit sits in the same centred column as Settings; a colour's name is shown in full and not repeated (Accent · Accent).
+- Editor: picking something on the video or the timeline opens Properties when the side panel is closed. Closing the panel keeps it closed until you pick something else.
+- Editor: the Transcript button only shows on videos that have a transcript; Properties no longer repeats a name under itself (Captions / Captions).
+- Editor side panels: Add text is a proper button (it was a thin bar), caption colours are round, caption looks sit on neutral grey, and Properties only takes a second column in windows 1400 px or wider so the video is not crushed.
+- Starting while macOS is still asking for access to your videos folder no longer shows a blank window: the app says what it is waiting for, and what to switch on if access was refused.
+- Editor feedback panel: the help text and the note box's hint are shorter, so neither is cut off in a small window.
+- Editor header in a narrow window: the video's name is no longer cut off; the Claude control shows its dot and button, with the status as its tooltip.
+- Light mode: the faintest grey text (tab counts, Optional, section hints) is dark enough to read on white.
+- A style's page previews captions on a neutral grey frame (it was brown) and says so: Shown on a blank frame.
+- The slim sidebar no longer squeezes its rows together in a short window.
+- Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
+
+## studio 0.24.4 (this fork, 2026-12-11)
+
+- **The first screen no longer says "Downloads next" when everything is downloaded.** It read a record a past run
+  left, which listed a voice as failed although it was on disk. It now asks the folders themselves.
+- **The first screen says what the macOS Desktop question is for**: your video library is kept there. macOS asks
+  again after each update.
+- **A script says what the research found.** One specific thing for every 8 seconds (a person, a year, a place, a
+  measured number), at least 4, and at least half the scenes name their source, shown on the script card.
+- **"Create from a prompt" starts at 60 seconds**, not 30: 30 seconds holds about 80 words.
+
+## studio 0.24.3 (this fork, 2026-12-11)
+
+- **An approved script stays approved.** The critic marks a script once; its lines are remembered, so nothing after
+  your approval sends it back. A test video's approved script was marked again, rewritten four times and put to you
+  twice.
+- **No "Go to the Terminal" in the app**, and no "Answer in Claude Code instead" under a question in the editor.
+
+## studio 0.24.2 (this fork, 2026-12-11)
+
+- **The script is shown in the chat panel, not in a pop-up.** In the editor Claude's question now sits where the notes
+  are, beside the video. A script is laid out in parts: the title, its length and sources, the angle, then each scene
+  with its job in the story (Hook, Setup, Build, Turn, Payoff, Close), the spoken line, what is on screen and its
+  sounds. It was one bold paragraph in a box over the video.
+- **A script is told, not noted.** Every scene names its beat; a script with no hook, turn or close, with fragments
+  for sentences ("Somewhere close: rocks.") or a First, Second, Third list is refused before you see it.
+
+## studio 0.24.1 (this fork, 2026-12-11)
+
+- **The voice actor is the second thing on the form**, right under what the video is about, on both "Create from a
+  prompt" and "Long video". It was the last section, below the fold, where it was not found.
+- **3D or flat 2D is your pick** on "Create from a prompt" (3D first). A script that does not match it is refused.
+- **Every script is marked by a critic before you see it**, whatever its length: a fresh reader marks the lines
+  against the story rubric (the hook, one question, told not listed, said not written, the ending) and the script is
+  rewritten until it passes. Before, only videos of a minute or more were.
+- **A year is said as a year.** The Narrator voice read "In 1964" as "one ten thousand nine hundred sixty"; years are
+  now spoken as "nineteen sixty-four".
+- **Captions show the script's words**, timed by the voice. They showed what the transcriber heard ("Petricor",
+  "In 1 Ten").
+- **Scene builders record the skills they used**: each scene's folder holds `skills-used.md`, what it took from the
+  craft library skills its brief named, or the scene is sent back.
+
+## studio 0.24.0 (this fork, 2026-12-11)
+
+- **No background music unless you ask for it.** Music was ticked by default on every form and laid under every
+  video. It is now off until you tick it.
+- **The sounds of what is on screen.** A script names what is heard in each scene (rain on a window, coins dropping,
+  a page turning) and when; a real recording of each is found, cut and laid in at that moment, under the voice.
+  Recordings are public domain only (CC0, through Openverse, mostly from freesound.org), fetched onto this computer,
+  and shown as their own "Sound effects" pieces on the timeline (`foley.py`).
+- **Every video is researched first, however short** (the new `research` skill). The topic is read up from several
+  kinds of source into the video's `research.md` with numbered sources, and a script is refused while it says a
+  number the research does not hold (`research.py check`, `claims`). Before, only videos of a minute or more were.
+- **Your brand kit is used by every video made from a prompt** (the new `brand` skill). With "Use for every video"
+  on, the kit's colours and font are put on every scene, the script follows its voice and its words to use and
+  avoid, and scene builders are told its do and don't. Before, only edits of your own footage used it.
+- **A script must say what stays the same in every scene** (`thread`), so scenes built one by one match.
+- **Black and white.** The app and the editor are redrawn in neutral greys with one typeface: no orange, no cream,
+  no serif headings; primary buttons are solid black (white in dark mode). Both themes are complete.
+- **The Library scrolls**, its cards keep their own height, a character's list of moves is cut to five with "+N
+  more", and a card with no picture shows a quiet placeholder instead of a giant letter.
+- **The Skills page shows what is installed**: Framewise's own skills, and the craft library (682 skills in 130
+  projects) grouped by project with a search box, above your own skills.
+
+## studio 0.23.1 (this fork, 2026-12-11)
+
+Found by making a whole video in the app from one sentence and watching it through.
+
+- **The editor is readable in the light theme.** The box where you approve the script, and the editor's top bar
+  while a video is being made, had light text on a light ground. The editor now has a full set of light colours.
+- **Scenes of one video match each other.** Every scene is built on its own, so one chart came out drawn six ways
+  (one of them in 3D). The script now carries a `thread`: the one thing the video follows and how it is drawn. Every
+  scene's brief gets it, with what the scene before and the scene after show.
+- **A video made from a prompt is named by its script's title**, not by the first words of the prompt cut off
+  mid-word, and its exported file no longer ends in "- My style". Its card says "Animated" or "Long video", not
+  "Full edit".
+- **The editor's words fit a video with no footage**: "Making your video", not "Making the cut. Your clip plays
+  meanwhile", and in the app notes go "to Claude", not "to your Terminal Claude".
+- Claude's status in the editor's top bar no longer runs over the video's name or cuts off its own button.
+- A skill that two projects in the craft library both carry is named once in a brief, not twice.
+
+## studio 0.23.0 (this fork, 2026-12-11)
+
+- **The craft library is used, not only stored.** Every scene's brief now names the two or three skills in the
+  library that fit that scene, with their paths, under "Read these first": matched on the scene's own description
+  (rare words count more), one per project, and never another engine's recipe (a Remotion scene gets Remotion's
+  own skills first, an HTML scene never gets a Blender one). Before, a brief only said the library existed. Animated
+  videos and long videos both.
+- **Scenes written in Manim.** The engine the 3Blue1Brown channel built for maths and diagrams. A scene with
+  `"engine": "manim"` gets a Manim brief and a starter `scene.py`; `rscene.py check` renders it in Manim's own
+  Python under the shared render budget and checks it like every other clip. Manim is a download (about 320 MB,
+  Settings, or `rscene.py manim-setup`; on a Mac it needs Homebrew for cairo and pango). Without LaTeX, formulas are
+  built from text, and the check refuses `MathTex`.
+
+## studio 0.22.1 (this fork, 2026-12-11)
+
+- **Voice samples play in the app.** Pressing a voice in the picker did nothing in the Mac app: the app's media
+  player asked for the sample itself, without the page's sign-in and in byte ranges, and the server refused. The
+  page now fetches the sample and plays it from memory, and says so when a sample cannot be played instead of
+  staying silent. The voices themselves were recording correctly all along.
+- The Studio voice can be named on the command line (`voice --engine pocket`).
+
+## studio 0.22.0 (this fork, 2026-12-11)
+
+- **Scenes written in Remotion.** The final render already went through Remotion; now a scene's own picture can be
+  a Remotion component too. A scene with `"engine": "remotion"` in scenes.json (or the whole video) gets a Remotion
+  brief and a starter `Scene.tsx`; `rscene.py check` renders it with the Remotion already installed (no second
+  copy), under the shared render budget, checks its length, size, that it is not black or still, makes a sheet of
+  five frames, and `build` picks the clip up like any other. A scene may not use timers, the clock, random numbers,
+  CSS animations or the internet: the check reads the source for them.
+- **Eleven more skill sets in the craft library** (fetched on each computer, reference only, never run): two for
+  Remotion (cinematic pacing, motion craft), LottieFiles' motion design principles, two for three.js (open-3d-skills,
+  the Three.js skill package), Manim, an explainer pipeline, three for editing footage, and a directing rule set.
+  131 projects and 682 skills are indexed. Two of the eleven publish no open licence (Motion-graphics-skill,
+  video-editor-skills): they stay on the computer and are not in this repository.
+
+## studio 0.21.0 (this fork, 2026-12-11)
+
+- **Thumbnail and title test.** A finished video's menu has "Test thumbnails and titles". Its thumbnails, at the
+  size a phone shows them, and its title options go in front of 50 simulated viewers, ten at a time; every group
+  sees them in a different order under different letters, so none wins by sitting first. A panel at the side of the
+  window shows each option's share, how many picked it, a few of the viewers' reasons, and how far to trust the
+  lead ("a clear lead", "a small lead", "too close to call"). The publishing kit gets the same numbers. These are a
+  model's judgement of the real pictures, not click data, and the panel says so. New skill `viewer-test`
+  (`plugins/studio/skills/viewer-test`), job `viewertest`, routes `/studio/test` and `/studio/test/img`.
+
+## studio 0.20.0 (this fork, 2026-12-11)
+
+- **A new look, in both themes.** Warm neutral surfaces separated by hairlines, one flat accent (vermilion) kept for
+  the one thing to press, headings in the system serif, small facts in mono. No gradients, glows, lifted cards or
+  blue. Home has a left edge: the question, the box, then the six formats as a numbered index. The splash, the
+  editor page, the mark and the app icon follow. The theme is `plugins/studio/theme/home.css` (tokens at the top).
+- **Narrator voices.** Ten natural voices that run on the Mac (ZONOS3-Mini, Apache 2.0, through mlx-audio, Apple
+  silicon): Rupert, Wyatt, Cillian, Thaddeus, Jett, Imogen, Savannah, Willow, and Arjun and Ananya in Hindi. Measured
+  on a 16 GB M4: 17 s of speech in under 4 s, about 3.5 GB of memory; a test paragraph transcribed back word for
+  word. Fetched once by setup (about 2 GB) into `~/.ai-video-editor/voice-mlx`. They are first in the voice picker
+  and what a video uses when none is chosen. Qwen3-TTS 1.7B was tried and left out: slower than real time, 7 GB.
+- **Why the voice had got worse, fixed.** A fresh setup on 30 Nov rebuilt the editor's Python without the Kokoro and
+  Microsoft voice packages; their pack still said Ready (it only looked for the model files), so videos fell to a
+  worse voice. The pack now checks its packages and reinstalls them. Kokoro's fallback voice is `af_heart` (graded A
+  on its model card; `bm_george` is a C).
+- **Splash:** the last row said "After this" on every start. It now says Ready once the downloads are there, and
+  "Downloads next" on a first run.
+
+## studio 0.19.1 (this fork, 2026-12-11)
+
+- **The app can no longer be replaced by the original's update.** Inside the Mac app, Settings > Update ran the
+  original project's updater: it installed their plugin and restarted the window on it, so the app showed their
+  pages with none of this fork's work. The app now never offers that update, never starts it by itself and never
+  restarts onto another copy of the code. A new version of the app is its next installer.
+- **Home with an empty library** opens on the create box, not on the original's "Make your first video" page.
+
+## studio 0.19.0 (this fork, 2026-12-10)
+
+- **Six more skill sets in the craft library**, fetched on each computer by setup (all MIT, reading material
+  only): machine-skill and factory-skill (AirsupHQ), teardown (elvarofficial), anatomy (wheresryan22), anima
+  (Garinmckayl) and SeeCode (Aryanutkarsh): photoreal machines, factories as simulations, machines that come
+  apart, isometric figures, biology, and animated diagrams in 45 types. Left out: Tinycharts (april-zhu.com),
+  whose free licence forbids commercial work and products.
+
+- **The freeze, found.** The renderer starts several Chromes for one clip by itself (5 on a 16 GB Mac, each
+  budgeted 1.5 GB) and expects one render at a time; clip builders run together, so three clips were 15 Chromes
+  and twelve were 60, all drawing 3D. The Mac froze within seconds of the renders starting and its watchdog
+  restarted it, three times in one day. Every clip on a computer now shares one budget: on 16 GB, two clips at
+  once with two Chromes each. Measured with four checks asked at once: 2.1 GB at the peak, 65% of memory free.
+  The earlier limit of three clips at once did not help, because each still started five Chromes.
+
+- **A build that died is picked up again, and scenes no longer render all at once.** Twelve scenes rendering at
+  the same time (each a Chrome drawing 3D) froze a 16 GB Mac until it restarted itself; the app then showed
+  "Animating" for hours because nothing noticed the build was gone. Now only a few clips are checked and rendered
+  at once (one per 5 GB of memory: 3 on 16 GB, 6 at most), and a build whose hidden Claude is no longer running is
+  started again within a minute of the app being open, told to carry on from the files already made. After three
+  stops it is marked failed with the reason instead of being started for ever.
+
+- **AI-generated shots through Muapi.** A fourth generator beside Runway, Higgsfield and Google: one Muapi key
+  (Settings > Connections > AI video) reaches Seedance, Kling, Veo and Wan. A long video's `ai` shot can name a
+  `camera` move and a `quality` (draft, good, best: about $0.15, $0.36 and $0.60 for 5 seconds today). `check`
+  prints the exact total from Muapi's own free price estimate and the account's balance, and a shot priced over $3
+  is never sent. The request shapes were read from the MIT-licensed Open Generative AI studio; none of its code is
+  included. Not yet run with a paid key: the price estimate and the model list are live-tested, the generation
+  itself only against a stand-in server.
+
+- **Real models, type and icons, fetched on each computer.** Setup now also downloads, from their publishers into
+  `~/.ai-video-editor`: a rigged human with 250 animations and 29 looks plus animals (Mesh2Motion, CC0), ten world
+  kits in one style (KayKit, CC0), about 1,500 low-poly models (Quaternius, CC0, from a mirror of his packs), nine
+  open titling families (Google Fonts, OFL), Phosphor icons (MIT), and five more three.js and character skill sets
+  for the craft library (MIT). About 2,500 models are indexed (`assets3d.py find ship`); every 3D scene has them
+  linked in with how to load and pose them, and the director names one model family and one pair of fonts per film.
+- **A new first run.** A new splash screen, and one "Set up Framewise" button that installs every missing tool and
+  Claude Code in turn. Inside the app the editor's own setup and the studio's downloads start by themselves the first
+  time, into the one `~/.ai-video-editor` folder.
+- **Security and robustness, from a review of the studio's code.** The export pack no longer goes through a shell (a
+  folder name could have been read as a command); text from a script can no longer close the `<script>` or `<style>`
+  of a graphic's page; the voice denoiser is checked against its published SHA-256 before it may run; pictures are
+  fetched only over https from public hosts, capped at 40 MB and checked to be pictures; the clip downloader refuses
+  local addresses, negative times and more than three downloads at once; one malformed shot no longer ends a whole
+  footage search or graphics pass; export pack and Shorts run one at a time per video and close their logs.
+- The design step now runs alongside the fact check and the voice (about 15 minutes saved on a 5 minute video).
+- **Real 3D graphics.** Bars, a number, a tier list, a document and exploded layers are now drawn by three.js on one
+  lit stage (`long-video/templates/stage3d.js`): chrome columns on a mirror floor that really reflects, slabs of glass
+  that refract the video's own footage behind them, a document in perspective with its line marked, plates that come
+  apart with labels, and a camera that travels. The same shot fields as before; the flat kit draws any that does not
+  render, and `"graphics": "flat"` in the brief keeps a video on it.
+- **Scenes that move like a film, measured.** A new rules page (`long-video/references/motion.md`), drawn from
+  working motion designers and the best open-source motion skills: a scene is planned as events on the spoken words
+  (something new every 2 to 3 s, nothing front-loaded), one camera that moves with intent, things kept alive by what
+  they do instead of breathing, and cuts made at speed. Every scene brief now carries it, and the builder measures
+  its own scene (`look EDIT --only <scene>`) before handing it back. `look` now fails a scene whose median change is
+  under 2.0 a frame (was 1.2) or that has any whole second quieter than 1.0.
+- Two more craft packs, with their licences: Motify's motion doctrine and velocity-matched cuts (Apache-2.0) and the
+  LottieFiles motion-design tables (MIT).
+- **One setup that downloads everything, into one folder.** The app stays about 25 MB. Start setup on a new computer
+  (or "Launch setup" on Home when something is missing) now also fetches the studio's own downloads: the narrator
+  voice, the Studio voice, the thumbnail cut-out model and font, the 3D engine and kit, the sound effects and the
+  craft library, about 2 GB, each from its publisher into `~/.ai-video-editor`. Settings > Storage lists every pack
+  with its size and state. `SOURCES.md` in that folder records what was fetched, from where and under which licence.
+- The craft library's index no longer hangs on an oddly formatted skill file.
+- **A wider craft library, on your computer only.** Settings > Connections > Craft fetches the text of about 94
+  open-source video skill projects (those graded safe with 300 stars or more on awesome-claude-video-skills) straight
+  from their authors into `~/.ai-video-editor/craft-ext`, and indexes every skill. The director, the script writer
+  and every scene builder search that index and read the skills that fit before they design. Some of these projects
+  are under AGPL or carry no licence, which is why they are fetched on each computer for the team's own use and are
+  never in this repository or in the app's download. Nothing fetched is ever run.
+- **Proven craft, adopted.** From a survey of 548 open-source video skills (awesome-claude-video-skills), the
+  permissively licensed ones that fit were read in full and five were vendored unchanged with their licences in
+  `plugins/studio/craft/`: `motionmaxxing` (Apache-2.0: measured durations, eases and stagger; the table of what a
+  generated video does beside what a professional does; how a frame becomes a world; 20 scene joins; a seek-safe GSAP
+  runtime), `claude-motion` (MIT: motion rules, a render-look-fix loop, a three.js stage, a sound synth),
+  `motion-film` (MIT: a quality bar and a critic loop in which the builder never grades itself), `video-critique`
+  (MIT: thirteen passes over a contact sheet), `narration` (MIT: sentence rules for the ear) and `editing-recipes`
+  (Apache-2.0: graphic density, punch-ins, freeze frames, caption styles, how Shorts are chosen). Projects under
+  AGPL or with no licence were read for ideas only and nothing of theirs is in the product.
+- **Scenes are measured, not only looked at.** `look` measures every animated scene and the finished video: runs of
+  empty frames, stretches where nothing moves, and how much the picture changes a frame. First finding on our own
+  work: our scenes change 0.6 to 2.75 a frame where films people made measure 4.4 to 9.8.
+- **The builders are told the numbers.** Every scene brief now carries them (an entry in 0.4 s, landing by slowing
+  down, almost nothing fading in, the subject 60 to 85% of the frame, frame 0 already a finished picture, no hold
+  over 0.6 s without something alive) and gets the measured-ease runtime as `assets/motion.js`.
+- **A graphic every 5 to 8 seconds.** `check` refuses a script whose numbers, names and labels come less often than
+  one in 9 seconds.
+- **Eight rules of a story that holds** in the script method: the ending, the opening and both turns known first;
+  open on a moment; every section turns something; a false win or defeat in the middle; a second hook half way.
+- **Topic ideas.** Home has "Find topics people are watching": type a niche and the app goes on YouTube for it,
+  showing the most-watched and the newest videos with their views. One click starts your own video on that topic,
+  researched and written fresh.
+- **Clip downloader.** Library has a Clip downloader tab: a link and a from/to time become a clip in the library's
+  clips folder, kept with where it came from for the credit line.
+- **Export pack.** A finished Long video has one Export pack button: the video, three thumbnails, the publishing kit
+  and the Shorts, together in its exports folder.
+- **A motion kit with real depth.** Studied frame by frame against published work of this kind: their graphics are
+  glass panels tilted in space, glossy bars on reflections, a paper lying in perspective, layers pulled apart, the
+  footage blurred behind. Ours were flat text and rectangles. `graphics` now renders every title, stat, chart, list,
+  tier list, paper, layer stack, timeline and quote that way (CSS 3D, blur, light, a slow camera push), from the
+  shot's own data, in the video's own colours, with no agent. A `kicker` line and a paper's `finding_value` are new.
+- **No source tag on the picture.** The "Source:" label on every shot is gone; sources are in the publishing kit.
+  `"show_sources": true` in the brief puts a small one in the bottom right corner.
+- **One sentence in, one directed film out.** After the script is approved the app directs the film itself, with no
+  question to the user: it decides what kind of film the topic is (real photographs and footage for real people and
+  events, animation for what no camera can show, or both), writes one design system for the whole video (colours,
+  type, panels, light, camera, motion) as a file every scene imports, builds style frames, and has them judged by a
+  fresh reviewer. Scenes are built to match those frames, then the whole film is judged side by side and weak
+  scenes are sent back. The fixed "near-black with thin lines" rule is gone: the look comes from the topic.
+- **The look is Auto.** Long video's Look defaults to Auto; Mixed, Real footage and Fully animated remain as overrides.
+- **Research first, and more of it.** Research opens with what people are watching and asking about the topic now
+  (recent news, the most-watched videos' angles, the questions asked) and the angle chosen because of it; a 4 minute
+  video rests on 10 or more pages from 5 sites. Videos can be up to 15 minutes.
+- **The picture is one file.** A generated film is one continuous video on the timeline, its scenes melted into each
+  other inside it; captions, labels, the narration, the music and the effects are the separate layers.
+- **Music at one level.** No dip under each sentence, no rest before each section, and the track's own loud and
+  quiet parts are ridden to within about 2 dB.
+- **The voice plays without gaps in the editor.** The layered timeline carried the narration as one piece a line, and
+  the editor started loading each piece only when it was due, so the voice gapped at every join. The narration is one
+  continuous piece again (still its own track, apart from the music and the effects), and every sound is loaded a
+  second ahead.
+- **The narration is one take.** Measured on a real video: each line was recorded by itself, 1.4 s of silence was
+  added after every one to reach the length, and the voice was boosted and its peaks squashed, so it stopped and
+  started 11 times in a minute and sounded clipped. The whole script is now spoken in as few breaths as the voice
+  allows (ElevenLabs is given what comes before and after), cut only where the voice itself pauses, levelled with a
+  look-ahead limiter, and never padded with silence.
+- **An animated video flows.** One animation a line, each melting into the next over 0.4 s, each told what comes
+  before and after it and held to the same colours, light and scale. Words sit on the animation, never on a card
+  of their own.
+- **A script has a shape.** Hook (a question or surprising fact said to the viewer), intro (why it matters, what
+  they will know by the end), story (3 to 5 parts that build), ending (returns to the opening and answers it).
+  `check` refuses a script without all four; lines are one or two sentences that lead into each other; the critic
+  also marks "told by a person" and "researched".
+- **A video is layers, not one file.** A Long or animated video opens in the editor as a timeline of its parts: every
+  clip, every graphic, the captions, each narration line, the music and each sound effect, on their own tracks. Any
+  one can be moved, muted, replaced or re-voiced, by hand or by Claude from a note, without touching the rest. The
+  pieces together measure the same loudness as the single mix did (-14 LUFS).
+- **The look is chosen, and kept.** Long video has a Look: Mixed, Real footage, or Fully animated. `check` refuses a
+  stock photo in an animated video and an animation in a real-footage one.
+- **A video about someone shows them.** Before the script, the people, companies, places and events it is about are
+  named and their real material is gathered: Wikipedia's paragraph, their photographs on Wikimedia Commons, the
+  interviews, speeches and official videos they are in. A line that names a subject must show that subject.
+- **Scripts written to what people watched.** `models` measures the most-watched videos on the topic (how they open,
+  pace, sentence length, questions, "you") and the draft beside them; a fresh agent reads the script as a viewer
+  against a six-point rubric and it is rewritten until it passes, before the user sees it.
+- **YouTube says no sometimes.** After about 60 downloads in half an hour YouTube stops answering a computer for a
+  while. `find` now runs two searches at a time instead of four, says so plainly when it is refused, and falls back
+  to stock footage and photographs.
+- **Sound that leaves room for the voice.** Measured against two published documentaries: their quiet moments sit
+  11 to 12 dB below the loud ones, ours sat 4.4 dB below, a wall of sound. The music is now a quiet bed that rests
+  (out under a sound bite, before a new section and for the first words), a sound marks a section, a number or a
+  graphic and nothing else, and `sound` prints `FLAT MIX` under 9 dB. The same test video now measures 11.5 dB.
+  Animated videos with a voice get the quiet bed too.
+- **Research, beats, script, storyboard, preview.** `references/story.md` is the method: 5 to 8 pages from at least
+  3 sites, the one question the video answers, a beat sheet before any script, a storyboard decided from the beats,
+  and a draft preview in the editor before the final render. `check` refuses a script with fewer than 5 sources or no
+  beats.
+- **Real music and recorded sound effects.** `music` searches Kevin MacLeod's Incompetech catalogue (about 1,400
+  tracks, CC BY 4.0) by feel, tempo and length and puts the chosen track under the voice; the publishing kit writes
+  its credit line. `sfx-setup` fetches about 30 CC0 recordings (whooshes, impacts, risers, clicks) that replace the
+  synthesised sounds. Animated videos use a chosen track too.
+- **A cleaned voice.** A recorded voiceover is denoised (DeepFilterNet), and its ums, false starts and long pauses
+  are cut without clipping a word; the report says what was removed.
+- **Studio voice.** Pocket TTS (Kyutai) as a fourth narrator choice: 21 voices that run on this computer, free and
+  offline, about 1.3 GB of memory while speaking. Settings > Connections > Voice installs it with one click (about
+  1 GB, in its own environment); the page's voice picker then shows a Studio tab. The kit credits it.
+- **Thumbnails that are composed, not a frame with a title.** The subject is cut out of its frame (IS-Net, run with
+  the editor's own onnxruntime) and set on a dark ground with a glow, with 1 to 5 words in heavy capitals and one
+  word in the accent; three layouts. The words are fixed before the script (`thumb.json`), as the title is.
+- **A publishing kit checked against YouTube's own limits.** Three titles under 60 characters (search, browse,
+  between), two standalone opening lines, chapters that YouTube will accept, 10 to 15 tags under 500 characters.
+- **Five more graphics.** `word` (one to three words filling the frame on the beat), `versus` (two numbers, two
+  bars), `timeline`, `place` (where and when, lower left) and `line` (a line chart drawn point by point); a paper's
+  `finding` (a glass KEY FINDING card beside it) and a `stamp` on footage.
+- **Shorts open on one word** over the picture for the first second, and their captions put numbers and the words
+  that carry the point in the accent.
+- **Every claim is checked by a fresh reader.** `claims` lists each spoken line that states a number, a date, a
+  name or a superlative; a new agent finds a page and the sentence that supports it; `claims --gate` must pass.
+- **Motion craft.** Fifteen MIT rule sets (GSAP, three.js lighting, materials, shaders and post-processing, animation
+  principles, shot composition, chart animation) are in every clip's brief with the HyperFrames block catalogue, and
+  the 3D kit has bloom, depth of field, ambient occlusion and crisp 3D text. The 3D chart is finished with them.
+- **An open-licence character.** `actor`: Quaternius' Universal Animation Library figure (CC0) with 45 motions
+  (sit, talk, push, pick up, jump, swim, drive, dance), free to pass on, now that Ready Player Me has closed.
+- **One look.** Near-black, white type and one electric blue accent across graphics, charts and thumbnails.
+- **Your own voice.** Settings > Connections > Voice: add 10 to 30 seconds of yourself speaking and the Studio
+  voice narrates in your voice ("My voice" in the picker). It needs a free Hugging Face token, pasted once in
+  Settings, because the voice-copying model sits behind a free sign-in. The sample stays on this computer.
+- **Pace and pronunciation.** The Studio voice has Slower, Normal and Faster; `~/.ai-video-editor/pronounce.json`
+  says how a name is spoken in every video while the captions keep its spelling.
+- **Three more graphics.** `map` (1 to 5 places pinned on a dark world plate, from Natural Earth), `layers` (what a
+  thing is made of, as plates that come apart) and a `count` running on the footage.
+- **Thumbnails pick a better frame.** Of the eight sharpest frames, the ones with a face or one clear subject come
+  first, and thin parts of a cut-out (an antenna, hair) are kept.
+- **Rules carry over.** Long and animated videos read `taste.md` before they start, and a note that says "always" or
+  "never" is saved as a rule for the next video.
+- **Footage is asked for twice.** On a real video 17 of 48 shots missed on the first pass and were all found on the
+  second; `find` now asks again by itself, one at a time. "Licensed stock first" (with a Pexels or Pixabay key) tries
+  licensed footage before YouTube for every shot.
+- **The script to approve reads as a script**: a heading and paragraphs, not one bold block.
+
 ## studio 0.18.0 (this fork, 2026-11-19)
 
 - **Graphics that sit on the footage, the way edited channels do it.** New `over` kinds for long videos: a glass

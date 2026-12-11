@@ -16,7 +16,7 @@ The few lines added inside the original are marked `studio:` or `fork:` in the c
 shows at a glance which lines are ours:
 
 - `home.py` and `home.html`: the cards for the kinds of video on New video, their side panels and their jobs
-  (`animated`, `streamclips`, `subtitles`, `longvideo`, `ugc`); Export all on a stream video's card (`/studio/export`); the subtitles
+  (`animated`, `streamclips`, `subtitles`, `longvideo`, `ugc`, `viewertest`); the thumbnail and title test's routes (`/studio/test`); Export all on a stream video's card (`/studio/export`); the subtitles
   dialog in a video's menu.
 - `start/references/home.md`: which skill takes each new job.
 - `launcher.py` and `review.py`: Claude runs hidden in the background (no Terminal windows); Show Claude reveals it.
@@ -24,7 +24,7 @@ shows at a glance which lines are ours:
   Claude is only listening for the next video.
 - `links.py`: a download that times out on a network with broken IPv6 runs once more on IPv4.
 - `askhook.py`: a hidden Claude's question waits for the next page that opens instead of its unseen Terminal.
-- `keys.py`: three more key names (`pexels`, `runway`, `higgsfield`) and their free checks, for the studio's connections.
+- `keys.py`: more key names (`pexels`, `runway`, `higgsfield`, `muapi`) and their free checks, for the studio's connections.
 - `home.py` and `home.html` also carry the voice picker (`/studio/voices`, `/studio/voice/preview`) and the
   Connections card in Settings.
 
@@ -67,6 +67,14 @@ from the script's numbers. It ends in the editor with three thumbnails and a pub
 | studio 0.16.0 | cooked. as a Mac app with a first-run setup; a dark studio look with electric blue on every screen; a create-first Home (released 2026-11-19, tag `studio-v0.16.0`) |
 | studio 0.17.0 | Framewise: the rebrand, a one-box Home, Library and Settings as sections, a notification bell, Claude connected in the app, a native window; 4K, tier lists, research pages, 3D charts, OpenAI images, split-screen Shorts (released 2026-11-19, tag `studio-v0.17.0`) |
 | studio 0.18.0 | Long videos built the way edited channels build them: graphics on the footage (data card, ring, article cutting, a readout that stays), footage that is what was asked for, a finished video always opens, the editor carries the Framewise look (released 2026-11-19, tag `studio-v0.18.0`) |
+| studio 0.19.0 | AI-generated shots through Muapi (one key for Seedance, Kling, Veo and Wan, the price shown before spending); a build that died is picked up where it stopped; clips share one render budget so a 16 GB Mac no longer freezes; real 3D models, fonts and icons fetched by setup; eleven more skill sets in the craft library |
+| studio 0.24.0 | Music off by default; scene sounds from public-domain recordings (`foley.py`, scenes.json `sounds`); the `research` skill (`research.py check`/`claims`, enforced by `studio.check_scenes` when the brief has `research`); the `brand` skill (`brand.py`, kit applied in `studio.look_of`); black-and-white theme (`theme/home.css`, `theme/review.css`); Library and Skills pages (`/studio/skills`) |
+| studio 0.23.1 | Fixes from a full test video: light theme for the editor (`theme/review.css`), `thread` in scenes.json and neighbours in every brief (`studio.shown`), script title as the video's name (`studio.name_video`), export name and card label for prompt-made videos |
+| studio 0.23.0 | Every scene brief names the craft library skills that fit it (`craftx.pick`); scenes written in Manim (`"engine": "manim"`, the Manim download) |
+| studio 0.22.1 | Voice samples play in the Mac app (fetched by the page, played from memory) |
+| studio 0.22.0 | Scenes written in Remotion (`rscene.py`, `"engine": "remotion"`), rendered with the installed Remotion under the shared budget; eleven more skill sets in the craft library |
+| studio 0.21.0 | The thumbnail and title test: 50 simulated viewers pick among a video's thumbnails and titles, shares shown in a side panel and in the publishing kit (the `viewer-test` skill) |
+| studio 0.20.0 | A redesigned interface (warm neutrals, one flat accent, serif headings, no glows); ten Narrator voices that run on the Mac; the voice packages a fresh setup had dropped are checked and restored; the splash's last row tells the truth |
 | studio 0.13.0 | Natural free voices (edge-tts); real 3D in animated shots (three.js); sound bites that show the speaker (released 2026-11-19, tag `studio-v0.13.0`) |
 | studio 0.12.0 | Long video picks the matching moment of each clip, passes over subtitled clips, and checks the render at every cut (released 2026-11-19, tag `studio-v0.12.0`) |
 | studio 0.11.0 | UGC ad; Make Shorts from a Long video; sound bites; black bars cropped; Pixabay (released 2026-11-19, tag `studio-v0.11.0`) |

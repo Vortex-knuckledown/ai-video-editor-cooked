@@ -37,11 +37,13 @@ question and every step shows in the editor.
 ## 0. The brief
 
 `EDIT/brief.json`: `{"prompt", "refs": [links], "aspect": "9:16"|"16:9", "length": seconds, "voice", "text", "music"}`
+(read `~/.ai-video-editor/taste.md` first when it exists: the user's standing rules beat this file; a note that says
+"always" or "never" is saved with the `taste` skill after it is fixed)
 (the last three true or false: what the user ticked). With `"like": <link>` (New video's "Make one like this") the
 prompt may be empty and `aspect`, `length` (0) and the three may say `auto`: step 0b fills them in. Asked in chat instead of the page: make the edit folder with
 `python3 "$E/lib/ai_editor/library.py" path`, then `edits/<slug>/`, write brief.json yourself, and ask in one question
 box call: shape (Tall 9:16 recommended / Wide 16:9), length (30 s recommended / 15 s / 60 s), and which to include
-(voice, text and music recommended / no voice / no music). Then `python3 "$R" EDIT start --raw --video <any 2 s clip>
+(voice and text recommended / with music / no voice). Then `python3 "$R" EDIT start --raw --video <any 2 s clip>
 --stage edit` so the editor has the video.
 
 ## 0b. Make one like this (only when brief.json has `like`)
@@ -85,14 +87,40 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
 
 ```json
 {"title": "How a black hole forms", "mood": "linear", "look": "board",
+ "thread": "one star in the centre of every frame, drawn as a flat warm disc with a thin ring; space is flat black, no 3D",
  "captions": {},
- "scenes": [{"id": "hook", "say": "What happens when a star runs out of fuel?",
-             "text": "When a star runs out of fuel", "visual": "a bright star flickering, its glow shrinking inward"}]}
+ "scenes": [{"id": "hook", "beat": "hook", "say": "What happens when a star runs out of fuel?",
+             "text": "When a star runs out of fuel", "visual": "a bright star flickering, its glow shrinking inward",
+             "sounds": [{"what": "fire crackling", "level": "under"}, {"what": "deep boom", "on": "fuel", "level": "hit"}]}]}
 ```
 
+- `thread` is what stays the same in every scene: the one object the video follows (a chart with its axes and scale,
+  a character, a map) and how it is drawn (flat or 3D, line weight, which colour means what). Every scene is built
+  alone by an agent that sees no other scene, so write it exactly; without it six scenes draw one chart six ways.
+- **Every video is researched before the script, however short.** Run the `studio:research` skill (or follow
+  `${CLAUDE_SKILL_DIR}/../research/SKILL.md`): it writes `EDIT/research.md` with numbered sources, and after the
+  script `research.py claims EDIT` lists every number the script says that the research does not hold. Then
+  `python3 "${CLAUDE_SKILL_DIR}/../brand/scripts/brand.py" show`: when a brand kit is in use the script follows its
+  voice and words, and its colours and font are put on every scene (leave `look` to a preset).
+- `sounds`: what is heard where something on screen makes a sound, at most 3 a scene: `what` in 2 to 4 plain words
+  (the thing and what it does: "rain on window", "coins dropping", "paper tearing"), `level` `hit` (one event) or
+  `under` (an air under the whole scene), and for a hit `on`: the word of `say` it lands on (or `at`: seconds into
+  the scene). Real recordings are found and laid in by the `music` step. A video with nothing to hear sets
+  `"sounds": false` at the top. Background music is off unless the brief says `music` (the user ticked it).
 - About one scene per 4-6 s of the asked length. Each `say` is one sentence of at most 16 words (a voice reads about
   2.6 words a second); longer: split it into two scenes. The first scene hooks in its first second with a question
   or a surprising claim; the last lands the one idea the viewer keeps.
+- **A script is told, not noted.** Every scene has a `beat` (hook, setup, build, turn, payoff, close): the hook speaks
+  to the viewer, the turn overturns their first idea, the close answers the hook. Whole spoken sentences that lead
+  into each other, never fragments ("Somewhere close: rocks.") and never a First, Second, Third list.
+- **A script says what the research found**: a person, a year, a place, a measured number, one for every 8 seconds
+  (at least 4), each given its meaning; at least half the scenes carry `"from": [n]`, their research.md source.
+- **Every script is shaped and then marked by a critic**, by `${CLAUDE_SKILL_DIR}/../long-video/references/story.md`, step 3: a hook that
+  talks to the viewer, an intro that says why it matters and what they will know by the end, a story in 3 to 5 parts
+  each holding something real from the research (a name, a date, a number, a moment), and an ending that returns to
+  the opening and answers it. Sentences lead into each other like someone telling it; the narration is recorded as
+  one continuous take. Then step 3a: a fresh agent marks the `say` lines against the rubric in `EDIT/critique.md`;
+  rewrite until it ends `verdict: pass`, before the user sees the script.
 - `id`: short kebab-case, unique. `visual`: one concrete picture that makes the line understood (a mechanism, a
   count, a before and after, a real-looking UI), never a stock image or words on a plain ground.
 - `text`: the on-screen words when there is no voice (the voice is off and text is on). With a voice the captions
@@ -103,11 +131,16 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
 - Facts must be true. Unsure of a fact: leave it out or say it less precisely. No names of real people unless the
   user's prompt names them.
 
-`python3 "$PY" "$T" check-scenes EDIT` prints each scene with its length; fix every FIX line.
+`python3 "$PY" "$T" check-scenes EDIT` prints each scene with its length; fix every FIX line. The brief's `style` is the
+user's pick on the form: `3d` means a 3D video (below), `2d` flat graphics; unset, choose what suits the topic. When
+a scene's agent is back, its folder must hold `skills-used.md` (what it took from the skills its brief named): send
+back a scene without one.
 
-Show the script on the page: one AskUserQuestion call, the question listing each scene as `1. <say>` (or its text),
-options "Looks good, make it" (recommended), "Change it" (the user types what). On a change, edit scenes.json and
-ask again. Never animate a script the user has not approved.
+Ask for approval: one AskUserQuestion call with the header `Script` and the question "Make this script?" only. The
+editor shows the script itself beside the video, read from scenes.json (each scene's beat, line, picture and sounds,
+then the sources), so never paste the script into the question. Options "Looks good, make it" (recommended),
+"Change it" (the user types what). On a change, edit scenes.json, pass `check-scenes` again and ask again. Never
+animate a script the user has not approved. An approved script is frozen: no critic, no rewording, straight to step 3.
 
 ## 3. Voice, words, briefs
 
@@ -150,11 +183,22 @@ middle distance or a figure that slides gets one note to its agent (what to add,
 when every world holds up: `briefs`, then the scene agents as below, 6 at a time. Each scene is then a camera and an
 action in a finished world, quick to build and the same in style as its neighbours.
 
+**A scene in Remotion or Manim.** A scene with `"engine": "remotion"` or `"engine": "manim"` in scenes.json (or the
+whole video, at the top level) is written for that engine instead of HTML: `briefs` gives it that engine's brief and
+a starter (`motion/<id>/remotion/Scene.tsx`, a React component; `motion/<id>/manim/scene.py`, a `SceneClip` class),
+and its agent checks it with `rscene.py check` (the brief says how). It renders under the same render budget and
+`build` picks it up like any other clip. Choose Remotion when the user asks for it, or the scene is kinetic type, a
+data story or a sequence of timed transitions. Choose Manim for maths, geometry, graphs of functions and diagrams
+built step by step (the 3Blue1Brown look); it needs the Manim download (`rscene.py manim-setup`, or Settings in the
+app), and without LaTeX formulas are built from text. Keep HTML for 3D worlds and anything using the kit. Every
+brief names the two or three skills in the craft library that fit its scene: the agent reads those first.
+
 Launch one `ai-editor:clip-builder` agent per scene, all in one message, in the background, each given only the
 full path of its `EDIT/motion/<id>/brief.md`. While they build, run the music (it needs only the timing):
 
 ```bash
-python3 "$PY" "$T" music EDIT --mood <scenes.json mood>   # audio/mix.wav: music under the voice, -14 LUFS (skips what is off)
+python3 "$PY" "$T" music EDIT --mood <scenes.json mood>   # audio/mix.wav: the voice, the scenes' sounds and (if on) music, -14 LUFS; prints SOUND MISSED lines: reword those `what`s and run it again
+# a recorded track instead of the generated bed: long-video's `longvideo.py music EDIT --feel "Uplifting"`, then `--use "<title>"`, then this again
 ```
 
 Each agent returns `{"clip", "pass", "render", "what", "failing"}`. Look at every passed clip's `renders/sheet.png`

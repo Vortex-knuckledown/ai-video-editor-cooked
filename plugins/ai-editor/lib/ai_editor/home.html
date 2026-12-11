@@ -1090,9 +1090,11 @@ const KEYS=[
 const STUDIO_KEYS=[
  {id:'pixabay',name:'Pixabay',tag:'free stock footage and pictures',cost:'Free',url:'https://pixabay.com/api/docs/'},
  {id:'pexels',name:'Pexels',tag:'free stock footage and pictures',cost:'Free, when Pexels is taking new API users',url:'https://www.pexels.com/api/'},
+ {id:'muapi',name:'Muapi',tag:'AI-generated shots',cost:'Paid by the shot from your Muapi balance: about $0.15 to $0.60 for 5 seconds',url:'https://muapi.ai/access-keys'},
  {id:'runway',name:'Runway',tag:'AI-generated shots',cost:'Paid by the second, from about $0.12',url:'https://dev.runwayml.com/'},
  {id:'higgsfield',name:'Higgsfield',tag:'AI-generated shots',cost:'Paid from your Higgsfield balance',url:'https://cloud.higgsfield.ai/'},
- {id:'openai',name:'OpenAI',tag:'AI images',cost:'Paid by the picture, to OpenAI',url:'https://platform.openai.com/api-keys'}];
+ {id:'openai',name:'OpenAI',tag:'AI images',cost:'Paid by the picture, to OpenAI',url:'https://platform.openai.com/api-keys'},
+ {id:'huggingface',name:'Hugging Face',tag:'lets the Studio voice copy your own voice',cost:'Free. Accept the terms at huggingface.co/kyutai/pocket-tts first, then make a Read token',url:'https://huggingface.co/settings/tokens'}];
 const PARTS=[['captions','Captions'],['pace','Pace'],['graphics','Graphics'],['sound','Sound']];
 // creator-teardown quick mode, in order. Claude reports these step names (references/home.md).
 const PLAN=['Listed their videos','Downloaded the top 5 and 2 median','Transcribed every word','Measured cuts, zooms and camera moves','Reading captions and faces','Naming graphics','Sound effects and music','Writing the style'];
@@ -1263,6 +1265,7 @@ function trashRow(){
 }
 function toggleClip(p){if(nv.reel){nv.reel=null;nv.sel=[]}const i=nv.sel.indexOf(p);if(i>=0)nv.sel.splice(i,1);else nv.sel.push(p);render()}
 function vNew(){
+  if(window.studioNewView&&nvKind()!=='clips')return studioNewView(nvKind());   // fork: every format but Edit my clips is the studio's own screen
   const fresh=Object.values(nv.clips).filter(c=>c.fresh&&!(R&&R.videos.some(v=>v.path===c.path)));
   const vids=[...fresh,...(R?R.videos:[])].filter(v=>nv.filter==='all'||v.where===nv.filter);
   const n=nv.sel.length,places=R&&R.scan_home?['Movies','Desktop','Downloads']:[];
@@ -1270,6 +1273,12 @@ function vNew(){
     :`<button class="pill" onclick="scanHome(true)">Show recent clips from Movies, Desktop and Downloads</button>`;
   const ups=nv.up.map(u=>`<div class="clip" id="up-${u.id}"><div class="pic upic">${u.bad?`<span>${esc(u.bad)}</span><button class="more" style="opacity:1" aria-label="Dismiss" title="Dismiss" onclick="nv.up=nv.up.filter(x=>x.id!==${u.id});render()">${CROSS}</button>`
     :`<span class="uptxt">${u.msg==='Adding...'?`Adding... ${u.pct}%`:esc(u.msg)}</span><div class="upbar"><div style="width:${u.pct}%"></div></div>`}</div><div class="nm">${esc(u.name)}</div></div>`).join('');
+  const picker=`<div class="between" style="align-items:center;flex-wrap:wrap"><div class="row" style="gap:8px;flex-wrap:wrap">${chips}</div><label class="choose">${FOLDER}Choose files...<input type="file" id="pickm" multiple accept="video/*,.mov,.mkv,.mp4" class="hide" onchange="chooseFiles(this.files);this.value=''"></label></div>
+    ${reelRow()}
+    ${trashRow()}<div class="grid"><div class="droptile" id="droptile" onclick="$('#pickm').click()">${UP}<div style="font-weight:500;font-size:13px;line-height:17px">Drop files here</div><div class="muted" style="font-size:12px">or anywhere on this window</div></div>${ups}${vids.map(clipCard).join('')}</div>
+    ${!vids.length&&!nv.up.length&&R?`<div class="muted">No clips here yet. Choose files or drop them in.</div>`:''}
+    <div class="row" style="gap:8px"><b style="font-weight:500;font-size:13px;white-space:nowrap;flex-shrink:0">${n} picked</b><span class="muted">Click a clip again to take it out. The numbers are the order they play.</span></div>`;   // fork: the clip picker by itself, so the studio's screen can place it
+  if(window.studioClipsView&&!nv.reel)return studioClipsView(picker);   // fork
   const side=nv.ugc?ugcSide():nv.long?longSide():nv.like?likeSide():nv.stream?streamSide():nv.prompt?promptSide():nv.reel?reelSide():`<div class="panel rv-side" style="width:520px;flex-shrink:0">
     ${n>=2?`<div class="sec"><div class="h">These ${n} clips are</div><div style="display:flex;flex-direction:column;gap:8px">
       <button class="opt ${nv.join?'on':''}" onclick="nv.join=true;render()"><div class="radio"></div><div class="grow"><div class="row" style="gap:8px"><b style="font-size:14px">One video, joined in this order</b><span class="rec">Recommended</span></div><div class="sub" style="font-size:13px;line-height:18px">${nv.sel.map((p,i)=>i+1).join(', ')} play back to back.${total()?` About ${fmtT(total())} long.`:''}</div></div></button>
@@ -1285,15 +1294,11 @@ function vNew(){
       <button class="go" id="next" ${n&&!nv.up.some(u=>!u.bad)?'':'disabled'} onclick="rgo('style')">Next: pick a style</button>
       <div class="muted faint" style="line-height:18px">Nothing starts until you pick a style.</div></div></div>`;
   const kind=nvKind();
-  return `<div class="col grow" style="gap:22px;min-width:0;padding:12px 14px 0">
-    <div><h1>New video</h1><p class="lede" style="margin-top:8px;font-size:16px;line-height:22px">What are you making?</p></div>
-    ${kindCards()}
+  return `<div class="col grow nvl nv-${kind}" style="gap:22px;min-width:0;padding:12px 14px 0">
+    ${window.studioNewHead?studioNewHead('clips')/* fork */:`<div><h1>New video</h1><p class="lede" style="margin-top:8px;font-size:16px;line-height:22px">What are you making?</p></div>
+    ${kindCards()}`}
     ${kind!=='clips'?kindHow(kind):`<div><b style="font-size:16px">Your clips</b><div class="sub" style="font-size:14px;margin-top:2px">Click the clips you want, in the order they play.</div></div>
-    <div class="between" style="align-items:center;flex-wrap:wrap"><div class="row" style="gap:8px;flex-wrap:wrap">${chips}</div><label class="choose">${FOLDER}Choose files...<input type="file" id="pickm" multiple accept="video/*,.mov,.mkv,.mp4" class="hide" onchange="chooseFiles(this.files);this.value=''"></label></div>
-    ${reelRow()}
-    ${trashRow()}<div class="grid"><div class="droptile" id="droptile" onclick="$('#pickm').click()">${UP}<div style="font-weight:500;font-size:13px;line-height:17px">Drop files here</div><div class="muted" style="font-size:12px">or anywhere on this window</div></div>${ups}${vids.map(clipCard).join('')}</div>
-    ${!vids.length&&!nv.up.length&&R?`<div class="muted">No clips here yet. Choose files or drop them in.</div>`:''}
-    <div class="row" style="gap:8px"><b style="font-weight:500;font-size:13px;white-space:nowrap;flex-shrink:0">${n} picked</b><span class="muted">Click a clip again to take it out. The numbers are the order they play.</span></div>`}
+    ${picker}`}
   </div>${side}`;
 }
 const summary=()=>{const n=nv.sel.length;return `${n>1?(nv.join?`${n} clips joined`:`${n} separate videos`):'1 clip'}${total()?' · '+fmtT(total()):''} · ${aspectOf()==='9:16'?'Tall':'Wide'} ${aspectOf()}${nv.script?' · Script':''}`};
@@ -1544,10 +1549,10 @@ const KHOW={ugc:['Name the product and say what it does. With no clips yet, Clau
 const nvKind=()=>nv.ugc?'ugc':nv.long?'long':nv.like?'like':nv.stream?'stream':nv.prompt?'prompt':'clips';
 function setKind(k){
   const keep={prompt:nv.prompt,like:nv.like,stream:nv.stream,long:nv.long,ugc:nv.ugc}[k];nv.prompt=nv.like=nv.stream=nv.long=nv.ugc=null;
-  if(k==='ugc')nv.ugc=keep||{product:'',about:'',audience:'',link:'',clips:'',media:'',versions:3,caption:true,music:true,cta:'',msg:''};
-  if(k==='long')nv.long=keep||{quality:'1080',text:'',minutes:3,shape:'16:9',youtube:true,photos:true,caption:true,music:true,own:'',ai:false,voiceover:'',msg:''};
-  if(k==='prompt')nv.prompt=keep||{text:'',refs:'',length:30,voice:true,caption:true,music:true,msg:''};
-  if(k==='like')nv.like=keep||{link:'',topic:'',shape:'auto',match:true,voice:true,caption:true,music:true,msg:''};
+  if(k==='ugc')nv.ugc=keep||{product:'',about:'',audience:'',link:'',clips:'',media:'',versions:3,caption:true,music:false/* fork: no background music unless asked for */,cta:'',msg:''};
+  if(k==='long')nv.long=keep||{quality:'1080',text:'',minutes:3,shape:'16:9',youtube:true,photos:true,caption:true,music:false/* fork: no background music unless asked for */,own:'',ai:false,voiceover:'',msg:''};
+  if(k==='prompt')nv.prompt=keep||{text:'',refs:'',length:60/* fork: 30 s holds 80 words, too few for a story */,voice:true,caption:true,music:false/* fork: no background music unless asked for */,msg:''};
+  if(k==='like')nv.like=keep||{link:'',topic:'',shape:'auto',match:true,voice:true,caption:true,music:false/* fork: no background music unless asked for */,msg:''};
   if(k==='stream')nv.stream=keep||{links:'',latest:1,count:3,length:'short',layout:'auto',captions:true,titles:true,style:'',msg:''};
   if(k!=='clips')nv.reel=null;
   render();
@@ -1598,26 +1603,32 @@ let VO=null,VOA=null;
 async function loadVoices(){if(VO)return;VO={loading:1};try{VO=await (await fetch('/studio/voices')).json()}catch(e){VO={kokoro:{ready:false,voices:[]},eleven:{ready:false,voices:[]}}}render()}
 function pickVoice(engine,id,preview){
   nv.voice={engine,id};
-  try{if(VOA)VOA.pause();VOA=new Audio(engine==='eleven'?preview:'/studio/voice/preview?engine='+engine+'&id='+encodeURIComponent(id));VOA.play().catch(()=>{})}catch(e){}
+  // fork: the sample is fetched by the page (which is signed in) and played from memory. Given the address, the Mac app's
+  // media player asks for it itself, without the page's cookie and in byte ranges, and the server refuses: no sound, no error.
+  try{if(VOA)VOA.pause();const a=VOA=new Audio(),bad=()=>{if(VOA===a)toast('That voice sample could not be played.')};
+    if(engine==='eleven'){a.src=preview;a.play().catch(bad)}
+    else fetch('/studio/voice/preview?engine='+engine+'&id='+encodeURIComponent(id),{credentials:'same-origin'}).then(r=>r.ok?r.blob():Promise.reject(r.status))
+      .then(b=>{if(VOA!==a)return;a.src=URL.createObjectURL(b);return a.play()}).catch(bad)}catch(e){}
   render();
 }
 function voiceSec(){
   if(!VO){loadVoices();return ''}
-  if(VO.loading)return `<div class="sec"><div class="h">Narrator</div><div class="muted">Loading the voices...</div></div>`;
-  const ed=VO.edge||{ready:false,voices:[]};
-  nv.voice=nv.voice||(VO.eleven.ready&&VO.eleven.voices.length?{engine:'eleven',id:VO.eleven.voices[0].id}:ed.ready&&ed.voices.length?{engine:'edge',id:ed.voices[0].id}:{engine:'kokoro',id:'am_michael'});
-  nv.vtab=nv.vtab||(VO.eleven.ready&&VO.eleven.voices.length?'eleven':ed.ready?'edge':'kokoro');
+  if(VO.loading)return `<div class="sec"><div class="h">Voice actor</div><div class="muted">Loading the voices...</div></div>`;
+  const ed=VO.edge||{ready:false,voices:[]},na=VO.narrator||{ready:false,voices:[]};   /* studio: the Narrator voices, on this Mac, come first when installed */
+  nv.voice=nv.voice||(na.ready&&na.voices.length?{engine:'narrator',id:na.voices[0].id}:VO.eleven.ready&&VO.eleven.voices.length?{engine:'eleven',id:VO.eleven.voices[0].id}:ed.ready&&ed.voices.length?{engine:'edge',id:ed.voices[0].id}:{engine:'kokoro',id:'af_heart'});
+  nv.vtab=nv.vtab||(na.ready&&na.voices.length?'narrator':VO.eleven.ready&&VO.eleven.voices.length?'eleven':ed.ready?'edge':'kokoro');
   const V=nv.voice,el=VO.eleven,ko=VO.kokoro,tab=nv.vtab;
   const pill=(engine,v)=>`<button class="pill ${V.engine===engine&&V.id===v.id?'on':''}" title="${esc(v.desc||'')}" onclick="pickVoice('${engine}',${J(v.id)},${J(v.preview||'')})">${esc(v.name)}</button>`;
-  const src=tab==='edge'?ed:ko,eng=tab==='edge'?'edge':'kokoro';
-  const groups=['American · man','American · woman','British · man','British · woman','Indian · man','Indian · woman','Australian · man','Australian · woman'].map(g=>[g,src.voices.filter(v=>v.desc===g)]).filter(x=>x[1].length);
+  const pk=VO.pocket||{ready:false,voices:[]};   /* studio: the Pocket TTS voices */
+  const src=tab==='narrator'?na:tab==='edge'?ed:tab==='pocket'?pk:ko,eng=tab==='narrator'?'narrator':tab==='edge'?'edge':tab==='pocket'?'pocket':'kokoro';
+  const groups=['Yours','American · man','American · woman','British · man','British · woman','Irish · man','Announcer · man','Energetic · man','Soft · woman','Hindi · man','Hindi · woman','Indian · man','Indian · woman','Australian · man','Australian · woman'].map(g=>[g,src.voices.filter(v=>v.desc===g)]).filter(x=>x[1].length);
   const body=tab==='eleven'?(el.voices.length?`<div class="row" style="flex-wrap:wrap;gap:8px">${el.voices.map(v=>pill('eleven',v)).join('')}</div>`:`<div class="muted">${esc(el.msg||'No voices in your ElevenLabs account yet.')}</div>`)
-    :groups.map(([g,vs])=>`<div class="muted" style="font-size:12px;margin-top:2px">${g}</div><div class="row" style="flex-wrap:wrap;gap:8px">${vs.map(v=>pill(eng,v)).join('')}</div>`).join('');
-  return `<div class="sec"><div class="between"><span class="h">Narrator</span><div class="row" style="gap:6px">${ed.ready?`<button class="pill ${tab==='edge'?'on':''}" onclick="nv.vtab='edge';render()">Natural</button>`:''}<button class="pill ${tab==='kokoro'?'on':''}" onclick="nv.vtab='kokoro';render()">Offline</button><button class="pill ${tab==='eleven'?'on':''}" onclick="nv.vtab='eleven';render()">ElevenLabs</button></div></div>
+    :`<div class="vgrid">${groups.map(([g,vs])=>`<span class="vg">${g}</span><div class="row" style="flex-wrap:wrap;gap:6px">${vs.map(v=>pill(eng,v)).join('')}</div>`).join('')}</div>`;   /* fork: one row a group, in a box that scrolls, so the rest of the form stays in view */
+  return `<div class="sec"><div class="between"><span class="h">Voice actor</span><div class="row" style="gap:6px">${na.ready?`<button class="pill ${tab==='narrator'?'on':''}" onclick="nv.vtab='narrator';render()">Natural</button>`:''}${ed.ready?`<button class="pill ${tab==='edge'?'on':''}" onclick="nv.vtab='edge';render()">Microsoft</button>`:''}${pk.ready?`<button class="pill ${tab==='pocket'?'on':''}" onclick="nv.vtab='pocket';render()">Studio</button>`:''}<button class="pill ${tab==='kokoro'?'on':''}" onclick="nv.vtab='kokoro';render()">Offline</button><button class="pill ${tab==='eleven'?'on':''}" onclick="nv.vtab='eleven';render()">ElevenLabs</button></div></div>
     ${tab==='eleven'&&!el.ready?`<div class="sub" style="font-size:13px;line-height:19px">The most natural voices, from your own ElevenLabs account (paid to ElevenLabs). <button class="hlink" style="font-size:13px" onclick="rgo('settings')">Connect it in Settings</button>, then pick a voice here.</div>`:body}
-    <div class="muted faint" style="line-height:18px">${tab==='edge'?'Click a voice to hear it. Free Microsoft voices: your script\'s words are sent to Microsoft to be spoken, so they need the internet.':tab==='kokoro'?(ko.ready?'Click a voice to hear it. These run on your computer, offline, and cost nothing.':'These install on your first video (a 350 MB download, once).'):el.ready?'Click a voice to hear its sample. Each video uses your ElevenLabs plan.':''}</div></div>`;
+    <div class="muted faint" style="line-height:18px">${tab==='narrator'?`Click a voice to hear it. The most natural voices that run on this Mac: offline, free, nothing sent anywhere. Pace: ${[[0.92,'Slower'],[1,'Normal'],[1.08,'Faster']].map(([v,n])=>`<button class="hlink" style="font-size:12px;${(nv.pace||1)===v?'font-weight:700':''}" onclick="nv.pace=${v};render()">${n}</button>`).join(' · ')}`:tab==='edge'?'Click a voice to hear it. Free Microsoft voices: your script\'s words are sent to Microsoft to be spoken, so they need the internet.':tab==='pocket'?`Click a voice to hear it. Studio voices run on your computer, offline, and cost nothing. Pace: ${[[0.9,'Slower'],[1,'Normal'],[1.1,'Faster']].map(([v,n])=>`<button class="hlink" style="font-size:12px;${(nv.pace||1)===v?'font-weight:700':''}" onclick="nv.pace=${v};render()">${n}</button>`).join(' · ')}`:tab==='kokoro'?(ko.ready?'Click a voice to hear it. These run on your computer, offline, and cost nothing.':'These install on your first video (a 350 MB download, once).'):el.ready?'Click a voice to hear its sample. Each video uses your ElevenLabs plan.':''}</div></div>`;
 }
-const voiceBody=()=>nv.voice?{voice_engine:nv.voice.engine,voice_id:nv.voice.id}:{};
+const voiceBody=()=>nv.voice?{voice_engine:nv.voice.engine,voice_id:nv.voice.id,...((nv.voice.engine==='pocket'||nv.voice.engine==='narrator')&&nv.pace&&nv.pace!==1?{voice_speed:nv.pace}:{})}:{};   /* studio: the Studio voice's pace */
 // ---- studio: Long video (plugins/studio, the long-video skill). One prompt in, a 2 to 10 minute video out: researched,
 // narrated, a new shot every few seconds (found footage, free pictures, graphics), with thumbnails and a publishing kit.
 function longSide(){
@@ -1626,22 +1637,25 @@ function longSide(){
     <div class="sec"><div class="between"><span class="h">Long video</span><button class="hlink" style="font-size:13px" onclick="nv.long=null;render()">Close</button></div>
       <div class="sub">Say what the video is about. Claude researches it, writes the script for you to approve, records the voice and edits the whole video.</div>
       <textarea id="slong" class="input" style="min-height:110px;padding:10px;font-family:inherit;resize:vertical" placeholder="For example: why honey never spoils, for a curious general audience, calm documentary tone" oninput="nv.long.text=this.value;longReady()">${esc(P.text)}</textarea></div>
-    <div class="sec"><div class="h">Length</div><div class="row">${[2,3,5,8].map(n=>`<button class="pill ${P.minutes===n?'on':''}" onclick="nv.long.minutes=${n};render()">${n} min</button>`).join('')}</div>
+    <div class="sec"><div class="h">Length</div><div class="row">${[2,3,5,8,10,15].map(n=>`<button class="pill ${P.minutes===n?'on':''}" onclick="nv.long.minutes=${n};render()">${n} min</button>`).join('')}</div>
       <div class="muted faint" style="line-height:18px">About ${P.minutes*4} minutes to make and ${P.minutes*2} to render.</div></div>
     <div class="sec"><div class="h">Shape</div><div class="row">${[['16:9','Wide · 16:9'],['9:16','Tall · 9:16']].map(([a,t])=>`<button class="pill ${P.shape===a?'on':''}" onclick="nv.long.shape='${a}';render()">${t}</button>`).join('')}</div></div>
+    <div class="sec"><div class="h">Look</div><div class="row">${[['auto','Auto'],['mixed','Mixed'],['real','Real footage'],['animated','Fully animated']].map(([a,t])=>`<button class="pill ${(P.visuals||'auto')===a?'on':''}" onclick="nv.long.visuals='${a}';render()">${t}</button>`).join('')}</div>
+      <div class="muted faint" style="line-height:18px">${{auto:'Decided from your topic: real photos and footage for real people and events, animation for what no camera can show.',mixed:'Real footage and photos of what is talked about, with animated graphics for the ideas and numbers.',real:'Only real footage and photographs of the people and things named. Numbers appear on the footage. Nothing animated.',animated:'Every shot is animated for this video. No found footage and no stock photos.'}[P.visuals||'auto']}</div></div>
     <div class="sec"><div class="h">Quality</div><div class="row">${[['1080','1080p'],['4k','4K']].map(([a,t])=>`<button class="pill ${(P.quality||'1080')===a?'on':''}" onclick="nv.long.quality='${a}';render()">${t}</button>`).join('')}</div>${P.quality==='4k'?'<div class="sub" style="font-size:13px">4K takes about four times as long to render. Text and graphics are sharp; footage is as sharp as what is found.</div>':''}</div>
+    ${P.voiceover.trim()?'':voiceSec()}   ${''/* fork: after the short picks */}
     <div class="sec"><div class="h">What it shows</div><div style="display:flex;flex-direction:column;gap:8px">
       ${tick('youtube','Footage found on YouTube','A few seconds each from other people\'s videos, listed in your publishing kit. Publishing them is your call.')}
       ${tick('photos','Free pictures','From Wikimedia Commons and Openverse: free to reuse, credited in the kit.')}
-      ${aiOn()?tick('ai','AI-generated shots','A few shots made by '+aiName()+' for what nobody filmed. Each one spends credits on your account there; Claude tells you how many first.'):`<div class="sub" style="font-size:13px;line-height:18px">AI-generated shots: <button class="hlink" style="font-size:13px" onclick="rgo('settings')">connect Runway, Google or Higgsfield in Settings</button> to use them.</div>`}
+      ${(S.keys.pexels||{}).set||(S.keys.pixabay||{}).set?tick('licensed','Licensed stock first','For a monetised channel: Pexels and Pixabay footage is tried before YouTube for every shot.'):''}
+      ${aiOn()?tick('ai','AI-generated shots','A few shots made by '+aiName()+' for what nobody filmed. Each one spends credits on your account there; Claude tells you how many first.'):`<div class="sub" style="font-size:13px;line-height:18px">AI-generated shots: <button class="hlink" style="font-size:13px" onclick="rgo('settings')">connect Muapi, Runway, Google or Higgsfield in Settings</button> to use them.</div>`}
       <div class="sub" style="font-size:13px;line-height:18px">Charts, lists, quotes and big numbers are always made from the script.</div></div></div>
     <div class="sec"><div class="h">Your own clips <span class="muted">(optional)</span></div>
       <input class="input" style="height:38px;min-height:38px;padding:0 10px;font-family:inherit" placeholder="A folder's path, like ~/Movies/my-broll" value="${esc(P.own)}" oninput="nv.long.own=this.value"></div>
     <div class="sec"><div class="h">Include</div><div style="display:flex;flex-direction:column;gap:8px">
       ${tick('caption','Captions','Every word, as it is said.')}
-      ${tick('music','Music and sound','Music made for this video, and a quiet sound on the cuts.')}
+      ${tick('music','Music and sound','A real track chosen for this video, kept quiet under the voice, and a sound where something lands.')}
 </div></div>
-    ${P.voiceover.trim()?'':voiceSec()}
     <div class="sec"><div class="h">Your own voiceover <span class="muted">(optional)</span></div>
       <input class="input" style="height:38px;min-height:38px;padding:0 10px;font-family:inherit" placeholder="A recording's path, like ~/Desktop/voiceover.m4a" value="${esc(P.voiceover)}" oninput="nv.long.voiceover=this.value;longReady()" onchange="render()">
       <div class="muted faint" style="line-height:18px">Record yourself reading your script and put the file's path here. The video is cut to your words, so no script is written and no AI voice is used.</div></div>
@@ -1650,11 +1664,11 @@ function longSide(){
       <button class="go" id="make" ${P.text.trim().length>=8||P.voiceover.trim()?'':'disabled'} onclick="makeLong()">Make my video</button>
       <div class="muted faint" style="line-height:18px">You approve the script first. It opens in the editor, so you can change anything.</div></div></div>`;
 }
-const AIK=['runway','higgsfield','gemini'],aiOn=()=>AIK.some(k=>(S.keys[k]||{}).set),aiName=()=>({runway:'Runway',gemini:'Google',higgsfield:'Higgsfield'})[AIK.find(k=>(S.keys[k]||{}).set)];
+const AIK=['muapi','runway','higgsfield','gemini'],aiOn=()=>AIK.some(k=>(S.keys[k]||{}).set),aiName=()=>({muapi:'Muapi',runway:'Runway',gemini:'Google',higgsfield:'Higgsfield'})[AIK.find(k=>(S.keys[k]||{}).set)];
 function longReady(){const b=$('#make');if(b)b.disabled=nv.long.text.trim().length<8&&!nv.long.voiceover.trim()}
 async function makeLong(){
   const P=nv.long,b=$('#make');if(b)b.disabled=true;
-  const r=await post('/job',{type:'longvideo',quality:P.quality||'1080',prompt:P.text.trim(),minutes:P.minutes,aspect:P.shape,youtube:!!P.youtube,photos:!!P.photos,text:!!P.caption,music:!!P.music,own:P.own.trim(),ai:!!P.ai&&aiOn(),voiceover:P.voiceover.trim(),...voiceBody()});
+  const r=await post('/job',{type:'longvideo',quality:P.quality||'1080',prompt:P.text.trim(),minutes:P.minutes,aspect:P.shape,youtube:!!P.youtube,photos:!!P.photos,licensed:!!P.licensed,visuals:P.visuals||'auto',text:!!P.caption,music:!!P.music,own:P.own.trim(),ai:!!P.ai&&aiOn(),voiceover:P.voiceover.trim(),...voiceBody()});
   if(!r._ok){nv.long.msg=r.msg||r.error||'That did not work.';render();return}
   nv.long=null;await load();toEditor(r);
 }
@@ -1667,15 +1681,18 @@ function promptSide(){
     <div class="sec"><div class="between"><span class="h">Create from a prompt</span><button class="hlink" style="font-size:13px" onclick="nv.prompt=null;render()">Close</button></div>
       <div class="sub">Say what the video is about. Claude writes a script in scenes, animates every scene and puts it in the editor.</div>
       <textarea id="sprompt" class="input" style="min-height:110px;padding:10px;font-family:inherit;resize:vertical" placeholder="For example: a 30 second explainer on how a black hole forms, for curious teenagers" oninput="nv.prompt.text=this.value;promptReady()">${esc(P.text)}</textarea></div>
-    <div class="sec"><div class="h">A video to copy the look of <span class="muted">(optional)</span></div>
-      <textarea class="input" style="min-height:54px;padding:10px;font-family:inherit;resize:vertical" placeholder="Paste links, one a line. Only their style is measured, never their footage." oninput="nv.prompt.refs=this.value">${esc(P.refs)}</textarea></div>
+    <div class="sec"><div class="h">Style</div><div class="row">${[['3d','3D'],['2d','Flat 2D'],['auto','Let Claude pick']].map(([a,t])=>`<button class="pill ${(P.style||'3d')===a?'on':''}" onclick="nv.prompt.style='${a}';render()">${t}</button>`).join('')}</div>
+      <div class="muted faint" style="line-height:18px">${(P.style||'3d')==='3d'?'Lit 3D scenes built from the Library\'s worlds, characters and props. Takes longer to make.':(P.style||'3d')==='2d'?'Flat drawn graphics and charts. Quicker.':'Claude picks what suits the topic.'}</div></div>
     <div class="sec"><div class="h">Shape</div><div class="row">${[['9:16','Tall · 9:16'],['16:9','Wide · 16:9']].map(([a,t])=>`<button class="pill ${aspectOf()===a?'on':''}" onclick="nv.aspect='${a}';nv.aspectSet=1;render()">${t}</button>`).join('')}</div></div>
     <div class="sec"><div class="h">Length</div><div class="row">${[15,30,60,90,180,300].map(n=>`<button class="pill ${P.length===n?'on':''}" onclick="nv.prompt.length=${n};render()">${n} s</button>`).join('')}</div></div>
+    ${P.voice?voiceSec():''/* fork: the voice actor is the on the form's first screen, after the three short picks */}
     <div class="sec"><div class="h">Include</div><div style="display:flex;flex-direction:column;gap:8px">
-      ${tick('voice','AI voiceover','The narrator you pick below.')}
+      ${tick('voice','AI voiceover','The voice actor you pick above.')}
       ${tick('caption','On-screen text','Word-timed captions of what is said.')}
-      ${tick('music','Music','Made for this video, so nothing to licence. It dips under the voice.')}</div></div>
-    ${P.voice?voiceSec():''}
+      ${tick('music','Music','Made for this video, so nothing to licence. It dips under the voice.')}
+      ${(S.keys.elevenlabs||{}).set?tick('gensfx','Sounds made by ElevenLabs','Each scene\'s sounds are made for it, on your ElevenLabs account. Off: free recordings are used.'):''/* fork */}</div></div>
+    <div class="sec"><div class="h">A video to copy the look of <span class="muted">(optional)</span></div>
+      <textarea class="input" style="min-height:54px;padding:10px;font-family:inherit;resize:vertical" placeholder="Paste links, one a line. Only their style is measured, never their footage." oninput="nv.prompt.refs=this.value">${esc(P.refs)}</textarea></div>
     ${P.msg?`<div class="sec"><div class="msg bad">${CROSS}<span>${esc(P.msg)}</span></div></div>`:''}
     <div class="sec stick" style="margin-top:auto;padding:18px 24px 22px"><div class="between"><span class="sub" style="font-size:13px">${aspectOf()==='9:16'?'Tall':'Wide'} ${aspectOf()} · ${P.length} s · ${['voice','caption','music'].filter(k=>P[k]).map(k=>({voice:'Voice',caption:'Text',music:'Music'})[k]).join(', ')||'Pick at least one'}</span></div>
       <button class="go" id="make" ${ok?'':'disabled'} onclick="makeAnimated()">Make my video</button>
@@ -1684,7 +1701,7 @@ function promptSide(){
 function promptReady(){const P=nv.prompt,b=$('#make');if(b)b.disabled=!(P.text.trim().length>=8&&(P.voice||P.caption||P.music))}
 async function makeAnimated(){
   const P=nv.prompt,b=$('#make');if(b)b.disabled=true;
-  const r=await post('/job',{type:'animated',prompt:P.text,refs:P.refs.split(/\s+/).filter(u=>/^https?:\/\//.test(u)),aspect:aspectOf(),length:P.length,voice:!!P.voice,text:!!P.caption,music:!!P.music,...voiceBody()});
+  const r=await post('/job',{type:'animated',style:P.style||'3d',...(P.gensfx&&(S.keys.elevenlabs||{}).set?{sounds_by:'elevenlabs'}:{}),prompt:P.text,refs:P.refs.split(/\s+/).filter(u=>/^https?:\/\//.test(u)),aspect:aspectOf(),length:P.length,voice:!!P.voice,text:!!P.caption,music:!!P.music,...voiceBody()});
   if(!r._ok){nv.prompt.msg=r.msg||r.error||'That did not work.';render();return}
   nv.prompt=null;await load();toEditor(r);
 }
@@ -2034,9 +2051,10 @@ function vBrand(){
   const ed=bk.edit?sec(BK.draft?'Claude\'s draft':'Edit BRAND.md',`${BK.draft?'<div class="t2" style="white-space:normal">Check what Claude found, change anything, then Save.</div>':''}
       <textarea id="bk-ed" class="bk-ed" spellcheck="false" aria-label="BRAND.md" oninput="bk.text=this.value">${esc(bk.text||'')}</textarea>
       <div class="row" style="gap:8px"><button class="b1" onclick="bkSave(bk.text)">Save</button><button class="b2" onclick="${BK.draft?'bkClear()':'bk.edit=false;render()'}">${BK.draft?'Discard':'Cancel'}</button></div>`,BK.draft?'':esc(BK.path)):'';
+  if(!k&&window.studioBrandEmpty)return studioBrandEmpty(job,ed,run);   // fork: the studio's own first screen for Brand
   if(!k)return `<div class="pgc">${head}${job}${form}${ed}${bk.edit||bk.claude?'':`<div class="ssec"><button class="drop bk-drop" ondragover="event.preventDefault();event.stopPropagation()" ondrop="bkDrop(event)" onclick="$('#bk-pick').click()">${UP}<b>Drop your BRAND.md here</b><span class="t2">or click to pick a file</span></button>
       <div class="row" style="gap:16px;flex-wrap:wrap"><a href="/brand/template" download="BRAND.md">Download the template</a><a href="#" onclick="bk.edit=true;bk.text='';render();return false">Paste markdown</a></div></div>`}</div>`;
-  const cols=k.colors.length?`<div class="bk-sw">${k.colors.map(c=>`<div class="bk-c"><i style="background:${esc(c.hex)}"></i><b>${esc(c.hex)}</b><span class="t2">${esc([c.name,ROLE[c.role]].filter(Boolean).join(' · ')||'No name')}</span></div>`).join('')}</div>`:'<p class="none">No colours found.</p>';
+  const cols=k.colors.length?`<div class="bk-sw">${k.colors.map(c=>`<div class="bk-c"><i style="background:${esc(c.hex)}"></i><b>${esc(c.hex)}</b><span class="t2">${esc([c.name,ROLE[c.role]].filter((x,i,a)=>x&&a.findIndex(y=>y&&y.toLowerCase()===x.toLowerCase())===i/* fork: not the same word twice */).join(' · ')||'No name')}</span></div>`).join('')}</div>`:'<p class="none">No colours found.</p>';
   const FR={display:'Display',body:'Body',mono:'Code'},fs=Object.entries(k.fonts||{});
   const fonts=fs.length?fs.map(([r,n])=>`<div class="bk-f"><span style="font-family:'${esc(n).replace(/'/g,'')}',system-ui;font-weight:${r==='display'?600:400}">${esc(n)}</span><span class="t2" style="font-size:13px;line-height:16px">${FR[r]||r} · ${FONTS[n]==='google'?'Google Fonts':FONTS[n]==='system'?'Not on Google Fonts: shown as installed here':'Loading'}</span></div>`).join(''):'<p class="none">No fonts found.</p>';
   const lg=k.logo?(/^(https?:)?\/\//.test(k.logo)?`<p class="bk-p">${esc(k.logo)}</p>`:`<div class="bk-logo"><img alt="Your logo" src="/brand/file?n=${encodeURIComponent(k.logo.split(/[\\/]/).pop())}&u=${Math.round(k.saved||0)}"></div>`):'<p class="none">No logo found.</p>';
@@ -2073,8 +2091,9 @@ function vSkills(){
   const more=hid.length||ols.length?`<div class="ssec">${tail('skHid','Hidden',hid)}${tail('skOth','Not for editing',ols)}</div>`:'';
   const body=(ui.skills==null&&!ls.length?'<div class="none">Looking for skills...</div>':ls.length?`<div class="skl">${grp(ls)}</div>`
     :ui.skNew?'':`<div class="ssec"><div class="t1" style="white-space:normal;line-height:22px">You have no skills that edit videos yet. Claude can make one with you: say what it should do, and it writes and tests it.</div><button class="b1" style="align-self:flex-start" onclick="newSkill()">${ic('plus',16,2.2)}Make a new skill</button></div>`)+more;
+  if(window.studioSkillsPage)return studioSkillsPage(mk,body,ls.length);   // fork: the studio's own page; your skills' rows and actions are the ones above
   return `<div class="pgc"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:16px"><div class="ph"><h1>Skills</h1><p>A skill is a set of steps Claude follows. A style can use one to make your edit.</p></div>
-      <div class="row hact">${ls.length?`<button class="b1" onclick="newSkill()">${ic('plus',16,2.2)}Make a new skill</button>`:''}</div></div>${mk}${njl}${body}</div>`;
+      <div class="row hact">${ls.length?`<button class="b1" onclick="newSkill()">${ic('plus',16,2.2)}Make a new skill</button>`:''}</div></div>${mk}${njl}${window.studioSkillsView?window.studioSkillsView(ls.length):''/* fork: the app's own skills and the craft library, above the user's */}${body}</div>`;
 }
 function newSkill(){ui.skNew=true;if(rv!=='skills')rgo('skills');else render();setTimeout(()=>{const e=$('#sk-new');if(e)e.focus()},0)}
 async function makeSkill(){const t=($('#sk-new')||{}).value||'';if(!t.trim())return;const r=await queue({type:'skill-new',text:t.trim()});if(r._ok){$('#sk-new').value='';render()}}
@@ -2254,6 +2273,7 @@ function vStyle(){
   if(!nv.picked&&k&&k.state==='done'&&Date.now()/1000-(k.finished||0)<86400&&cards.some(c=>c.id==='@'+k.args.handle))nv.style='@'+k.args.handle;   // the style just built
   if(!nv.picked&&!nv.style)nv.style=L.default_style||'mine';
   if(!cards.some(c=>c.id===nv.style)&&nv.style!=='defaults')nv.style=L.default_style||'mine';
+  if(window.studioStyleView)return studioStyleView(cards);   // fork: the studio's own screen for this step
   const own=cards.filter(c=>c.own),cr=cards.filter(c=>!c.own).sort((a,b)=>(!!b.studying-!!a.studying)||((b.made||0)-(a.made||0))),per=Math.max(1,Math.floor((cw()+16)/400))   /* picture beside the text: wider cards than the 272 px grid */;
   const n=nv.sel.length,c0=clipOf(nv.sel[0]),cur=cards.find(c=>c.id===nv.style);
   return `<div class="pgc" style="min-height:100%"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
@@ -2278,7 +2298,7 @@ function spPreview(P){
   const inner=cl&&cl.before?`<video id="sp-clip" src="${esc(cl.at==='after'?cl.after:cl.before)}" autoplay playsinline onended="cutEnded(this)" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0C0A09"></video>
       <span class="ptag" id="sp-cliptag">${cl.at==='after'?'After: '+esc(cl.label):'Before'}</span><div class="picbtns" style="opacity:1"><button onclick="ui.spclip=null;render()">Close</button></div>`
     :`${C.big?`<img src="${esc(C.big)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">`:''}
-      ${(()=>{const t=[P.presets.pic==='Your video'?'Shown on your video':P.sample&&P.presets.pic==='Your image'?'':esc(P.presets.pic),C.big?'':C.big_err?'The preview did not load':'Loading'].filter(Boolean).join(' · ');return t?`<span class="ptag">${t}</span>`:''})()}
+      ${(()=>{const t=[P.presets.pic==='Your video'?'Shown on your video':P.sample&&P.presets.pic==='Your image'?'':P.presets.pic==='No picture yet'?'Shown on a blank frame'/* fork: says what you are looking at */:esc(P.presets.pic),C.big?'':C.big_err?'The preview did not load':'Loading'].filter(Boolean).join(' · ');return t?`<span class="ptag">${t}</span>`:''})()}
       ${C.off?'':`<div class="sp-drag" style="top:${y}%" onpointerdown="spDrag(event)" title="Drag to move the captions" aria-label="Caption height, drag to move"></div>`}`;
   const ground=C.big||(pic.url===P.thumb?(P.presets.pic==='Your video'&&rawThumb()||''):pic.url);   // a sample's picture has its caption burned in
   return `<div class="pic sprev2" style="${bgUrl(ground)}">${inner}</div>`;
@@ -2418,7 +2438,7 @@ const TURN={ask:"Your turn: answer Claude's question",cut:'Your turn: watch the 
 const DOING={notes:'Fixing your notes',stills:'Making the preview',rendering:'Making the video',cutting:'Being made'};
 const vPh=v=>v.phase||(v.status==='done'?'done':v.status==='ready'?(v.stage==='cut'?'cut':'edit'):v.status==='making'?'notes':'cutting');
 // one count for Home and Your videos: done, your turn, being made
-function vSum(all){const n=k=>all.filter(v=>k(vPh(v))).length,d=n(p=>p==='done'),t=n(p=>!!TURN[p]),m=all.length-d-t;
+function vSum(all){const ex=v=>vPh(v)==='edit'&&v.exported/* fork: exported counts as done, not as waiting */,n=k=>all.filter(v=>!ex(v)&&k(vPh(v))).length,d=n(p=>p==='done')+all.filter(ex).length,t=n(p=>!!TURN[p]),m=all.length-d-t;
   return [`${all.length} video${all.length===1?'':'s'}.`,d?`${d} done.`:'',t?`${t} waiting for you.`:'',m?`${m} being made.`:''].filter(Boolean).join(' ')}
 const vJob=v=>{const j=v.job&&S.jobs.find(x=>x.id===v.job);return j&&(j.state==='queued'||j.state==='taken')?j:null};
 // the editor (round 0 opens the moment Make my video is pressed), else Your videos
@@ -2431,19 +2451,20 @@ const goAttrs=v=>`role="button" tabindex="0" onclick="openVideo(${esc(JSON.strin
 const EXROW=`<div class="vrow ex"><div class="th"></div><div class="grow" style="min-width:0"><div style="font-size:16px">my-first-video</div><div class="sub" style="margin-top:4px">Example. Your videos show here.</div></div><div class="st"><span class="tagq">Example</span></div></div>`;
 // ---- video cards: status text and the bar along the bottom (green and full when done, black and part-filled while made)
 function vStat(v){
-  const open=`<button class="b1" onclick="event.stopPropagation();openVideo(${J(v.dir)})">Open the editor</button>`,see=`<button class="b2" onclick="event.stopPropagation();openVideo(${J(v.dir)})">See progress</button>`;
+  const open=`<button class="b1" onclick="event.stopPropagation();openVideo(${J(v.dir)})">Open</button>`,see=`<button class="b2" onclick="event.stopPropagation();openVideo(${J(v.dir)})">See progress</button>`;
   const ph=vPh(v);
   if(ph==='done')return {ok:1,txt:v.duration?`Done. ${fmtT(Math.round(v.duration))} long`:'Done',btn:open};
-  if(TURN[ph])return {txt:TURN[ph],title:TURN[ph],frac:1,btn:open};
+  if(ph==='edit'&&v.exported)return {ok:1,txt:'Exported',title:'Exported. Open it to change anything.',btn:open};   // fork: an exported video is not waiting for you
+  if(TURN[ph])return {turn:1,txt:TURN[ph].replace(/^Your turn: (.)/,(m,c)=>c.toUpperCase()),title:TURN[ph],frac:1,btn:open};   // fork: the dot says whose turn it is
   const j=vJob(v);
   if(j){const s=j.steps.filter(x=>!x.done).at(-1),t=s?s.t:jobStart(j),w=s?s.text:j.state==='queued'?((j.claude||{}).opened?'Claude is working on this video in its own Terminal window':S.listening?(S.busy&&S.busy.id!==j.id?'Waiting for Claude':'Starting'):'Waiting for Claude'):'Starting';
     return {title:w,txt:`${esc(w)} · <span data-since="${t}" data-f="t">${fmtT(Math.max(0,Math.round(Date.now()/1000-t)))}</span>`,frac:j.state==='queued'?0:jobFrac(j),btn:see}}
   return {txt:DOING[ph]||'Being made',frac:null,btn:see};
 }
 function vCard(v){
-  const s=vStat(v),fn=rv==='videos'&&ui.fold.videos?'':(fd('videos').folders.find(f=>f.id===inFold('videos',v.dir))||{}).name,meta=[fn,v.stage==='edit'?'Full edit':'Cut',v.clips?`${v.clips} clip${v.clips>1?'s':''}`:'',v.wide?'16:9':v.round?(v.draft||`draft ${v.round}`):'',v.exported?exAgo(v.exported):ago(v.updated)].filter(Boolean).join(' · ');
+  const s=vStat(v),fn=rv==='videos'&&ui.fold.videos?'':(fd('videos').folders.find(f=>f.id===inFold('videos',v.dir))||{}).name,meta=[fn,v.made||(v.stage==='edit'?'Full edit':'Cut'),v.clips?`${v.clips} clip${v.clips>1?'s':''}`:'',v.wide?'16:9':v.round?(v.draft||`draft ${v.round}`):'',v.duration?fmtT(Math.round(v.duration)):''/* fork: its length */,v.exported?exAgo(v.exported):ago(v.updated)].filter(Boolean).join(' · ');
   return `<div class="vc" ${goAttrs(v)} ${dragAttrs('videos',v.dir,v.name,v.thumb)}><div class="vi">${picArea(v)}
-    <div class="tx"><div style="min-width:0">${vName(v)}<div class="mt">${meta}</div></div><div class="st"><div class="stt ${s.ok?'ok':''}" title="${esc(s.title||'')}">${s.txt}</div>${s.btn}${v.clips?`<button class="b2" onclick="event.stopPropagation();exportClips(${J(v.dir)})">Export all</button>`:''}${v.long?`<button class="b2" onclick="event.stopPropagation();makeShorts(${J(v.dir)})">Make Shorts</button>`:''}</div></div>
+    <div class="tx"><div style="min-width:0">${vName(v)}<div class="mt">${meta}</div></div><div class="st"><div class="stt ${s.ok?'ok':s.turn?'turn':''}" title="${esc(s.title||'')}">${s.txt}</div>${s.btn}${v.clips?`<button class="b2" onclick="event.stopPropagation();exportClips(${J(v.dir)})">Export all</button>`:''}${v.long?`<button class="b2" onclick="event.stopPropagation();makePack(${J(v.dir)})">Export pack</button>`:''}</div></div>
     <div class="bar ${s.ok?'ok':s.frac==null?'indet':''}">${s.ok?'':`<i style="width:${s.frac==null?40:Math.round(s.frac*100)}%"></i>`}</div></div></div>`;
 }
 // the picture area every video card and tile shares: one height; wide fills it, tall shows whole over a blurred copy
@@ -2471,6 +2492,8 @@ async function makeSubs(){
   ui.subs=null;toast('Claude is making the subtitles. The folder opens when they are ready.');await load();render();
 }
 // studio: Shorts from a finished Long video: its sections as vertical clips, rendered in the background into its exports folder.
+// studio: the export pack. The video, three thumbnails, the publishing kit and the Shorts, together, in the video's exports folder.
+async function makePack(dir){ui.cmenu=null;const r=await post('/studio/pack',{dir});toast(r._ok?'Making the export pack: the video, thumbnails, '+(r.kit?'the publishing kit, ':'')+'and Shorts. The folder opens when it is ready.':(r.msg||'That did not start.'));render()}
 async function makeShorts(dir){ui.cmenu=null;const r=await post('/studio/shorts',{dir});toast(r._ok?'Making the Shorts. The folder opens when they are ready, in a few minutes.':(r.msg||'That did not start.'));render()}
 // studio: Export all. Every finished clip of a Clip a stream video into one folder, named by its title, shown in Finder.
 async function exportClips(dir){ui.cmenu=null;const r=await post('/studio/export',{dir});toast(r._ok?`${r.count} clip${r.count>1?'s':''} saved. The folder is open in Finder.`:(r.msg||'The export did not run.'));await load();render()}
@@ -2633,7 +2656,7 @@ function firstVideoHome(v){
     <div class="obhome">${vCard(v)}${side}</div>`;
 }
 function vHome(){
-  if(firstRun())return obView();
+  if(firstRun()&&!(window.studioHome&&GS().setup))return obView();   // studio: once set up, an empty library still opens on the create box
   if(window.studioHome)return studioHome(L.videos);   // studio: Home is one box (a prompt, your clips or a link) and the kinds of video
   const vids=L.videos,W=cw(),st=L.styles||[],own=st.filter(c=>c.own),cr=st.filter(c=>!c.own&&!c.sample);   // samples stay off the creators shelf
   const nc=Math.min(3,Math.max(0,Math.floor((W+12)/212)-1)),rec=(R?R.videos:[]).slice(0,nc),P=J,per=perRow();
@@ -2660,9 +2683,9 @@ function vVideos(){
       ${vids.length?cardRows(vids):'<div class="none">Nothing in this folder yet. Drag a video onto it in the sidebar. Or open a video\'s ⋯ menu and pick Move to folder.</div><button class="b2 s" style="align-self:flex-start" onclick="ui.fold.videos=null;render()">See all your videos</button>'}</div>`}
   const now=vids.filter(v=>vPh(v)!=='done'),done=vids.filter(v=>vPh(v)==='done'),filed=all.length-vids.length,lede=vSum(vids)+(filed?` ${filed} in folders.`:'');
   const fit=perRow();
-  return `<div class="pgc"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:16px"><div class="ph"><h1>Your videos</h1>${all.length?`<p>${lede}</p>`:''}</div><div class="row hact">${newFoldBtn('videos')}</div></div>${editTrashRow()}${reviewRows()}
-    ${now.length?`<div class="sec2"><div class="sh"><b>Now</b></div>${cardRows(now)}</div>`:''}
-    ${done.length?`<div class="sec2"><div class="sh"><b>Done</b>${seeAll('done',done.length,fit)}</div><div class="dts">${(ui.exp.done?done:done.slice(0,fit)).map(tile).join('')}</div></div>`:''}
+  return `<div class="pgc"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:16px"><div class="ph"><h1>Videos</h1>${all.length?`<p>${lede}</p>`:''}</div><div class="row hact">${newFoldBtn('videos')}<button class="b1" onclick="rgo('new')">New video</button></div></div>${editTrashRow()}${reviewRows()}
+    ${now.length?`<div class="sec2"><div class="sh"><b>In progress</b><span class="t2">${now.length}</span></div>${cardRows(now)}</div>`:''}
+    ${done.length?`<div class="sec2"><div class="sh"><b>Done</b><span class="t2">${done.length}</span>${seeAll('done',done.length,fit)}</div><div class="dts">${(ui.exp.done?done:done.slice(0,fit)).map(tile).join('')}</div></div>`:''}
     ${all.length?(vids.length?'':'<div class="none">Every video is in a folder. Open one in the sidebar.</div>'):`<div class="none">No videos yet. Pick a clip to make your first one.</div><button class="b1" style="align-self:flex-start" onclick="rgo('new')">New video</button>`}</div>`;
 }
 // Rules to review: videos whose finished-edit rules wait for a tick, one line each, opening that video's page
@@ -2825,7 +2848,7 @@ function subMenu(kind,item,name){
   return `<button class="hasub ${ui.sub?'on':''}" onclick="ui.sub=!ui.sub;render()">${ic('folder',16)}<span class="lb">Move to folder</span>${ic('chev',14,2)}</button>${ui.sub?`<div class="cmenu sub">${kind==='styles'?'<div class="mh">Style folders</div>':''}${F.folders.map(f=>`<button onclick="ui.cmenu=null;moveTo('${kind}',${J(item)},${J(f.id)},${J(name)})">${ic(kind==='styles'?'styles':'folder',16)}<span class="lb">${esc(f.name)}</span>${f.id===cur?ic('check',14,2.4):`<span class="n">${n(f.id)}</span>`}</button>`).join('')}${F.folders.length?'<hr>':''}<button onclick="ui.cmenu=null;${nf}">${ic('plus',16)}<span class="lb">New folder</span></button>${cf?`<button onclick="ui.cmenu=null;moveTo('${kind}',${J(item)},null,${J(name)})">${ic('minus',16)}<span class="lb">Take out of ${esc(cf.name)}</span></button>`:''}</div>`:''}`;
 }
 const vMenu=v=>dotsBtn('v:'+v.dir,'More for this video')+cMenu('v:'+v.dir,[['Rename',`renVid(${J(v.dir)},${J(v.name)})`,'pencil'],['Remove from this list',`hideEdit(${J(v.dir)})`,'minus'],ui.cmenu==='v:'+v.dir&&subMenu('videos',v.dir,v.name),
-  v.status==='done'&&v.media&&['Download',`location.href=${J(v.media)}`,'down'],v.clips&&[`Export all ${v.clips} clip${v.clips>1?'s':''}`,`exportClips(${J(v.dir)})`,'down'],v.long&&['Make Shorts from this video',`makeShorts(${J(v.dir)})`,'down'],(v.clips||v.status==='done'||v.media)&&['Subtitles in other languages',`ui.cmenu=null;ui.subs={dir:${J(v.dir)},name:${J(v.name)},langs:[],other:'',msg:''};render()`,'file'],v.exported&&['Show export in Finder',`post('/reveal',{export:${J(v.dir)}})`,'folder'],'hr',['Move to Trash',`askTrash(${J(v.dir)})`,'trash']]);
+  v.status==='done'&&v.media&&['Download',`location.href=${J(v.media)}`,'down'],v.clips&&[`Export all ${v.clips} clip${v.clips>1?'s':''}`,`exportClips(${J(v.dir)})`,'down'],v.long&&['Export pack: video, thumbnails, kit, Shorts',`makePack(${J(v.dir)})`,'down'],v.long&&['Make Shorts from this video',`makeShorts(${J(v.dir)})`,'down'],(v.rendered||v.status==='done')&&window.studioTest&&['Test thumbnails and titles',`ui.cmenu=null;studioTest(${J(v.dir)},${J(v.name)})`,'file'],(v.clips||v.status==='done'||v.media)&&['Subtitles in other languages',`ui.cmenu=null;ui.subs={dir:${J(v.dir)},name:${J(v.name)},langs:[],other:'',msg:''};render()`,'file'],v.exported&&['Show export in Finder',`post('/reveal',{export:${J(v.dir)}})`,'folder'],'hr',['Move to Trash',`askTrash(${J(v.dir)})`,'trash']]);
 // ---- folders (Your videos in the sidebar, My styles on its page): folders.json through /folder/*
 const fd=k=>(L&&L.folders||{})[k]||{folders:[],items:{}};
 const inFold=(k,item)=>{const F=fd(k),f=F.items[item];return F.folders.some(x=>x.id===f)?f:null};
@@ -2892,7 +2915,7 @@ function stHelp(k){
 }
 // ---- Settings: keys (each with its own status and a little of its brand colour), updates, the videos folder, the theme
 const KLT={elevenlabs:'var(--soft)',gemini:'color-mix(in srgb,#9168C0 14%,var(--skbg))'};
-const KDS={openai:'Makes a picture when no real one exists, for Long video',pixabay:'Stock clips and pictures with no logos, for Long video',pexels:'Stock clips and pictures with no logos, for Long video',runway:'A few seconds of generated video for a shot nobody filmed',higgsfield:'A found picture brought to life as a moving shot',elevenlabs:'Exact words, so the cut finds your retakes',gemini:"Reads a creator's look when it analyses them",zernio:'Does the posting for cooked.'};
+const KDS={huggingface:'A free account, only so the Studio voice can copy your own voice',openai:'Makes a picture when no real one exists, for Long video',pixabay:'Stock clips and pictures with no logos, for Long video',pexels:'Stock clips and pictures with no logos, for Long video',muapi:'Generated video for a shot nobody filmed, from Seedance, Kling or Veo on one key',runway:'A few seconds of generated video for a shot nobody filmed',higgsfield:'A found picture brought to life as a moving shot',elevenlabs:'Exact words, so the cut finds your retakes',gemini:"Reads a creator's look when it analyses them",zernio:'Does the posting for cooked.'};
 const OKTICK=ic('check',14,2.6);
 function stKey(k){
   const st=S.keys[k.id]||{},u=ui.keys[k.id]||{},c=st.check,editing=u.edit||!st.set;
@@ -2996,7 +3019,7 @@ function vSettings(){
   if(window.studioSettingsView)return studioSettingsView();   // studio: Settings in sections, connections as integrations
   return `<div class="pgc"><div class="ph"><h1>Settings</h1><p>Keys, updates, where your videos live, and the look.</p></div><div class="sgrid">
     <div class="scol">${window.studioClaudeCard?studioClaudeCard():''/* studio: the Claude account */}<div class="scd" style="gap:16px"><div class="hd"><b>Keys</b><span class="st-lock">${ic('lock',14)}Saved on this computer only</span></div>${KEYS.map(stKey).join('')}${stModal()}</div>
-      <div class="scd" style="gap:16px"><div class="hd"><b>Connections for new videos</b><span class="st-lock">${ic('lock',14)}Saved on this computer only</span></div><div class="sub" style="font-size:13px;line-height:19px">Optional. ElevenLabs above gives the most natural narrator. These add footage: Pexels is free; Runway, Google and Higgsfield make AI-generated shots and charge your account with them for each one. Google uses the Gemini key above.</div>${STUDIO_KEYS.map(stKey).join('')}</div>${stPost()}</div>
+      <div class="scd" style="gap:16px"><div class="hd"><b>Connections for new videos</b><span class="st-lock">${ic('lock',14)}Saved on this computer only</span></div><div class="sub" style="font-size:13px;line-height:19px">Optional. ElevenLabs above gives the most natural narrator. These add footage: Pexels is free; Muapi, Runway, Google and Higgsfield make AI-generated shots and charge your account with them for each one. Google uses the Gemini key above.</div>${STUDIO_KEYS.map(stKey).join('')}</div>${stPost()}</div>
     <div class="scol">${stUpdate()}${stSupport()}${stFolder()}${stLook()}${stKeys()}${stAlerts()}
       <div class="scd"><label class="srow" style="cursor:pointer"><div><div>Recent clips</div><div class="t2">From Movies, Desktop and Downloads</div></div><input type="checkbox" class="st-check" ${R&&R.scan_home?'checked':''} onchange="scanHome(this.checked)"></label>
         ${toolsRow()}</div></div></div></div>`;
@@ -3066,7 +3089,7 @@ function rrender(){
   if(rv==='settings'&&!(ui.diskAt>Date.now()-10000)){ui.diskAt=Date.now();loadDisk()}   // free space is live: read again every 10 s
   let h=(rv==='stylepage'?vStylePage():rv==='new'?vNew():rv==='style'?vStyle():rv==='videos'?vVideos():rv==='mystyle'?vMyStyle():rv==='skills'?vSkills():rv==='claude'?vClaude():rv==='brand'?vBrand():rv==='settings'?vSettings():rv==='library'&&window.studioLibraryView?studioLibraryView()/* studio */:vHome());
   if(rv==='home'&&askRow())h=h.replace(/^\s*(<div class="pgc[^"]*">)/,'$1'+askRow());   // Home's first row
-  $('#main').classList.toggle('pg',['home','videos','settings','mystyle','style','stylepage','skills','claude','brand'].includes(rv));
+  $('#main').classList.toggle('pg',['home','videos','settings','mystyle','style','stylepage','skills','claude','brand','library'/* fork: the Library scrolls like every other page */].includes(rv));
   paint($('#main'),h,rv+'|'+ui.sp);$('#main').classList.toggle('spwrap',rv==='stylepage');
   if(!ui.supp&&S&&L&&!ui.create&&!ui.del&&!ui.skdel&&!ui.bconn&&suppDue()){ui.supp=true;ui.suppSeen=true}
   const md=ui.subs?subsModal():ui.skdel?skDelModal():ui.del?delModal():ui.create?createModal():ui.bconn?bconnModal():ui.supp?suppModal():'';paint($('#modal'),md,'m');document.documentElement.style.overflow=md?'hidden':'';$('#main').classList.toggle('hmain',rv==='home');

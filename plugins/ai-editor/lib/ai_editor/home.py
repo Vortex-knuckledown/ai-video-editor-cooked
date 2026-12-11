@@ -116,6 +116,12 @@ def voice_of(b):
         return {"voice_engine": "eleven", "voice_id": vid}
     if eng == "edge" and re.fullmatch(r"[a-z]{2}-[A-Z]{2}-[A-Za-z]{3,40}Neural", vid):
         return {"voice_engine": "edge", "voice_id": vid}
+    if eng == "narrator" and re.fullmatch(r"[a-z]{3,20}", vid):       # studio: the Narrator voices (on this Mac)
+        sp = b.get("voice_speed")
+        return {"voice_engine": "narrator", "voice_id": vid, **({"voice_speed": float(sp)} if isinstance(sp, (int, float)) and 0.8 <= sp <= 1.25 and sp != 1 else {})}
+    if eng == "pocket" and re.fullmatch(r"[a-z_]{3,20}", vid):       # studio: the Pocket TTS voices
+        sp = b.get("voice_speed")
+        return {"voice_engine": "pocket", "voice_id": vid, **({"voice_speed": float(sp)} if isinstance(sp, (int, float)) and 0.8 <= sp <= 1.25 and sp != 1 else {})}
     return {}
 
 
@@ -133,7 +139,15 @@ def studio_voices():
         edge_ok = bool(edge) and subprocess.run([str(run.venv_python()), "-c", "import edge_tts"], capture_output=True, timeout=20).returncode == 0
     except Exception:   # noqa: BLE001
         edge_ok = False
-    out = {"edge": {"ready": edge_ok, "voices": [{"id": i, "name": n, "desc": d} for i, n, d in edge]},
+    pocket = re.findall(r'\("([a-z_]+)", "(\w+)", "([^"]+)"\)', src.split("POCKET_VOICES = [", 1)[1].split("]\n", 1)[0]) if "POCKET_VOICES = [" in src else []
+    pk = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor") / "pocket"
+    mine = [{"id": "mine", "name": "My voice", "desc": "Yours"}] if (pk.parent / "voices" / "mine.wav").is_file() and keys.get("huggingface")[0] else []
+    narr = re.findall(r'\("([a-z]+)", "(\w+)", "([^"]+)"\)', src.split("NARRATOR_VOICES = [", 1)[1].split("]\n", 1)[0]) if "NARRATOR_VOICES = [" in src else []
+    nd = pk.parent / "voice-mlx"
+    out = {"narrator": {"ready": bool(narr) and any(nd.glob("hf/hub/models--mlx-community--ZONOS3-Mini/snapshots/*/model.safetensors")) and any(nd.glob("lib/python*/site-packages/mlx_audio")),
+                        "voices": [{"id": i, "name": n, "desc": d} for i, n, d in narr]},   # studio
+           "pocket": {"ready": any(pk.glob("lib/python*/site-packages/pocket_tts")), "voices": mine + [{"id": i, "name": n, "desc": d} for i, n, d in pocket]},   # studio
+           "edge": {"ready": edge_ok, "voices": [{"id": i, "name": n, "desc": d} for i, n, d in edge]},
            "kokoro": {"ready": ready, "voices": [{"id": v, "name": v[3:].title(), "desc": kind[v[:2]]} for v in ids]},
            "eleven": {"ready": False, "voices": []}}
     key = keys.get("elevenlabs")[0]
@@ -189,6 +203,364 @@ def studio_claude_do(what):
     return {"ok": False, "msg": "unknown"}
 
 
+# studio: the wider craft library (craftx.py): open-source video skills fetched from their authors onto this computer, never into the repo
+_CRAFTX = {"p": None}
+
+
+def studio_craftx(do=None):
+    d = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor") / "craft-ext"
+    n = len(list(d.glob("*/.fetched"))) if d.is_dir() else 0
+    p = _CRAFTX["p"]
+    t = studio_script("animated-video", "craftx.py")
+    if do == "install" and t and not (p and p.poll() is None):
+        _CRAFTX["p"] = p = subprocess.Popen([sys.executable, str(t), "setup"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {"ready": n > 0 and (d / "INDEX.md").is_file(), "projects": n, "busy": bool(p and p.poll() is None)}
+
+
+# studio: one setup for everything the studio downloads (voices, models, the 3D kit, sounds, the craft library), all into
+# the one editor folder, so the app stays small and each computer fetches its own copies from their publishers.
+_PACKS = set()   # studio: the edit folders an export pack or Shorts run is working in: one at a time each
+
+
+def studio_steps(d, logname, steps, copy=None):
+    """Commands run one after the other in the background, each as its own argument list (never through a shell),
+    their output in <d>/<logname>; the log is closed and every process waited for."""
+    _PACKS.add(str(d))
+
+    def work():
+        try:
+            with open(Path(d) / logname, "w", encoding="utf-8") as log:
+                if copy:
+                    try:
+                        shutil.copyfile(copy[0], copy[1])
+                    except OSError as e:
+                        log.write(f"could not copy the video: {e}\n")
+                for argv in steps:
+                    log.flush()
+                    try:
+                        subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=7200)
+                    except (OSError, subprocess.TimeoutExpired) as e:
+                        log.write(f"{type(e).__name__}\n")
+        finally:
+            _PACKS.discard(str(d))
+    threading.Thread(target=work, daemon=True).start()
+
+
+def studio_skills():
+    """studio: what the Skills page shows beside the user's own skills. own: the skills this app is made of (the SKILL.md
+    of every plugin beside this one). craft: the outside skills fetched into the craft library (craft-ext/index.json),
+    reference reading for the agents that build scenes; never run."""
+    def front(f):
+        try:
+            t = f.read_text(encoding="utf-8", errors="replace")[:6000]
+        except OSError:
+            return None
+        m = re.match(r"---\n(.*?)\n---", t, re.S)
+        if not m:
+            return None
+        g = lambda k: (re.search(rf"^{k}:\s*(.+)$", m.group(1), re.M) or [None, ""])[1].strip().strip("\"'")   # noqa: E731
+        desc = g("description")
+        if desc in (">", "|", ">-", "|-"):      # a description written as a folded block: its indented lines
+            blk = re.search(r"^description:[^\n]*\n((?:[ \t]+.*\n?)+)", m.group(1), re.M)
+            desc = " ".join(blk.group(1).split()) if blk else ""
+        return {"name": g("name") or f.parent.name, "desc": desc[:400], "path": str(f)}
+    own = []
+    for f in sorted(Path(__file__).resolve().parents[3].glob("*/skills/*/SKILL.md")):
+        x = front(f)
+        if x:
+            own.append({**x, "plugin": f.parents[2].name})
+    home = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor")
+    craft = []
+    try:
+        rows = json.loads((home / "craft-ext" / "index.json").read_text(encoding="utf-8"))
+        craft = [{"name": str(r.get("name") or ""), "desc": str(r.get("desc") or "")[:300], "repo": str(r.get("repo") or ""), "license": str(r.get("license") or ""),
+                  "stars": int(r.get("stars") or 0), "path": str(r.get("path") or "")} for r in rows if isinstance(r, dict)]
+    except (OSError, ValueError):
+        pass
+    return {"own": own, "craft": craft}
+
+
+STUDIO_AUTO = True   # studio: the self-check turns this off, so it never starts a real download
+
+
+# fork: a build whose hidden Claude is gone (the computer restarted, the session crashed) is started again and told to
+# carry on from the files already made. Twice at most; after that it is marked failed with a plain reason, so a build
+# that keeps taking the computer down is not started for ever.
+STUDIO_REVIVE = ("longvideo", "animated", "streamclips", "ugc", "subtitles")
+STUDIO_RESUME = ("\nRESUME: this build was interrupted (the computer restarted or the session stopped) and is being picked up. "
+                 "Everything already in the edit folder is good: look at what is there first. Do not research, write or ask about the script "
+                 "again when scenes.json exists (the user approved it), do not record the voice again when the audio is there, and build "
+                 "only the clips that have no renders/clip.mp4. Then carry on from the first step whose files are missing.")
+_REVIVE_AT = [0.0]
+
+
+def studio_revive(force=False, launch=None, live=None):
+    """Starts interrupted builds again. The ids restarted."""
+    if not force and (not STUDIO_AUTO or time.time() - _REVIVE_AT[0] < 60):
+        return []
+    _REVIVE_AT[0] = time.time()
+    if live is None:
+        import launcher
+        if not launcher.hidden():
+            return []
+        live = {s for s, _ in launcher.screen_sessions()}
+
+    def mark(d):
+        out = []
+        for j in d["jobs"]:
+            if j["state"] != "taken" or j["type"] not in STUDIO_REVIVE or j.get("owner") == "home":
+                continue
+            ed = j["args"].get("edit") if isinstance(j.get("args"), dict) else None      # fork: its video was deleted: nothing is being made
+            if ed and Path(str(ed)).is_absolute() and Path(str(ed)).parent.is_dir() and not Path(str(ed)).exists() and time.time() - max(j.get("u") or 0, j.get("reserved") or 0) > 180:
+                j.update(state="failed", finished=time.time(), error="This video was removed before it was finished.")
+                continue
+            if ed and any(o is not j and isinstance(o.get("args"), dict) and o["args"].get("edit") == ed and o["state"] == "done"
+                          and (o.get("started") or 0) > (j.get("started") or 0) for o in d["jobs"]):      # fork: a later job made this video
+                j.update(state="failed", finished=time.time(), error="Another run made this video.")
+                continue
+            scr = (j.get("claude") or {}).get("screen")
+            if (scr in live) if scr else bool(live):      # its session is there (or, for an older job, some session is)
+                continue
+            if time.time() - max(j.get("u") or 0, j.get("reserved") or 0) < 180:
+                continue
+            if (Path(str(j["args"].get("edit") or "-")) / "render.mp4").exists():      # the video is made: only its notes are left, and the editor handles those
+                continue
+            if j.get("revived", 0) >= 2:
+                j.update(state="failed", finished=time.time(), error="This video stopped three times before it finished, so it was not started again. Start it again from New video.")
+                continue
+            j["revived"], j["state"] = j.get("revived", 0) + 1, "queued"
+            j.pop("owner", None)
+            j.pop("reserved", None)
+            j["args"]["resume"] = 1
+            out.append(j["id"])
+        return out
+    ids = update(mark)
+    for jid in ids:
+        (launch or claude_for)(jid)
+    return ids
+
+
+_ACCESS = {"state": "wait", "root": ""}   # studio: can the videos folder be read yet
+_STUCK = {}   # studio: /state and /library requests in flight, id -> when each began
+
+
+def studio_access(again=False, listdir=os.listdir, now=time.time):
+    """studio: on a Mac the first read of a folder in Desktop, Documents or Downloads stops until the user answers
+    macOS's own access question, and every request that lists videos stops with it, so the page stayed blank. One
+    listing is tried in a thread of its own and this says how it went, at once: wait (no answer yet), ok, or denied.
+    A refusal comes back at once; an error that took seconds is macOS giving up on an unanswered question, so that
+    is still wait and the listing is tried again. A video-list request stuck for 4 seconds is wait too, whatever
+    the listing said."""
+    root = read()["root"]
+    if again or root != _ACCESS["root"]:
+        _ACCESS.clear()
+        gen = object()   # a newer check retires this one
+        _ACCESS.update({"state": "wait", "root": root, "err": "", "gen": gen})
+
+        def work():
+            while _ACCESS.get("gen") is gen:
+                t0 = now()
+                try:
+                    listdir(root)
+                    out = "ok"
+                except (FileNotFoundError, NotADirectoryError):   # no such folder yet: nothing to wait for
+                    out = "ok"
+                except OSError as e:
+                    _ACCESS["err"] = f"{type(e).__name__} {e.errno} after {now() - t0:.1f}s"
+                    out = "denied" if now() - t0 < 2 else "wait"
+                if _ACCESS.get("gen") is not gen:
+                    return
+                _ACCESS["state"] = out
+                if out != "wait":
+                    return
+                time.sleep(1)
+        threading.Thread(target=work, daemon=True).start()
+    home_dir = str(Path.home())
+    stuck = any(now() - t > 4 for t in list(_STUCK.values()))
+    return {"state": "wait" if stuck and _ACCESS["state"] == "ok" else _ACCESS["state"], "err": _ACCESS.get("err", ""),
+            "folder": ("~" + root[len(home_dir):]) if root.startswith(home_dir) else root}
+
+
+def studio_resources(do=None, ids=None):
+    t = studio_script("animated-video", "resources.py")
+    if not t:
+        return {"packs": [], "ready": True, "busy": False}
+    if do == "setup":
+        ids = [str(i) for i in ids if isinstance(i, str) and re.fullmatch(r"[a-z0-9-]{1,20}", i)][:12] if isinstance(ids, list) else []
+        p = subprocess.Popen([sys.executable, str(t), "setup", *ids], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        threading.Thread(target=p.wait, daemon=True).start()
+        time.sleep(0.6)
+    try:
+        r = subprocess.run([sys.executable, str(t), "status"], capture_output=True, text=True, encoding="utf-8", timeout=20)
+        return json.loads(r.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {"packs": [], "ready": True, "busy": False}
+
+
+# studio: topic ideas. The app goes on YouTube for a niche: what is being watched on it now (the most-viewed of the
+# top results and of the newest), so the user picks a topic that has an audience instead of guessing.
+_IDEAS = {}
+
+
+def studio_ideas(niche):
+    niche = re.sub(r"\s+", " ", str(niche or "")).strip()[:80]
+    if len(niche) < 3:
+        return {"ok": False, "msg": "Type a niche first: space, Bollywood, personal finance, fitness..."}
+    c = _IDEAS.get(niche.lower())
+    if c and time.time() - c[0] < 1800:
+        return c[1]
+    y = links.ytdlp()
+    if not y:
+        return {"ok": False, "msg": "The downloader is not installed yet. Run setup first."}
+    rows, seen, refused = [], set(), False
+    for q in (f"ytsearch14:{niche}", f"ytsearchdate14:{niche}"):
+        try:
+            r = subprocess.run(y + ["--no-warnings", "--force-ipv4", "--flat-playlist", "--print", "%(id)s\t%(view_count)s\t%(duration)s\t%(title)s\t%(channel)s", q],
+                               capture_output=True, text=True, timeout=120)
+        except subprocess.SubprocessError:
+            continue
+        refused = refused or "confirm you" in r.stderr
+        for ln in r.stdout.splitlines():
+            p = ln.split("\t")
+            if len(p) < 5 or p[0] in seen:
+                continue
+            try:
+                views, dur = int(float(p[1])), float(p[2])
+            except ValueError:
+                continue
+            if dur < 60:      # not a Short: a topic for a full video
+                continue
+            seen.add(p[0])
+            rows.append({"id": p[0], "title": p[3][:110], "by": p[4][:40], "views": views, "minutes": round(dur / 60), "new": q.startswith("ytsearchdate")})
+    rows.sort(key=lambda x: -x["views"])
+    out = {"ok": bool(rows), "niche": niche, "ideas": rows[:12],
+           "msg": "" if rows else ("YouTube has stopped answering this computer for now. Try again in an hour." if refused else "Nothing found for that. Try other words.")}
+    if rows:
+        _IDEAS[niche.lower()] = (time.time(), out)
+    return out
+
+
+# studio: the clip downloader. A link and a from/to time become a clip in <library>/clips, kept with where it came from
+# (for the credit line). Long videos can then use it as the user's own clip.
+_CLIPS = {"busy": {}, "last": ""}
+
+
+def clips_dir():
+    return Path(read()["root"]) / "clips"
+
+
+def studio_clips():
+    d = clips_dir()
+    out = []
+    for f in sorted(d.glob("*.mp4"), key=lambda f: -f.stat().st_mtime)[:60] if d.is_dir() else []:
+        try:
+            m = json.loads(f.with_suffix(".json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            m = {}
+        out.append({"name": f.name, "path": str(f), "title": m.get("title") or f.stem, "by": m.get("by") or "", "from": m.get("from") or "", "seconds": m.get("seconds") or 0,
+                    "mb": round(f.stat().st_size / 1e6, 1)})
+    return {"folder": str(d), "clips": out, "busy": [v for v in _CLIPS["busy"].values()], "last": _CLIPS["last"]}
+
+
+def _clock(t):
+    """Seconds from "1:23", "83", "0:01:23". None when it is not a time."""
+    p = [x for x in str(t or "").strip().split(":")]
+    try:
+        v = [float(x) for x in p]
+    except ValueError:
+        return None
+    return sum(x * 60 ** i for i, x in enumerate(reversed(v))) if 1 <= len(v) <= 3 else None
+
+
+def studio_clip_get(url, start, end):
+    url = str(url or "").strip()
+    a, z = _clock(start), _clock(end)
+    if not re.match(r"https?://", url):
+        return {"ok": False, "msg": "Paste the link of the video."}
+    if a is None or z is None or a < 0 or not 1 <= z - a <= 600:
+        return {"ok": False, "msg": "Give a start and an end, like 1:20 and 1:45 (10 minutes at most)."}
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    if not host or "." not in host or host == "localhost" or re.fullmatch(r"[\d.]+|\[?[0-9a-f:]+\]?", host) or host.endswith((".local", ".internal", ".lan")):
+        return {"ok": False, "msg": "That is not the link of a video on a public site."}   # never this computer, an address or the local network
+    if len(_CLIPS["busy"]) >= 3:
+        return {"ok": False, "msg": "Three clips are downloading. Add this one when one of them finishes."}
+    y = links.ytdlp()
+    if not y:
+        return {"ok": False, "msg": "The downloader is not installed yet. Run setup first."}
+    d = clips_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    key = secrets.token_hex(4)
+    _CLIPS["busy"][key] = {"url": url, "start": start, "end": end}
+
+    def run():
+        try:
+            info = subprocess.run(y + ["--no-warnings", "--no-playlist", "--force-ipv4", "--skip-download", "--print", "%(title)s\t%(channel)s", url],
+                                  capture_output=True, text=True, timeout=120).stdout.strip().split("\t")
+            title = (info[0] if info and info[0] else "clip")[:80]
+            name = re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", title.lower())).strip("-")[:40] or "clip"
+            out = d / f"{name}-{int(a)}-{int(z)}.mp4"
+            r = subprocess.run(y + ["--no-warnings", "--no-playlist", "--force-ipv4", "-f", "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/b[height<=1080]/b",
+                                    "--download-sections", f"*{a:.1f}-{z:.1f}", "--force-keyframes-at-cuts", "--merge-output-format", "mp4", "-o", str(out).replace("%", "%%"), url],
+                               capture_output=True, text=True, timeout=1200)
+            if r.returncode or not out.is_file():
+                err = (r.stderr.strip().splitlines() or ["the download failed"])[-1]
+                _CLIPS["last"] = "The site has stopped answering this computer for now. Try again in an hour." if "confirm you" in err else "That clip did not download: " + err[:140]
+            else:
+                out.with_suffix(".json").write_text(json.dumps({"title": title, "by": info[1] if len(info) > 1 else "", "from": url, "start": a, "end": z, "seconds": round(z - a, 1)}), encoding="utf-8")
+                _CLIPS["last"] = ""
+        except Exception as e:   # noqa: BLE001
+            _CLIPS["last"] = f"That clip did not download ({type(e).__name__})."
+        finally:
+            _CLIPS["busy"].pop(key, None)
+    threading.Thread(target=run, daemon=True).start()
+    return {"ok": True}
+
+
+# studio: the Studio voice (Pocket TTS in its own Python environment), installed in the background for the user's click.
+_POCKET_SETUP = {"p": None}
+
+
+def studio_pocket(do=None):
+    pk = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor") / "pocket"
+    ready = any(pk.glob("lib/python*/site-packages/pocket_tts"))
+    p = _POCKET_SETUP["p"]
+    t = studio_script("animated-video", "studio.py")
+    if do == "install" and not ready and t and not (p and p.poll() is None):
+        _POCKET_SETUP["p"] = p = subprocess.Popen([sys.executable, str(Path(__file__).with_name("run.py")), str(t), "pocket-setup"],
+                                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        VOICE_CACHE.clear()
+    return {"ready": ready, "busy": bool(p and p.poll() is None) and not ready, "mine": (pk.parent / "voices" / "mine.wav").is_file(),
+            "hf": bool(keys.get("huggingface")[0])}
+
+
+def studio_myvoice(handler):
+    """A recording of the user's own voice (any audio or video file, up to 60 MB): its first 30 seconds, as the sample the Studio voice copies."""
+    n = body_len(handler.headers)
+    if not 0 < n <= 60 * 1024 * 1024:
+        return {"ok": False, "msg": "Add a recording of your voice, up to 60 MB."}
+    d = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor") / "voices"
+    d.mkdir(parents=True, exist_ok=True)
+    raw, left = d / "mine.upload", n
+    with open(raw, "wb") as f:
+        while left > 0:
+            b = handler.rfile.read(min(1 << 20, left))
+            if not b:
+                break
+            f.write(b)
+            left -= len(b)
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-vn", "-t", "30", "-af", "silenceremove=start_periods=1:start_threshold=-45dB,loudnorm=I=-18:TP=-2",
+                        "-ac", "1", "-ar", "24000", str(d / "mine.part.wav")], capture_output=True)
+    raw.unlink(missing_ok=True)
+    if r.returncode or not (d / "mine.part.wav").is_file() or (d / "mine.part.wav").stat().st_size < 24000 * 2 * 5:
+        (d / "mine.part.wav").unlink(missing_ok=True)
+        return {"ok": False, "msg": "That file has no usable sound. Add 10 to 30 seconds of yourself speaking clearly."}
+    (d / "mine.part.wav").replace(d / "mine.wav")
+    VOICE_CACHE.clear()
+    for f in (home() / "voice-previews").glob("pocket-mine*"):
+        f.unlink(missing_ok=True)
+    return {"ok": True}
+
+
 # studio: Export all. The studio plugin sits beside this one in the repo, or in Claude Code's plugin cache.
 def studio_script(skill, name):
     here = Path(__file__).resolve()
@@ -210,7 +582,7 @@ def stream_clips(edit):
         return 0
 
 
-JOBS = ("teardown", "skill", "video", "modal", "modal-test", "setup", "style-change", "update", "skill-change", "skill-new", "animated", "streamclips", "subtitles", "longvideo", "ugc")   # studio: "animated" is Create from a prompt, "streamclips" Clip a stream
+JOBS = ("teardown", "skill", "video", "modal", "modal-test", "setup", "style-change", "update", "skill-change", "skill-new", "animated", "streamclips", "subtitles", "longvideo", "ugc", "viewertest")   # studio: "animated" is Create from a prompt, "streamclips" Clip a stream
 TAKE = ("captions", "pace", "graphics", "sound")          # the page's parts; editplan.py --take names
 # The page's "graphics" box is her visuals as a whole: what she shows, how it moves in and where it sits.
 EDITPLAN_PARTS = {"graphics": ("graphics", "entrances", "layout")}
@@ -334,7 +706,7 @@ def claudes():
         d = Path(e["dir"])
         if not (d / "review" / ".claude").exists() and not review.listening(d):
             continue
-        out.append({"dir": e["dir"], "name": e["name"], "video": e.get("video"), **review.claude_state(d)})
+        out.append({"dir": e["dir"], "video": e.get("video"), **review.claude_state(d), "name": e["name"]})   # fork: the video's name, not its session's code
     return sorted(out, key=lambda x: (x["state"] == "off", -(x["last"] or 0)))
 
 
@@ -1115,12 +1487,12 @@ def preview_source(root, sid):
 def plain_tile():
     """A 9x16 PNG in the page's tile colour (#44403C), written once: what the caption previews sit on before the
     user has a clip or an image of their own."""
-    f = home() / "plain-tile.png"
+    f = home() / "plain-tile-grey.png"   # fork: a neutral grey frame (was a brown one, plain-tile.png)
     if not f.is_file():
         import struct
         import zlib
         chunk = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b) & 0xFFFFFFFF)
-        rows = b"".join(b"\0" + bytes((0x44, 0x40, 0x3C)) * 9 for _ in range(16))
+        rows = b"".join(b"\0" + bytes((0x2E, 0x2E, 0x2E)) * 9 for _ in range(16))
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 9, 16, 8, 2, 0, 0, 0))
                       + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
@@ -1360,8 +1732,16 @@ def update_info():
             fork = "nextwork-projects/ai-video-editor-cooked" not in o.strip().lower().removesuffix(".git") and bool(o.strip())
         except (OSError, subprocess.TimeoutExpired):
             pass
+    if studio_bundled():   # fork: the Mac app is this fork's own build. The original's update would swap its pages for theirs
+        newer, fork = False, True
     return {"installed": mine, "latest": _UPD["latest"], "newer": newer, "notes": _UPD["notes"] if newer else [],
             "checking": _UPD["busy"], "checked": _UPD["at"] or None, "offline": bool(_UPD.get("offline")), "dev": dev, "fork": fork}
+
+
+def studio_bundled(path=None):
+    """fork: True when this file runs from inside a Mac app (Framewise.app/Contents/Resources/plugins/...). The app
+    is updated by installing its next release, never by the original's updater."""
+    return ".app/Contents/Resources/" in Path(path or __file__).resolve().as_posix()
 
 
 def auto_update(d, u, start=None):
@@ -1772,6 +2152,8 @@ def restart_on(plugin):
     new = Path(plugin or "") / "lib" / "ai_editor" / "home.py"
     if not plugin or not new.is_file() or new.resolve() == Path(__file__).resolve() or not _SRV:
         return False
+    if studio_bundled():   # fork: the Mac app never restarts onto another copy of the code
+        return False
     while live._busy[0]:   # an upload in flight finishes first
         time.sleep(0.5)
     srv = _SRV[0]
@@ -1840,6 +2222,11 @@ def phase(e):
 
 
 def job_line(j, root):
+    # fork: a build started again after its Claude died is told to carry on from the files already made
+    return job_line_of(j, root) + (STUDIO_RESUME if j["args"].get("resume") and j["type"] in STUDIO_REVIVE else "")
+
+
+def job_line_of(j, root):
     a = j["args"]
     if j["type"] == "teardown":
         src = f"urls={a['urls']}" if a.get("urls") else f"platform={a['platform']}"
@@ -1866,6 +2253,8 @@ def job_line(j, root):
         return f"JOB longvideo edit={a['edit']} brief={a['brief']} aspect={a['aspect']} root={root}"
     if j["type"] == "subtitles":   # studio: the studio plugin's subtitles skill takes it
         return f"JOB subtitles edit={a['edit']} langs={a['langs']} root={root}"
+    if j["type"] == "viewertest":   # studio: the studio plugin's viewer-test skill takes it
+        return f"JOB viewertest edit={a['edit']} root={root}"
     if j["type"] == "skill-change":
         return f"JOB skill-change {a['skill']} path={a['path']} text={a['text']}"
     if j["type"] == "skill-new":
@@ -1927,8 +2316,14 @@ def claude_for(jid):
     if not root:
         return None
     import launcher
+    before = {s for s, _ in launcher.screen_sessions()} if STUDIO_AUTO else set()   # fork: which hidden session is this job's
     opened, cmd = launcher.open_claude(root, f"/ai-editor:start take job {jid}")
     r = {"opened": opened, "command": cmd}
+    if STUDIO_AUTO and opened and launcher.hidden():   # fork: remembered, so a session that is gone can be told from one still working
+        time.sleep(0.6)
+        new = [s for s, _ in launcher.screen_sessions() if s not in before]
+        if len(new) == 1:
+            r["screen"] = new[0]
     update(lambda d: [j.__setitem__("claude", r) for j in d["jobs"] if j["id"] == jid])
     return r
 
@@ -2205,6 +2600,10 @@ def make_handler(token):
             got = c[self.cookie_name()].value if self.cookie_name() in c else ""
             return any(hmac.compare_digest(v.encode(), token.encode()) for v in (q, got) if v)
 
+        def finish(self):   # studio: a request that ended, however it ended, is no longer stuck
+            _STUCK.pop(id(self), None)
+            super().finish()
+
         def send(self, code, body, ctype="application/json", cookie=False, cache="no-store"):
             if isinstance(body, (dict, list)):
                 body = json.dumps(body).encode()
@@ -2238,7 +2637,10 @@ def make_handler(token):
                     return self.send(200, {"accounts": [], "nokey": True})
                 except post.Refused as e:
                     return self.send(200, {"accounts": [], "msg": str(e)})
+            if path in ("/state", "/library"):   # studio: so the access check can see one that is stuck
+                _STUCK[id(self)] = time.time()
             if path == "/state":
+                studio_revive()   # fork: a build whose Claude is gone is picked up again (checked once a minute)
                 d = read()
                 d["listening"], d["keys"], d["theme"] = listening(), key_rows(d), theme()
                 d["modal"] = modal_state()
@@ -2282,6 +2684,8 @@ def make_handler(token):
                     v["exported"] = max((f.stat().st_mtime for f in (Path(v["dir"]) / "exports").glob("*.mp4")), default=None)   # review.py Export
                     v["clips"] = stream_clips(v["dir"])   # studio: a Clip a stream video's finished clips, for Export all
                     v["long"] = (Path(v["dir"]) / "render.mp4").is_file() and (Path(v["dir"]) / "shots.json").is_file()   # studio: a finished Long video, for Make Shorts
+                    v["made"] = ("Long video" if (Path(v["dir"]) / "shots.json").is_file() else "Animated" if (Path(v["dir"]) / "scenes.json").is_file() else "")   # studio: a video made from a prompt is not an "edit" of footage
+                    v["rendered"] = any((Path(v["dir"]) / n).is_file() for n in ("render.mp4", "final.mp4"))   # studio: has a finished file, for the thumbnail and title test
                 for v, m in zip(vids, ms):
                     a = (raw.get(v["dir"]) or {}).get("args", {}).get("aspect")
                     v["duration"] = m.get("duration") if v["status"] in ("ready", "done") else None
@@ -2332,6 +2736,34 @@ def make_handler(token):
                 except Exception:   # noqa: BLE001
                     ok = False
                 return self.send(200, f.read_bytes(), "image/jpeg", cache="private, max-age=86400") if ok else self.send(404, {})
+            if path == "/studio/access":   # studio: is macOS still asking whether the videos folder may be read
+                return self.send(200, studio_access(again="again" in parse_qs(urlsplit(self.path).query)))
+            if path == "/studio/resources":   # studio: what is downloaded on this computer, and what is left
+                return self.send(200, studio_resources())
+            if path == "/studio/craftx":   # studio: is the wider craft library on this computer
+                return self.send(200, studio_craftx())
+            if path == "/studio/clips":   # studio: the clip downloader's clips
+                return self.send(200, studio_clips())
+            if path in ("/studio/test", "/studio/test/img"):   # studio: the thumbnail and title test of a video: its result, its pictures
+                d = Path(q.get("dir", [""])[0]).resolve()
+                if d not in library.edit_dirs():
+                    return self.send(404, {})
+                if path.endswith("/img"):
+                    n = q.get("name", [""])[0]
+                    f = d / "exports" / n
+                    if not re.fullmatch(r"thumbnail-\d{1,2}\.jpg", n) or not f.is_file():
+                        return self.send(404, {})
+                    return self.send(200, f.read_bytes(), "image/jpeg", cache="private, max-age=60")
+                try:
+                    res = json.loads((d / "test" / "result.json").read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    res = None
+                job = next((j for j in reversed(read()["jobs"]) if j["type"] == "viewertest" and (j.get("args") or {}).get("edit") == str(d)), None)
+                return self.send(200, {"result": res, "running": bool(job and job["state"] in ("queued", "taken")),
+                                       "failed": (job or {}).get("error") if job and job["state"] == "failed" else None,
+                                       "step": ((job or {}).get("steps") or [{}])[-1].get("text") if job else None})
+            if path == "/studio/pocket":   # studio: is the Studio voice installed
+                return self.send(200, studio_pocket())
             if path == "/studio/claude":   # studio: whose Claude account does the editing (claude auth status), for Settings
                 return self.send(200, studio_claude())
             if path in ("/studio/library", "/studio/library/thumb"):   # studio: the shared 3D library (characters, worlds, props), as a page
@@ -2348,13 +2780,22 @@ def make_handler(token):
                     return self.send(200, lib3d.page(), "text/html; charset=utf-8")
                 f = lib3d.thumb(q.get("kind", [""])[0], q.get("id", [""])[0])
                 return self.send(200, f.read_bytes(), "image/png" if f.suffix == ".png" else "image/jpeg") if f else self.send(404, {})
+            if path == "/studio/skills":   # studio: the Skills page's own two lists (the app's skills, the craft library)
+                return self.send(200, studio_skills())
             if path == "/studio/voices":   # studio: the voice picker's list
                 return self.send(200, studio_voices())
             if path == "/studio/voice/preview":   # studio: a few seconds of a Kokoro voice, made once and kept
                 vid, eng = q.get("id", [""])[0], q.get("engine", ["kokoro"])[0]
                 t = studio_script("animated-video", "studio.py")
                 okid = re.fullmatch(r"[a-z]{2}-[A-Z]{2}-[A-Za-z]{3,40}Neural", vid) if eng == "edge" else re.fullmatch(r"[ab][fm]_[a-z]{2,12}", vid)
-                if not t or eng not in ("kokoro", "edge") or not okid:
+                if eng == "narrator":   # studio
+                    okid = re.fullmatch(r"[a-z]{3,20}", vid)
+                if eng == "pocket":     # studio
+                    okid = re.fullmatch(r"[a-z_]{3,20}", vid)
+                    if vid == "mine":   # the sample may be replaced: its preview is keyed by the sample's own time
+                        mv = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor") / "voices" / "mine.wav"
+                        vid = f"mine-{int(mv.stat().st_mtime)}" if mv.is_file() else vid
+                if not t or eng not in ("kokoro", "edge", "pocket", "narrator") or not okid:
                     return self.send(404, {})
                 f = home() / "voice-previews" / f"{eng}-{vid}.wav"
                 if not f.is_file():
@@ -2453,6 +2894,9 @@ def make_handler(token):
             path = urlsplit(self.path).path
             if path == "/script":
                 return self.script()
+            if path == "/studio/myvoice":   # studio: the user's own voice sample, streamed like an upload
+                with live.busy():
+                    return self.send(200, studio_myvoice(self))
             if path in ("/upload", "/style/cover"):
                 with live.busy():   # no live-reload restart under an upload
                     return self.upload() if path == "/upload" else self.cover()
@@ -2537,16 +2981,51 @@ def make_handler(token):
                     return self.send(400, {})
                 subprocess.Popen(library.reveal_cmd(p), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return self.send(200, {})
+            if path == "/studio/resources":   # studio: fetch everything that is missing (or the packs named), in the background
+                return self.send(200, studio_resources("setup", body.get("ids") if isinstance(body, dict) else None))
+            if path == "/studio/craftx":   # studio: fetch the wider craft library in the background
+                return self.send(200, studio_craftx("install"))
+            if path == "/studio/ideas":   # studio: what is being watched on a niche
+                return self.send(200, studio_ideas(body.get("niche") if isinstance(body, dict) else ""))
+            if path == "/studio/clips":   # studio: download one clip (a link, a start, an end) into the library's clips folder
+                return self.send(200, studio_clip_get(body.get("url"), body.get("start"), body.get("end")) if isinstance(body, dict) else {"ok": False})
+            if path == "/studio/skills/reveal":   # studio: show one listed skill's file in Finder (only a path the list itself holds)
+                want = str(body.get("path") or "") if isinstance(body, dict) else ""
+                ok = any(x["path"] == want for k in ("own", "craft") for x in studio_skills()[k])
+                if ok and Path(want).exists():
+                    subprocess.Popen(library.reveal_cmd(Path(want)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return self.send(200, {"ok": ok})
+            if path == "/studio/clips/reveal":
+                subprocess.Popen(library.reveal_cmd(clips_dir()), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return self.send(200, {})
+            if path == "/studio/pocket":   # studio: install the Studio voice in the background
+                return self.send(200, studio_pocket("install"))
             if path == "/studio/claude":   # studio: sign in to Claude (the browser opens) or sign out
                 return self.send(200, studio_claude_do((body or {}).get("do") if isinstance(body, dict) else None))
+            if path == "/studio/pack":   # studio: the export pack of a finished Long video: thumbnails, the publishing kit, Shorts, the video itself, in its exports folder
+                d = Path(str(body.get("dir") or "")).resolve() if isinstance(body, dict) else Path("/")
+                t = studio_script("long-video", "longvideo.py")
+                if d not in library.edit_dirs() or not t or not (d / "render.mp4").is_file() or not (d / "shots.json").is_file():
+                    return self.send(400, {"msg": "The export pack is made from a finished Long video."})
+                if str(d) in _PACKS:
+                    return self.send(200, {"started": True, "kit": (d / "kit.json").is_file()})
+                try:
+                    title = str(json.loads((d / "scenes.json").read_text(encoding="utf-8")).get("title") or d.name)
+                except (OSError, ValueError):
+                    title = d.name
+                (d / "exports").mkdir(exist_ok=True)
+                safe = re.sub(r"[^A-Za-z0-9 ,.'-]", "", title)[:80].lstrip("- ") or "video"
+                run_ = [sys.executable, str(Path(__file__).with_name("run.py")), str(t)]
+                steps = [run_ + ["thumbs", str(d), "--title", safe]] + ([run_ + ["kit", str(d)]] if (d / "kit.json").is_file() else []) + [run_ + ["shorts", str(d), "--reveal"]]
+                studio_steps(d, "pack.log", steps, copy=(d / "render.mp4", d / "exports" / (safe + ".mp4")))   # no shell: a folder name is never read as a command
+                return self.send(200, {"started": True, "kit": (d / "kit.json").is_file()})
             if path == "/studio/shorts":   # studio: Shorts from a finished Long video, rendered in the background into its exports folder
-                d = Path(str(body.get("dir") or "")).resolve()
+                d = Path(str(body.get("dir") or "")).resolve() if isinstance(body, dict) else Path("/")
                 t = studio_script("long-video", "longvideo.py")
                 if d not in library.edit_dirs() or not t or not (d / "render.mp4").is_file() or not (d / "shots.json").is_file():
                     return self.send(400, {"msg": "Shorts are made from a finished Long video."})
-                log = open(d / "shorts.log", "w", encoding="utf-8")
-                subprocess.Popen([sys.executable, str(Path(__file__).with_name("run.py")), str(t), "shorts", str(d), "--reveal"],
-                                 stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                if str(d) not in _PACKS:
+                    studio_steps(d, "shorts.log", [[sys.executable, str(Path(__file__).with_name("run.py")), str(t), "shorts", str(d), "--reveal"]])
                 return self.send(200, {"started": True})
             if path == "/studio/export":   # studio: Export all. Every finished clip of a stream into <edit>/exports/, named by its title
                 d = Path(str(body.get("dir") or "")).resolve()
@@ -2938,6 +3417,8 @@ def make_handler(token):
                 return self.longvideo(b, d)
             elif kind == "subtitles":   # studio: subtitles in other languages for a finished video (plugins/studio, subtitles skill)
                 return self.subtitles(b, d)
+            elif kind == "viewertest":   # studio: the thumbnail and title test (plugins/studio, viewer-test skill)
+                return self.viewertest(b, d)
             elif kind == "update":   # Settings, Update: the window runs it itself (run_home), no Claude needed
                 if update_info()["fork"]:
                     return self.send(409, {"error": "Your editor is your own copy (a fork). Ask Claude Code: update my editor."})
@@ -2946,6 +3427,7 @@ def make_handler(token):
                 if any(j["type"] == "setup" and j["state"] in ("queued", "taken") for j in d["jobs"]):
                     return self.send(200, {"id": latest(d, "setup")["id"]})
                 args = {}
+                STUDIO_AUTO and studio_resources("setup")   # studio: the same press fetches the studio's downloads too; they wait for this setup where they need it
             elif kind == "style-change":   # "Tell it what to change": Claude turns the words into rules at that style's scope
                 text = re.sub(r"\s+", " ", str(b.get("text") or "")).strip()[:1000]
                 try:
@@ -3100,12 +3582,13 @@ def make_handler(token):
             refs = [u.strip() for u in b.get("refs") or [] if isinstance(u, str) and u.strip().startswith("http")][:6]
             aspect = "16:9" if b.get("aspect") == "16:9" else "9:16"
             # "auto" (like only): the skill sets it from what the liked video has
-            opts = {k: "auto" if like and b.get(k) == "auto" else b.get(k) is not False for k in ("voice", "text", "music")}
+            opts = {k: "auto" if like and b.get(k) == "auto" else (b.get(k) is True if k == "music" else b.get(k) is not False) for k in ("voice", "text", "music")}   # studio: music only when asked for
             length = 0 if like and not b.get("length") else max(10, min(600, int(b.get("length") or 30)))   # 0: as long as the liked video
             if like and b.get("aspect") not in ("9:16", "16:9"):
                 aspect = "auto"   # the liked video's own shape; the placeholder is tall until it is measured
             edit = new_edit(Path(d["root"]), " ".join(prompt.split()[:6]) or ("like a video" if like else "animated"))
-            brief = {"prompt": prompt, "refs": refs, "aspect": aspect, "length": length, **opts, **({"like": like} if like else {}), **voice_of(b)}
+            brief = {"prompt": prompt, "refs": refs, "aspect": aspect, "length": length, **opts, **({"like": like} if like else {}), **voice_of(b), "research": True, **({"style": b["style"]} if b.get("style") in ("3d", "2d") else {}),
+                     **({"sounds_by": "elevenlabs"} if b.get("sounds_by") == "elevenlabs" else {})}   # studio: researched first, a thread and sounds asked for (studio.check_scenes)
             (edit / "brief.json").write_text(json.dumps(brief, indent=1), encoding="utf-8")
             w, h = (1920, 1080) if aspect == "16:9" else (1080, 1920)
             ph = edit / "placeholder.mp4"
@@ -3189,7 +3672,7 @@ def make_handler(token):
             brief = {"product": product, "about": about, "audience": str(b.get("audience") or "").strip()[:300],
                      "link": link if link.startswith(("http://", "https://")) else "", "clips": clips, "product_media": media,
                      "versions": max(1, min(5, int(b.get("versions") or 3))), "captions": b.get("captions") is not False,
-                     "music": b.get("music") is not False, "cta": str(b.get("cta") or "").strip()[:40]}
+                     "music": b.get("music") is True, "cta": str(b.get("cta") or "").strip()[:40]}
             edit = new_edit(Path(d["root"]), "ugc " + " ".join(product.split()[:4]))
             (edit / "brief.json").write_text(json.dumps(brief, indent=1), encoding="utf-8")
             self.placeholder(edit, "9:16", f"UGC ad: {product}"[:60])
@@ -3210,16 +3693,31 @@ def make_handler(token):
             vo = os.path.expanduser(str(b.get("voiceover") or "").strip())   # the user's own recorded voiceover: the script is what it says
             if vo and not (Path(vo).is_file() and Path(vo).suffix.lower() in (".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".mp4", ".mov")):
                 return self.send(400, {"ok": False, "msg": "That voiceover file is not there (a .wav, .mp3 or .m4a recording)."})
-            brief = {"prompt": prompt, "minutes": max(1, min(10, int(b.get("minutes") or 3))), "aspect": aspect, "voice": True,
-                     "text": b.get("text") is not False, "music": b.get("music") is not False,
-                     "footage": {"youtube": b.get("youtube") is not False, "photos": b.get("photos") is not False},
+            brief = {"prompt": prompt, "minutes": max(1, min(15, int(b.get("minutes") or 3))), "aspect": aspect, "voice": True,
+                     "text": b.get("text") is not False, "music": b.get("music") is True,
+                     "footage": {"youtube": b.get("youtube") is not False, "photos": b.get("photos") is not False, "licensed_first": bool(b.get("licensed"))},   # fork: licensed_first
                      "own": os.path.expanduser(own) if own else None, **voice_of(b),
-                     "ai": bool(b.get("ai")) and any(keys.get(n)[0] for n in ("runway", "gemini", "higgsfield", "openai")),   # AI-generated shots: only with a connection
-                     "voiceover": vo or None, "quality": "4k" if str(b.get("quality") or "").lower() == "4k" else "1080"}   # fork: 4K output
+                     "ai": bool(b.get("ai")) and any(keys.get(n)[0] for n in ("muapi", "runway", "gemini", "higgsfield", "openai")),   # fork: muapi   # AI-generated shots: only with a connection
+                     "voiceover": vo or None, "quality": "4k" if str(b.get("quality") or "").lower() == "4k" else "1080",   # fork: 4K output
+                     "visuals": b.get("visuals") if b.get("visuals") in ("mixed", "real", "animated") else "auto"}   # fork: the look the user chose, else decided from the topic
             edit = new_edit(Path(d["root"]), " ".join(prompt.split()[:6]) or "my voiceover")
             (edit / "brief.json").write_text(json.dumps(brief, indent=1), encoding="utf-8")
             self.placeholder(edit, aspect, prompt[:60] or "From your voiceover")
             j = update(lambda d: queue(d, "longvideo", {"edit": str(edit), "brief": str(edit / "brief.json"), "aspect": aspect}))
+            claude_for(j["id"])
+            return self.send(200, {"id": j["id"], "ids": [j["id"]], "edits": [str(edit)]})
+
+        def viewertest(self, b, d):   # studio: the thumbnail and title test
+            """Which of a finished video's thumbnails and titles would be clicked: one JOB viewertest for its own Claude,
+            which shows them to 50 simulated viewers. The result is read back by /studio/test."""
+            edit = Path(str(b.get("dir") or "")).resolve()
+            if edit not in library.edit_dirs():
+                return self.send(400, {"ok": False, "msg": "Pick a finished video."})
+            if not (any((edit / n).is_file() for n in ("render.mp4", "final.mp4")) or list((edit / "review").glob("v-*.mp4"))):
+                return self.send(400, {"ok": False, "msg": "This video is not finished yet. The test needs the finished video."})
+            if any(j["type"] == "viewertest" and j["state"] in ("queued", "taken") and (j.get("args") or {}).get("edit") == str(edit) for j in read()["jobs"]):
+                return self.send(200, {"ok": True, "running": True})
+            j = update(lambda d: queue(d, "viewertest", {"edit": str(edit)}))
             claude_for(j["id"])
             return self.send(200, {"id": j["id"], "ids": [j["id"]], "edits": [str(edit)]})
 
@@ -3596,6 +4094,7 @@ def demo():
         subprocess.run, _run.venv_python = real_run, real_vp
     assert ran and ran[0][-2:] == ["/x/clip.mov", "--pre"], ran
     # the self-check never touches the real Trash: "trashed" files are removed from the temp folder instead
+    globals()["STUDIO_AUTO"] = False   # studio: no real downloads from the self-check
     globals()["trash"] = lambda p: (shutil.rmtree(p) if Path(p).is_dir() else Path(p).unlink(missing_ok=True)) or not Path(p).exists()
     for v in keys.VARS.values():
         os.environ.pop(v, None)
@@ -4788,6 +5287,36 @@ def demo():
         post("/scanhome", {"on": False})
     finally:
         globals()["trash"] = real_trash
+    # studio: the folder-access check answers at once while a listing is stuck, then says how it went
+    def settle(want):
+        for _ in range(150):
+            if _ACCESS["state"] == want:
+                return True
+            time.sleep(0.02)
+        return False
+    gate = threading.Event()
+    assert studio_access(again=True, listdir=lambda p: gate.wait(5))["state"] == "wait" and get("/studio/access")["state"] == "wait"
+    gate.set()
+    assert settle("ok") and get("/studio/access")["state"] == "ok"
+
+    def no(p):
+        raise PermissionError(1, "Operation not permitted")
+    studio_access(again=True, listdir=no)
+    assert settle("denied"), _ACCESS   # refused at once
+    clock = [0.0]
+
+    def slow(p):   # macOS gave up on an unanswered question: the error took a minute, so it is still a wait
+        clock[0] += 60
+        raise PermissionError(1, "Operation not permitted")
+    assert studio_access(again=True, listdir=slow, now=lambda: clock[0])["state"] == "wait"
+    time.sleep(0.1)
+    assert _ACCESS["state"] == "wait" and "after 60" in _ACCESS["err"], _ACCESS
+    studio_access(again=True, listdir=lambda p: [])
+    assert settle("ok")
+    _STUCK["x"] = time.time() - 10   # a video list that has not come back for ten seconds
+    assert get("/studio/access")["state"] == "wait"
+    _STUCK.clear()
+    assert get("/studio/access")["state"] == "ok" and not _STUCK, _STUCK   # and the requests above all left the list
     # no stock photos: the old /demo/ path serves nothing; the plain tile is a real PNG
     assert plain_tile().read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     for bad, code in (("/demo/person-1.jpg?t=" + tok, 404), ("/demo/person-1.jpg", 403)):
@@ -5056,6 +5585,21 @@ def demo():
     cl = [c for c in claudes() if c["dir"] == str(ed)]
     assert cl and cl[0]["state"] == "off" and cl[0]["last"], cl
     assert claude_act(str(ed), "stop") == (False, "That Claude was not running.") and claude_act(str(ed), "jump")[0] is False
+    # fork: an interrupted build is started again twice, told to resume, then marked failed; a live session is left alone
+    old = time.time() - 600
+    mk = lambda i, **k: {"id": i, "type": "longvideo", "args": {"edit": "e", "brief": "b", "aspect": "16:9"}, "state": "taken", "owner": "s", "u": old, "steps": [], "result": {}, **k}   # noqa: E731
+    update(lambda d: d["jobs"].extend([mk("lv-dead", claude={"screen": "1.cooked-1-1"}), mk("lv-live", claude={"screen": "2.cooked-2-2"}),
+                                       mk("lv-new", u=time.time()), mk("lv-third", revived=2)]))
+    started = []
+    assert studio_bundled("/Applications/Framewise.app/Contents/Resources/plugins/ai-editor/lib/ai_editor/home.py") and not studio_bundled(), "the app is not updated by the original's updater"
+    assert studio_revive() == []                                              # the self-check never restarts anything by itself
+    assert studio_revive(True, started.append, {"2.cooked-2-2"}) == ["lv-dead"] and started == ["lv-dead"]
+    by = {j["id"]: j for j in read()["jobs"]}
+    assert by["lv-dead"]["state"] == "queued" and by["lv-dead"]["revived"] == 1 and "owner" not in by["lv-dead"] and "RESUME:" in job_line(by["lv-dead"], "r")
+    assert by["lv-live"]["state"] == "taken" and by["lv-new"]["state"] == "taken" and "RESUME" not in job_line(by["lv-live"], "r")
+    assert studio_revive(True, started.append, set()) == ["lv-live"]            # nothing running at all: every old one is picked up
+    by = {j["id"]: j for j in read()["jobs"]}
+    assert by["lv-third"]["state"] == "failed" and "three times" in by["lv-third"]["error"] and by["lv-new"]["state"] == "taken"
     shutil.rmtree(tmp, ignore_errors=True)
     print("home demo ok")
 

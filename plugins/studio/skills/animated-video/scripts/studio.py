@@ -245,6 +245,55 @@ def cmd_like(edit, src, cookies=None):
 
 
 # ---------------------------------------------------------------- scenes.json
+BEATS = ("hook", "setup", "build", "turn", "payoff", "close")
+
+
+def script_shape(scenes):
+    """What makes a script read as notes instead of a story, [] when it is fine. Measured on a real one the user called
+    "just pointers": "Somewhere close: rocks.", then "First, ... Second, ... Third, ..." down the scenes."""
+    errs, rows = [], [x for x in scenes if isinstance(x, dict)]
+    beats = [str(x.get("beat") or "") for x in rows]
+    if any(bt not in BEATS for bt in beats):
+        errs.append("every scene names its \"beat\", its job in the story: one of " + ", ".join(BEATS))
+    elif len(rows) >= 3:
+        if beats[0] != "hook" or beats[-1] != "close":
+            errs.append("the first scene's beat is \"hook\" and the last one's is \"close\" (it returns to the hook and answers it)")
+        if "turn" not in beats:
+            errs.append("no scene is the \"turn\": the moment the viewer's first idea is shown to be wrong or too small (\"but\", \"except\")")
+    said = " ".join(str(x.get("say") or "") for x in rows)
+    bits = [t.strip() for t in re.split(r"(?<=[.?!:;])\s+", said) if t.strip()]
+    short = [t for t in bits if len(t.split()) <= 3]
+    if len(short) > 1:
+        errs.append("these are fragments, not sentences: " + " | ".join(short[:5]) + ". Write whole sentences a person would say aloud, each "
+                    "leading into the next (one short line for effect is fine, not more)")
+    lst = [str(x.get("id")) for x in rows if re.match(r"\s*(first|second|third|fourth|firstly|secondly|number (one|two|three)|one|two|three)\b[,:.]", str(x.get("say") or ""), re.I)]
+    if len(lst) >= 2:
+        errs.append(f"scenes {', '.join(lst)} are a numbered list (First, Second, Third). Tell it instead: each scene raises the question the "
+                    "next one answers (\"but\", \"so\", \"which means\")")
+    return errs
+
+
+def script_facts(scenes, brief, rs):
+    """A researched script SAYS what the research found. [] when it does. Measured on a video the user called "no research,
+    just a dumb AI video": six sources were read and the script held one number and no name, date or place.
+    Counted: numbers over 3 and proper names (a capital inside a sentence). One for every 8 seconds, at least 4, and at
+    least half the scenes name the source their fact came from ("from": [n], the [n] of research.md)."""
+    rows = [x for x in scenes if isinstance(x, dict)]
+    said = " ".join(str(x.get("say") or "") for x in rows)
+    nums = {n for n in rs.numbers(said) if n > 3}
+    names = set(re.findall(r"(?<![.?!:]\s)(?<!^)\b[A-Z][a-z]{2,}\b", said)) - {"I", "It", "So", "But", "And", "The"}
+    need = max(4, round(float(brief.get("length") or 30) / 8))
+    errs = []
+    if len(nums) + len(names) < need:
+        errs.append(f"the script says {len(nums) + len(names)} specific things (numbers {sorted(nums)}, names {sorted(names)}); a researched script of "
+                    f"this length says at least {need}: the person, the year, the place, the measured number from research.md's Facts, each "
+                    "one given its meaning. A script that could be written without looking anything up is refused")
+    cited = [x for x in rows if isinstance(x.get("from"), list) and x["from"]]
+    if len(cited) * 2 < len(rows):
+        errs.append("at least half the scenes carry \"from\": [n], the number of the research.md source their fact came from")
+    return errs
+
+
 def check_scenes(edit):
     """Errors in scenes.json, [] when it is fine."""
     sc = jload(Path(edit) / "scenes.json")
@@ -272,6 +321,45 @@ def check_scenes(edit):
             errs.append(f"scene {sid}: the voice is on but it has no \"say\"")
         if not b["voice"] and b["text"] and not str(s.get("text") or s.get("say") or "").strip():
             errs.append(f"scene {sid}: text is on but it has no \"text\"")
+    if b.get("research") is True:                # every video made from the app is researched first (the research skill)
+        rs = research_mod()
+        errs += [("research: " + x) for x in rs.gaps(edit)] or [("research: " + x) for x in rs.claims(edit)]
+        if not sc.get("style3d") and len(" ".join(str(sc.get("thread") or "").split())) < 40:
+            errs.append("scenes.json has no \"thread\": what stays the same in every scene (the one object the video follows and exactly how it "
+                        "is drawn: flat or 3D, its colours, its scale), in a sentence or two. Every scene is built alone from it")
+        if b.get("style") == "3d" and not sc.get("style3d"):
+            errs.append("the user picked 3D on the form: write a 3D script (references/worlds.md): \"style3d\": true, 2 to 6 \"worlds\" from the "
+                        "Library (`lib list`), a \"world\" on every scene, and a \"hud\"")
+        if b.get("style") == "2d" and sc.get("style3d"):
+            errs.append("the user picked flat 2D on the form: no \"style3d\" and no worlds")
+        errs += script_shape(sc["scenes"]) if b["voice"] else []
+        errs += script_facts(sc["scenes"], b, rs) if b["voice"] else []
+        # The critic passes a script once: its lines are remembered (critique.ok), so saving scenes.json again without
+        # changing a spoken line, or anything after the user's approval, never sends it back to the critic. Measured: an
+        # approved script was marked again, rewritten four times and the user was asked to approve it twice.
+        import hashlib
+        cr, okf = Path(edit) / "critique.md", Path(edit) / "critique.ok"
+        said = hashlib.sha1("\n".join(" ".join(str(x.get("say") or "").split()) for x in sc["scenes"] if isinstance(x, dict)).encode()).hexdigest()
+        passed = okf.is_file() and okf.read_text(encoding="utf-8").strip() == said
+        if not errs and not passed and (cr.is_file() and re.search(r"^verdict:\s*pass\b", cr.read_text(encoding="utf-8"), re.I | re.M)
+                                        and cr.stat().st_mtime >= (Path(edit) / "scenes.json").stat().st_mtime - 2):
+            okf.write_text(said, encoding="utf-8")
+            passed = True
+        if not errs and not passed:
+            errs.append("no passing critique.md for this draft: give a FRESH agent only the `say` lines in order and the critic's rubric in "
+                        "long-video/references/story.md (step 3a); it writes critique.md with a mark out of 5 for each rubric line, the weakest lines "
+                        "quoted with a better version, ending `verdict: pass` (every mark 4 or 5) or `verdict: rewrite`. Rewrite until it passes; "
+                        "a script the critic has not passed is never shown to the user")
+        if sc.get("sounds") is not False and not any(isinstance(x, dict) and x.get("sounds") for x in sc["scenes"]):
+            errs.append("no scene has \"sounds\": name what is heard where something on screen makes a sound "
+                        "([{\"what\": \"coins dropping\", \"on\": \"<the word it lands on>\", \"level\": \"hit\"}], or \"under\" for rain, a crowd, a room), "
+                        "or set \"sounds\": false at the top when this video should have none")
+    try:
+        errs += ["brand: " + x for x in brand_mod().problems(edit)]
+    except Exception:
+        pass
+    import foley
+    errs += foley.problems([x for x in sc.get("scenes") or [] if isinstance(x, dict)])      # the sounds of what is on screen
     return errs
 
 
@@ -296,11 +384,16 @@ def estimate(s, b):
 
 
 # ---------------------------------------------------------------- the voice
-def tts_eleven(text, out, voice, key):
+def tts_eleven(text, out, voice, key, before="", after=""):
     import urllib.request
     from ai_editor import net
+    body = {"text": text, "model_id": "eleven_multilingual_v2"}
+    if before:
+        body["previous_text"] = before[-600:]
+    if after:
+        body["next_text"] = after[:600]
     req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128",
-                                 data=json.dumps({"text": text, "model_id": "eleven_multilingual_v2"}).encode(),
+                                 data=json.dumps(body).encode(),
                                  headers={"xi-api-key": key, "Content-Type": "application/json"})
     mp3 = Path(out).with_suffix(".mp3")
     with net.urlopen(req, 120) as r:
@@ -316,7 +409,7 @@ def tts_mac(text, out, voice, rate=None):
     aiff.unlink()
 
 
-KOKORO_VOICE = "am_michael"     # a calm narrator; the others: am_fenrir, af_heart, bm_george, bf_emma (kokoro voices lists all)
+KOKORO_VOICE = "af_heart"       # the model card grades its voices: af_heart A, af_bella A-, the men C+ at best (am_michael, am_fenrir), bm_george C
 _KOKORO = []
 
 
@@ -386,8 +479,190 @@ def tts_edge(text, out, voice, speed=1.0):
     mp3.unlink()
 
 
-KOKORO_VOICES = ["am_michael", "am_fenrir", "am_adam", "am_echo", "am_eric", "am_liam", "am_onyx", "am_puck",
-                 "af_heart", "af_bella", "af_nicole", "af_sarah", "af_sky", "af_nova", "af_river", "af_jessica", "af_kore", "af_alloy", "af_aoede",
+# Pocket TTS (Kyutai): a 100 M voice model on this computer's processor, about 1.3 GB of memory, several times faster
+# than real time. It lives in its own Python (~/.ai-video-editor/pocket, about 1 GB) so PyTorch stays out of the editor's.
+POCKET_VOICE = "george"
+POCKET_VOICES = [("george", "George", "British · man"), ("charles", "Charles", "British · man"), ("paul", "Paul", "British · man"),
+                 ("michael", "Michael", "American · man"), ("marius", "Marius", "American · man"), ("javert", "Javert", "American · man"),
+                 ("jean", "Jean", "American · man"), ("bill_boerst", "Bill", "American · man"), ("peter_yearsley", "Peter", "British · man"),
+                 ("stuart_bell", "Stuart", "British · man"),
+                 ("alba", "Alba", "British · woman"), ("anna", "Anna", "British · woman"), ("vera", "Vera", "British · woman"),
+                 ("fantine", "Fantine", "British · woman"), ("mary", "Mary", "American · woman"), ("jane", "Jane", "British · woman"),
+                 ("eve", "Eve", "American · woman"), ("cosette", "Cosette", "American · woman"), ("eponine", "Eponine", "British · woman"),
+                 ("azelma", "Azelma", "American · woman"), ("caro_davy", "Caro", "British · woman")]
+POCKET_CREDIT = "Voice: Pocket TTS by Kyutai (CC BY 4.0)"
+_POCKET = []
+
+
+def pocket_py():
+    import os
+    home = os.environ.get("AI_EDITOR_HOME", "").strip()
+    d = (Path(home) if home else Path.home() / ".ai-video-editor") / "pocket"
+    return d / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+
+
+def pocket_ready():
+    return pocket_py().is_file() and any(pocket_py().parents[1].glob("lib/python*/site-packages/pocket_tts")) or (
+        pocket_py().is_file() and (pocket_py().parents[1] / "Lib" / "site-packages" / "pocket_tts").is_dir())
+
+
+def cmd_pocket_setup():
+    """The studio voice, once: its own Python environment with Pocket TTS (about 1 GB), then its model on first use."""
+    if not pocket_ready():
+        import venv
+        venv.create(pocket_py().parents[1], with_pip=True)
+        subprocess.run([str(pocket_py()), "-m", "pip", "install", "-q", "pocket-tts"], check=True)
+    print("pocket ready" if pocket_ready() else "ERROR: the Pocket voice did not install")
+    return 0 if pocket_ready() else 1
+
+
+def my_voice():
+    """The user's own voice sample (Settings > Connections > Voice), which the Studio voice copies. A path that may not exist."""
+    return pocket_py().parents[2] / "voices" / "mine.wav"
+
+
+_SAY1 = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_SAY10 = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def _two(n):
+    return _SAY1[n] if n < 20 else _SAY10[n // 10 - 2] + ("-" + _SAY1[n % 10] if n % 10 else "")
+
+
+def say_years(text):
+    """A year as a voice says it: 1964 -> "nineteen sixty-four". Measured: the Narrator voice read "In 1964" as "in one ten
+    thousand nine hundred sixty". Only a bare four-digit number from 1100 to 2099 that is not money, a percentage, a
+    measurement or part of a longer number."""
+    def year(m):
+        n = int(m.group(0))
+        hi, lo = divmod(n, 100)
+        if not 1100 <= n <= 2099:
+            return m.group(0)
+        if lo == 0:
+            return "two thousand" if n == 2000 else _two(hi) + " hundred"
+        if 2001 <= n <= 2009:
+            return "two thousand " + _SAY1[lo]
+        return _two(hi) + " " + ("oh-" + _SAY1[lo] if lo < 10 else _two(lo))
+    return re.sub(r"(?<![\w$£€.,])\d{4}(?![\w%]|[.,]\d|\s*(?:percent|dollars|euros|pounds|people|years|km|kg|m\b|miles|metres|meters|feet|times|x\b))", year, str(text))
+
+
+def pronounce(text):
+    """The text as it should be SPOKEN: ~/.ai-video-editor/pronounce.json maps a word or name to how to say it
+    ({"Kyutai": "cue tie", "GIF": "jif"}). Whole words, any case. The script and the captions keep the real spelling."""
+    text = say_years(text)
+    try:
+        m = json.loads((pocket_py().parents[2] / "pronounce.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return text
+    for k, v in (m.items() if isinstance(m, dict) else []):
+        if k and isinstance(v, str):
+            text = re.sub(r"(?<!\w)" + re.escape(str(k)) + r"(?!\w)", v, text, flags=re.I)
+    return text
+
+
+def tts_pocket(text, out, voice, speed=1.0):
+    """One line in a Pocket voice. `voice`: a catalogue name, or a recording's path to copy the voice of."""
+    if not _POCKET or _POCKET[0].poll() is not None:
+        import os
+        env = dict(os.environ)
+        try:                    # only copying a voice needs it: the user's own free Hugging Face token, from Settings
+            use_editor()
+            from ai_editor import keys
+            tok = keys.get("huggingface")[0]
+            if tok:
+                env["HF_TOKEN"] = tok
+        except Exception:   # noqa: BLE001
+            pass
+        _POCKET[:] = [subprocess.Popen([str(pocket_py()), str(Path(__file__).with_name("pocket_say.py"))], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                       stderr=subprocess.DEVNULL, text=True, env=env)]
+        if not json.loads(_POCKET[0].stdout.readline() or "{}").get("ready"):
+            raise RuntimeError("the Pocket voice did not start")
+    raw = Path(out).with_suffix(".p.wav")
+    _POCKET[0].stdin.write(json.dumps({"text": text, "out": str(raw), "voice": voice}) + "\n")
+    _POCKET[0].stdin.flush()
+    got = json.loads(_POCKET[0].stdout.readline() or '{"error": "no answer"}')
+    if not got.get("ok"):
+        raise RuntimeError(got.get("error") or "the Pocket voice failed")
+    sp = max(0.75, min(1.3, float(speed or 1.0)))
+    if abs(sp - 1.0) >= 0.02:   # the model has no pace of its own: the same voice, stretched without changing its pitch
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", f"atempo={sp:.3f}", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", str(out)], check=True)
+    else:
+        to_wav(raw, out)
+    raw.unlink()
+
+
+# The Narrator voice (ZONOS3-Mini by Zyphra, Apache 2.0): a 44.1 kHz voice model on this computer, run with mlx-audio, so
+# Apple silicon only. Measured on a 16 GB M4: 17 s of speech in under 4 s, about 3.5 GB of memory while it speaks. It
+# lives in its own Python with its model beside it (~/.ai-video-editor/voice-mlx, about 2 GB): nothing is sent anywhere.
+NARRATOR_VOICE = "rupert"
+NARRATOR_VOICES = [("rupert", "Rupert", "British · man"), ("wyatt", "Wyatt", "American · man"), ("cillian", "Cillian", "Irish · man"),
+                   ("thaddeus", "Thaddeus", "Announcer · man"), ("jett", "Jett", "Energetic · man"),
+                   ("imogen", "Imogen", "British · woman"), ("savannah", "Savannah", "American · woman"), ("willow", "Willow", "Soft · woman"),
+                   ("arjun", "Arjun", "Hindi · man"), ("ananya", "Ananya", "Hindi · woman")]
+NARRATOR_MODEL = "mlx-community/ZONOS3-Mini"
+_NARRATOR = []
+
+
+def narrator_py():
+    import os
+    home = os.environ.get("AI_EDITOR_HOME", "").strip()
+    return (Path(home) if home else Path.home() / ".ai-video-editor") / "voice-mlx" / "bin" / "python"
+
+
+def narrator_env():
+    import os
+    return {**os.environ, "HF_HOME": str(narrator_py().parents[1] / "hf"), "HF_HUB_DISABLE_TELEMETRY": "1"}
+
+
+def narrator_can():
+    import platform
+    return sys.platform == "darwin" and platform.machine() == "arm64"
+
+
+def narrator_ready():
+    d = narrator_py().parents[1]
+    return narrator_py().is_file() and any(d.glob("lib/python*/site-packages/mlx_audio")) and any(d.glob("hf/hub/models--mlx-community--ZONOS3-Mini/snapshots/*/model.safetensors"))
+
+
+def cmd_narrator_setup():
+    """The Narrator voice, once: its own Python with mlx-audio (about 630 MB), then its model (about 1.3 GB)."""
+    if not narrator_can():
+        print("narrator: this voice needs a Mac with Apple silicon; the other voices are used here")
+        return 0
+    if not narrator_ready():
+        import venv
+        d = narrator_py().parents[1]
+        if not narrator_py().is_file():
+            venv.create(d, with_pip=True)
+        subprocess.run([str(narrator_py()), "-m", "pip", "install", "-q", "mlx-audio"], check=True)
+        subprocess.run([str(narrator_py()), "-c", "from huggingface_hub import snapshot_download as g; g(%r)" % NARRATOR_MODEL], check=True, env=narrator_env())
+    print("narrator ready" if narrator_ready() else "ERROR: the Narrator voice did not install")
+    return 0 if narrator_ready() else 1
+
+
+def tts_narrator(text, out, voice, speed=1.0):
+    """One passage in a Narrator voice (a name from NARRATOR_VOICES). The model keeps one voice across a long passage."""
+    if not _NARRATOR or _NARRATOR[0].poll() is not None:
+        _NARRATOR[:] = [subprocess.Popen([str(narrator_py()), str(Path(__file__).with_name("narrator_say.py"))], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL, text=True, env=narrator_env())]
+        if not json.loads(_NARRATOR[0].stdout.readline() or "{}").get("ready"):
+            raise RuntimeError("the Narrator voice did not start")
+    raw = Path(out).with_suffix(".n.wav")
+    _NARRATOR[0].stdin.write(json.dumps({"text": text, "out": str(raw), "voice": voice}) + "\n")
+    _NARRATOR[0].stdin.flush()
+    got = json.loads(_NARRATOR[0].stdout.readline() or '{"error": "no answer"}')
+    if not got.get("ok"):
+        raise RuntimeError(got.get("error") or "the Narrator voice failed")
+    sp = max(0.75, min(1.3, float(speed or 1.0)))
+    if abs(sp - 1.0) >= 0.02:   # the same voice, stretched without changing its pitch
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", f"atempo={sp:.3f}", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", str(out)], check=True)
+    else:
+        to_wav(raw, out)
+    raw.unlink()
+
+
+KOKORO_VOICES = ["af_heart", "af_bella", "af_nicole", "af_sarah", "af_sky", "af_nova", "af_river", "af_jessica", "af_kore", "af_alloy", "af_aoede",
+                 "am_michael", "am_fenrir", "am_puck", "am_adam", "am_echo", "am_eric", "am_liam", "am_onyx",
                  "bm_george", "bm_daniel", "bm_fable", "bm_lewis", "bf_emma", "bf_alice", "bf_isabella", "bf_lily"]
 PREVIEW_LINE = "This is how I sound when I tell your story. One fact at a time, at a pace you can follow."
 
@@ -397,6 +672,18 @@ def cmd_preview(engine, voice, out):
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     if engine == "edge" and voice in [v[0] for v in EDGE_VOICES] and edge_ready():
         tts_edge(PREVIEW_LINE, out, voice)
+        print(out)
+        return 0
+    if engine == "narrator" and voice in [v[0] for v in NARRATOR_VOICES] and narrator_ready():
+        tts_narrator(PREVIEW_LINE, out, voice)
+        print(out)
+        return 0
+    if engine == "pocket" and voice.startswith("mine") and pocket_ready() and my_voice().is_file():
+        tts_pocket(PREVIEW_LINE, out, str(my_voice()))
+        print(out)
+        return 0
+    if engine == "pocket" and voice in [v[0] for v in POCKET_VOICES] and pocket_ready():
+        tts_pocket(PREVIEW_LINE, out, voice)
         print(out)
         return 0
     if engine != "kokoro" or voice not in KOKORO_VOICES or not kokoro_ready():
@@ -412,8 +699,8 @@ KOKORO_FILES = {"kokoro-v1.0.onnx": "https://github.com/thewh1teagle/kokoro-onnx
 
 def cmd_kokoro_setup():
     """The free neural voice, once: its package into this Python (the editor's venv) and its model (about 350 MB)."""
-    if not kokoro_ready():
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kokoro-onnx", "soundfile"], check=True)
+    if not kokoro_ready() or not edge_ready():    # the Microsoft voices' small library rides along: both live in the editor's Python
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kokoro-onnx", "soundfile", "edge-tts"], check=True)
         use_editor()
         from ai_editor import net
         d = kokoro_dir()
@@ -443,6 +730,11 @@ def engine_for(want):
         key, _ = keys.get("elevenlabs")
     except Exception:   # noqa: BLE001  no editor lib: no key
         key = None
+    if want in ("auto", "narrator"):     # the best voice on this computer comes first: free, offline, and no key that can be refused mid-video
+        if narrator_ready():
+            return "narrator", None
+        if want == "narrator":
+            sys.exit("The Narrator voice is not installed: studio.py narrator-setup (about 2 GB, once, Apple silicon), or use --engine kokoro.")
     if want in ("auto", "eleven") and key:
         return "eleven", key
     if want == "eleven":
@@ -451,6 +743,10 @@ def engine_for(want):
         return "edge", None
     if want == "edge":
         sys.exit("The Edge voices are not installed (pip install edge-tts into the editor's environment), or use --engine kokoro.")
+    if want == "pocket":
+        if pocket_ready():
+            return "pocket", None
+        sys.exit("The studio voice is not installed: studio.py pocket-setup (about 1 GB, once), or use --engine kokoro.")
     if want in ("auto", "kokoro") and kokoro_ready():
         return "kokoro", None
     if want == "kokoro":
@@ -482,7 +778,7 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
         sys.exit("ERROR: scenes.json: " + "; ".join(errs))
     b, scenes = brief_of(edit), jload(edit / "scenes.json")["scenes"]
     want = str(b.get("voice_engine") or "")       # the page's voice picker: "kokoro" or "eleven" with brief voice_id
-    if engine == "auto" and want in ("kokoro", "eleven", "edge"):
+    if engine == "auto" and want in ("kokoro", "eleven", "edge", "pocket", "narrator"):
         try:
             eng, key = engine_for(want if b["voice"] else "none")
         except SystemExit:                         # that engine is not there any more (a removed key): the best there is
@@ -493,7 +789,8 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
     if not voice and str(b.get("voice_id") or "").strip():
         vid = str(b["voice_id"]).strip()
         if (eng == "kokoro" and vid in KOKORO_VOICES) or (eng == "eleven" and want == "eleven" and re.fullmatch(r"[A-Za-z0-9]{12,40}", vid)) \
-                or (eng == "edge" and vid in [v[0] for v in EDGE_VOICES]):
+                or (eng == "edge" and vid in [v[0] for v in EDGE_VOICES]) or (eng == "pocket" and (vid in [v[0] for v in POCKET_VOICES] or vid == "mine")) \
+                or (eng == "narrator" and vid in [v[0] for v in NARRATOR_VOICES]):
             voice = vid
     like = jload(edit / "like" / "like.json", {}) if b.get("like") else {}
     if fit is None and like:
@@ -503,7 +800,7 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
         out_d = []
         for s in scenes:
             out = edit / "audio" / f"vo-{s['id']}.wav"
-            text = str(s["say"]).strip()
+            text = pronounce(str(s["say"]).strip())
             stamp = edit / "audio" / f"vo-{s['id']}.txt"
             want = f"{eng}|{voice}|{text}" + (f"|r{rate}" if rate else "")
             bite = edit / "audio" / f"bite-{s['id']}.wav"       # a sound bite (long-video): the person's own words are the voice
@@ -524,16 +821,67 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
                         tts_kokoro(text, out, KOKORO_VOICE, (rate or 100) / 100.0)
                 elif eng == "kokoro":
                     tts_kokoro(text, out, voice or KOKORO_VOICE, (rate or 100) / 100.0)
+                elif eng == "narrator":
+                    tts_narrator(text, out, voice or NARRATOR_VOICE, (rate or 100) / 100.0)
+                elif eng == "pocket":       # brief "voice_sample": a recording in the edit folder to copy the voice of
+                    sample = edit / str(b.get("voice_sample") or "-")
+                    if voice == "mine" and not sample.is_file() and b.get("voice_sample") != "":
+                        sample = my_voice()
+                    pv = POCKET_VOICE if voice in (None, "mine") else voice
+                    try:
+                        tts_pocket(text, out, str(sample) if sample.is_file() else pv, (rate or 100) / 100.0)
+                    except RuntimeError as e:
+                        if not sample.is_file():
+                            raise
+                        print(f"note: could not copy the voice in {sample.name} ({str(e)[:90]}); using {pv}. Copying a voice needs the user's own free "
+                              "Hugging Face token in Settings, with the model's terms accepted at huggingface.co/kyutai/pocket-tts.")
+                        b["voice_sample"] = ""
+                        tts_pocket(text, out, pv, (rate or 100) / 100.0)
                 else:
                     tts_mac(text, out, voice or MAC_VOICE, rate)
                 stamp.write_text(want, encoding="utf-8")
             out_d.append(duration(out))
         return out_d
 
-    speed, air, vds = 1.0, 0.0, []
-    if eng != "none":
+    def say_chunk(text, out, rate, before="", after=""):       # some lines in one breath, in the engine the video uses
+        text = pronounce(text)
+        if eng == "eleven":
+            tts_eleven(text, out, voice or DEFAULT_VOICE, key, before, after)
+        elif eng == "edge":
+            tts_edge(text, out, voice or EDGE_VOICE, (rate or 100) / 100.0)
+        elif eng == "kokoro":
+            tts_kokoro(text, out, voice or KOKORO_VOICE, (rate or 100) / 100.0)
+        elif eng == "narrator":
+            tts_narrator(text, out, voice or NARRATOR_VOICE, (rate or 100) / 100.0)
+        elif eng == "pocket":
+            sample = my_voice() if voice == "mine" else None
+            tts_pocket(text, out, str(sample) if sample and sample.is_file() else (POCKET_VOICE if voice in (None, "mine") else voice), (rate or 100) / 100.0)
+        else:
+            tts_mac(text, out, voice or MAC_VOICE, rate)
+
+    speed, air, vds, take = 1.0, 0.0, [], False
+    if eng != "none" and not b.get("voice_by_line"):
+        # One take. Measured on a real video: a line recorded by itself starts its melody again every time, and 1.4 s of
+        # silence was added after each to reach the length, so the narration stopped and started 11 times in a minute.
+        # The whole script is now spoken in as few breaths as the engine allows, then cut only in its own pauses.
+        rate = None
+        if b.get("voice_speed") and eng in ("kokoro", "edge", "pocket", "narrator"):
+            try:
+                rate = round(100 * max(0.8, min(1.25, float(b["voice_speed"]))))
+                speed = rate / 100.0
+            except (TypeError, ValueError):
+                rate = None
+        try:
+            vds = one_take(edit, scenes, say_chunk, f"{eng}|{voice}|{rate}", rate)
+            take = True
+        except Exception as e:   # noqa: BLE001  (no transcription model, an engine that refused a long text): line by line, as before
+            print(f"note: the narration could not be made as one take ({type(e).__name__}: {str(e)[:120]}); recording it line by line")
+    if take:
+        pass
+    elif eng != "none":
         vds = speak(None)
         speed, air = fit_plan(sum(vds), len(scenes), fit, like.get("speech_share") or 0.85)
+        air = min(air, 0.25)        # never a long silence to reach a length: a short video is said to be short (FIT below)
         if eng == "mac" and speed < 0.97:      # ElevenLabs is paid by the character: one pass, air only
             want = sum(vds) / speed
             rate = round(MAC_RATE * speed)
@@ -541,9 +889,14 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
             if abs(sum(vds) - want) > 0.05 * want:        # say's own pace differs a voice to a voice: one correction
                 rate = max(round(MAC_RATE * SLOWEST * 0.9), round(rate * sum(vds) / want))
                 vds = speak(rate)
-        elif eng in ("kokoro", "edge") and fit:   # these take a speed: slower when short, a little faster when long
+        elif eng in ("kokoro", "edge", "pocket", "narrator") and (fit or b.get("voice_speed")):   # these take a speed: slower when short, a little faster when long
             total = LEAD_S + sum(vds) + len(scenes) * TAIL_S
-            speed = round(max(SLOWEST + 0.05, min(1.12, total / fit if total > fit else sum(vds) / (fit * 0.9))), 2)
+            speed = round(max(SLOWEST + 0.05, min(1.12, total / fit if total > fit else sum(vds) / (fit * 0.9))), 2) if fit else 1.0
+            if b.get("voice_speed"):        # the user's own pace for the narrator (0.8 slow to 1.25 fast) wins
+                try:
+                    speed = round(max(0.8, min(1.25, float(b["voice_speed"]))), 2)
+                except (TypeError, ValueError):
+                    pass
             if abs(speed - 1.0) >= 0.03:
                 vds = speak(round(100 * speed))
             else:
@@ -551,20 +904,21 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
         elif speed < 0.97:
             speed = 1.0
         if fit:
-            air = round(max(0.0, min(MAX_AIR_S, (fit - LEAD_S - sum(vds) - len(scenes) * TAIL_S) / len(scenes))), 3)
+            air = round(max(0.0, min(0.25, (fit - LEAD_S - sum(vds) - len(scenes) * TAIL_S) / len(scenes))), 3)
     t, rows = 0.0, []
     for i, s in enumerate(scenes):
         row = {"id": s["id"], "start": round(t, 3)}
         if eng != "none":
             lead = LEAD_S if i == 0 else 0.0
             row.update(vo=f"audio/vo-{s['id']}.wav", vo_at=round(t + lead, 3), vo_dur=round(vds[i], 3))
-            dur = max(MIN_SCENE_S, lead + vds[i] + TAIL_S + air)
+            # one take: each line is exactly its piece of the take (its own pause included), so the pieces join without a seam
+            dur = lead + vds[i] + (0.6 if i == len(scenes) - 1 else 0.0) if take else max(MIN_SCENE_S, lead + vds[i] + TAIL_S + air)
         else:
             dur = estimate(s, b)
         row["dur"] = round(dur, 3)
         rows.append(row)
         t += dur
-    tm = {"engine": eng, "voice": voice or (DEFAULT_VOICE if eng == "eleven" else KOKORO_VOICE if eng == "kokoro" else EDGE_VOICE if eng == "edge" else MAC_VOICE if eng == "mac" else None),
+    tm = {"engine": eng, "take": take, "voice": voice or (DEFAULT_VOICE if eng == "eleven" else KOKORO_VOICE if eng == "kokoro" else EDGE_VOICE if eng == "edge" else MAC_VOICE if eng == "mac" else None),
           "length": round(t, 3), "scenes": rows}
     if fit and eng != "none":
         tm["fit"] = {"target": round(fit, 1), "speed": speed, "air": air}
@@ -586,6 +940,106 @@ def cmd_voice(edit, engine="auto", voice=None, fit=None):
     return 0
 
 
+def _norm(w):
+    return re.sub(r"[^a-z0-9]+", "", str(w).lower())
+
+
+def one_take(edit, scenes, say_chunk, stamp, rate=None, limit=2400):
+    """The narration as one continuous take, then cut into each line's piece only where the voice itself pauses.
+    Lines are grouped into breaths of up to `limit` characters (a section, or a few), each spoken in one request with
+    what comes before and after it as context; the breaths are joined; the take is transcribed for its word times; each
+    line's words are found in it; and the cut between two lines falls at the quietest moment of the pause between them.
+    Writes audio/vo-<id>.wav for every line and returns their lengths. A line that is a sound bite keeps its own file."""
+    import difflib
+    edit = Path(edit)
+    aud = edit / "audio"
+    lines = [(s["id"], str(s["say"]).strip(), bool(s.get("bite") and (aud / f"bite-{s['id']}.wav").exists())) for s in scenes]
+    want = stamp + "|" + "|".join(t for _, t, _ in lines)
+    st = aud / "take.txt"
+    if st.exists() and st.read_text(encoding="utf-8") == want and all((aud / f"vo-{i}.wav").exists() for i, _, _ in lines):
+        return [duration(aud / f"vo-{i}.wav") for i, _, _ in lines]
+    root = use_editor()
+    # runs of spoken lines between sound bites; each run is one take
+    runs, cur = [], []
+    for row in lines:
+        if row[2]:
+            if cur:
+                runs.append(cur)
+            cur = []
+        else:
+            cur.append(row)
+    if cur:
+        runs.append(cur)
+    for k, run in enumerate(runs):
+        chunks, c = [], []
+        for row in run:                                    # breaths: whole lines, up to `limit` characters
+            if c and sum(len(t) + 1 for _, t, _ in c) + len(row[1]) > limit:
+                chunks.append(c)
+                c = []
+            c.append(row)
+        chunks.append(c)
+        parts = []
+        for j, c in enumerate(chunks):
+            f = aud / f"take-{k}-{j}.wav"
+            text = " ".join(t for _, t, _ in c)
+            say_chunk(text, f, rate, " ".join(t for _, t, _ in chunks[j - 1]) if j else "", " ".join(t for _, t, _ in chunks[j + 1]) if j + 1 < len(chunks) else "")
+            parts.append(f)
+        take = aud / f"take-{k}.wav"
+        if len(parts) == 1:
+            parts[0].replace(take)
+        else:
+            lst = aud / f"take-{k}.txt"
+            lst.write_text("".join(f"file '{f.name}'\n" for f in parts), encoding="utf-8")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c:a", "pcm_s16le", str(take)], check=True, cwd=str(aud))
+            lst.unlink()
+            for f in parts:
+                f.unlink(missing_ok=True)
+        raw = aud / f"take-{k}.words.json"
+        r = subprocess.run([sys.executable, str(root / "skills" / "cut" / "scripts" / "transcribe.py"), str(take), str(raw), "--engine", "whisper"], capture_output=True, text=True)
+        if r.returncode or not raw.exists():
+            raise RuntimeError("the take did not transcribe")
+        heard = [w for w in jload(raw) if w.get("type", "word") == "word" and _norm(w.get("text"))]
+        if len(heard) < 3:
+            raise RuntimeError("nothing was heard in the take")
+        script = [(_norm(w), n) for n, (_, t, _) in enumerate(run) for w in words_in(t) if _norm(w)]
+        sm = difflib.SequenceMatcher(None, [w for w, _ in script], [_norm(w["text"]) for w in heard], autojunk=False)
+        first, last = {}, {}
+        for a0, b0, size in sm.get_matching_blocks():
+            for d in range(size):
+                n = script[a0 + d][1]
+                first.setdefault(n, heard[b0 + d]["start"])
+                last[n] = heard[b0 + d]["end"]
+        total = duration(take)
+        # where each line begins: the quietest 20 ms between the last word heard of the line before and its own first word
+        import numpy as np
+        pcm = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(take), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], capture_output=True, check=True).stdout, np.int16).astype(np.float32)
+        cuts = [0.0]
+        for n in range(1, len(run)):
+            lo = last.get(n - 1)
+            hi = first.get(n)
+            if lo is None or hi is None or hi <= lo:        # a line the transcription lost: by its share of the words
+                share = sum(len(words_in(t)) for _, t, _ in run[:n]) / max(1, sum(len(words_in(t)) for _, t, _ in run))
+                cuts.append(max(cuts[-1] + 0.3, share * total))
+                continue
+            a_, z_ = int(lo * 16000), max(int(lo * 16000) + 320, int(hi * 16000))
+            seg = np.abs(pcm[a_:z_])
+            win = np.convolve(seg, np.ones(320) / 320, mode="valid") if len(seg) > 320 else seg
+            at = (a_ + int(np.argmin(win)) + 160) / 16000.0 if len(win) else (lo + hi) / 2
+            cuts.append(max(cuts[-1] + 0.2, min(total - 0.1, at)))
+        cuts.append(total)
+        for n, (sid, _, _) in enumerate(run):
+            fade = f"afade=t=in:st=0:d=0.008,afade=t=out:st={max(0.0, cuts[n + 1] - cuts[n] - 0.008):.3f}:d=0.008"    # 8 ms: no click, nothing heard
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{cuts[n]:.3f}", "-t", f"{cuts[n + 1] - cuts[n]:.3f}", "-i", str(take), "-af", fade,
+                            "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", str(aud / f"vo-{sid}.wav")], check=True)
+            (aud / f"vo-{sid}.txt").write_text("take", encoding="utf-8")
+        raw.unlink(missing_ok=True)
+    for sid, _, bite in lines:
+        if bite:
+            shutil.copy2(aud / f"bite-{sid}.wav", aud / f"vo-{sid}.wav")
+    st.write_text(want, encoding="utf-8")
+    return [duration(aud / f"vo-{i}.wav") for i, _, _ in lines]
+
+
 def join_voice(edit, tm):
     """audio/vo.wav: every scene's voice at its place on the video's clock."""
     edit = Path(edit)
@@ -601,6 +1055,33 @@ def join_voice(edit, tm):
 
 
 # ---------------------------------------------------------------- the words on screen
+def script_words(script, heard):
+    """The SCRIPT's words with the times the voice said them: [(word, start, end)]. The transcription gives the timing
+    only: what it heard is not what is shown (it wrote "In 1 Ten thousand nine hundred sixty f - For scientists" for
+    "In 1964, scientists", and "Petricor" for "petrichor"). Words both agree on keep their own time; a stretch they
+    differ on is shared out over the time the voice took for it."""
+    import difflib
+    if not heard:
+        return []
+    if not script:
+        return [(w["text"].strip(), w["start"], w["end"]) for w in heard]
+    key = lambda t: re.sub(r"[^a-z0-9]", "", str(t).lower())       # noqa: E731
+    a, b = [key(w) for w in script], [key(w["text"]) for w in heard]
+    out = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            out += [(script[i], heard[j]["start"], heard[j]["end"]) for i, j in zip(range(i1, i2), range(j1, j2))]
+            continue
+        if i2 == i1:
+            continue                                         # the voice added a sound the script does not have: not shown
+        t0 = heard[j1]["start"] if j2 > j1 else (out[-1][2] if out else heard[0]["start"])
+        t1 = heard[j2 - 1]["end"] if j2 > j1 else (heard[j2]["start"] if j2 < len(heard) else heard[-1]["end"])
+        t1 = max(t1, t0 + 0.08 * (i2 - i1))
+        step = (t1 - t0) / (i2 - i1)
+        out += [(script[i], t0 + k * step, t0 + (k + 1) * step) for k, i in enumerate(range(i1, i2))]
+    return out
+
+
 def cmd_words(edit):
     """words.json, [{"w", "start", "end"}] on the video's clock, for the captions and each clip's WORDS."""
     edit = Path(edit)
@@ -621,10 +1102,10 @@ def cmd_words(edit):
                 print(r.stdout[-800:] + r.stderr[-800:])
                 sys.exit("ERROR: the voice did not transcribe. Run the setup skill (the transcription model).")
             end = row["start"] + row["dur"] - 0.05
-            for w in jload(raw):
-                if w.get("type", "word") == "word" and w["text"].strip():
-                    a = min(end - 0.1, row["vo_at"] + w["start"])
-                    words.append({"w": w["text"].strip(), "start": round(a, 3), "end": round(min(end, max(a + 0.08, row["vo_at"] + w["end"])), 3)})
+            heard = [w for w in jload(raw) if w.get("type", "word") == "word" and w["text"].strip()]
+            for txt, st, en in script_words(words_in(scenes[row["id"]].get("say")), heard):
+                a = min(end - 0.1, row["vo_at"] + st)
+                words.append({"w": txt, "start": round(a, 3), "end": round(min(end, max(a + 0.08, row["vo_at"] + en)), 3)})
     else:
         words = []
         for r in tm["scenes"]:
@@ -690,6 +1171,105 @@ the mechanism (a number counting, a typed command, a label inside a real-looking
 `renders/sheet.png` (1 fps) and `renders/strip.png` (10 fps, first 1.2 s). Look at both sheets after every
 render. At most {rounds} checks; then stop and report.
 """
+BRIEF = BRIEF.replace("\n{start}Build:", "\n" + "@@CRAFT@@" + "{start}Build:")   # the craft note is filled in once CRAFT_NOTE exists (below)
+
+
+# What a clip is built FROM, so it is not written from memory: the block library of the tool that renders it, and craft
+# rules written by the people who make these tools (plugins/studio/craft, each with its own licence). No braces in it:
+# it is placed in BRIEF before str.format runs.
+CRAFT = Path(__file__).resolve().parents[3] / "craft"
+HF = Path(os.environ.get("AI_EDITOR_HOME", "").strip() or Path.home() / ".ai-video-editor") / "motion" / "node_modules" / ".bin" / "hyperframes"
+CRAFT_NOTE = f"""Start from proven work, not from a blank page:
+- **A ready-made block first.** The renderer ships about 450 professional blocks as editable source. Search before
+  authoring: `"{HF}" catalog "<what you need>" --json` (try: glass, liquid glass, exploded, chart, map,
+  counter, lower third, highlight, light leak, caption). Install the nearest into a scratch folder with
+  `"{HF}" add <name> --dir <scratch> --no-clipboard --json`, read its `compositions/<name>.html`, and take
+  its structure, easing and layering into your `index.html` in this video's look. Never include a block unchanged:
+  its colours and type become the video's.
+- **The rules of the craft.** Read the ones this clip needs, then follow them:
+  `{CRAFT / "animation-principles" / "SKILL.md"}` (easing, overlap, anticipation: read for every clip),
+  `{CRAFT / "motion-art-direction" / "SKILL.md"}` and `{CRAFT / "shot-composition" / "SKILL.md"}` (what leads the eye),
+  `{CRAFT / "gsap-timeline" / "SKILL.md"}` and `{CRAFT / "gsap-plugins" / "SKILL.md"}` (SplitText, DrawSVG, MorphSVG are free),
+  `{CRAFT / "chart-animation" / "SKILL.md"}` and `{CRAFT / "animated-infographic" / "SKILL.md"}` (a chart or a diagram),
+  `{CRAFT / "threejs-lighting" / "SKILL.md"}`, `{CRAFT / "threejs-materials" / "SKILL.md"}` and
+  `{CRAFT / "threejs-postprocessing" / "SKILL.md"}` (anything in 3D).
+- **What separates made from generated** (measured on films people made; read
+  `{CRAFT / "motionmaxxing" / "references" / "slop.md"}` for the full table, `{CRAFT / "motionmaxxing" / "references" / "motion.md"}`
+  for the numbers and `{CRAFT / "motionmaxxing" / "references" / "world.md"}` for the frame):
+  an entry takes about 12 frames (0.4 s), not 20 to 30; it lands by slowing down (most of its travel in the first 4
+  frames: `cubic-bezier(0.16,1,0.3,1)`) and leaves by speeding up; almost nothing fades in (things arrive by moving
+  or being uncovered; opacity is a 4 to 6 frame helper); siblings start 1 to 3 frames apart, unevenly; one spring at
+  most in a film. Frame 0 is already a finished picture. No run of more than 3 empty frames, no hold over 0.6 s
+  without something alive. The subject fills 60 to 85% of the frame, one hero a frame, nothing within 60 px of the
+  edge. Every frame is a world: a ground, a key and a rim light with a contact shadow, two or three depth planes,
+  a texture. Never: a card on a flat colour, corner labels, "02 / TITLE" counters, a progress bar, a headline left
+  and a device right. Words are held still while they are read (1 s, plus 0.25 s a word past three).
+- **A runtime that keeps to those numbers.** `assets/motion.js` (needs only GSAP, already loaded) gives
+  `Motion.film()` with the measured eases, `enter`, `exit`, `words`, `type` and `cut`; its notes are at the top of the
+  file. Use it or plain GSAP, never both on one element.
+- **One film.** The look is the video's own (given above, and in the film's direction when the brief names one): its
+  ground, its type, its accent, its panels. Fill the frame: the subject large and lit, depth behind it, a camera that
+  moves. Never thin lines alone on an empty dark frame, no gradient text, no drop-shadowed clip art.
+- **Every element lands on its word.** Use `WORDS`: a number appears on the syllable that says it.
+
+""".replace("{", "{{").replace("}", "}}")
+
+
+BRIEF = BRIEF.replace("@@CRAFT@@", CRAFT_NOTE)
+
+
+def motion_note(run, edit, key, dur):
+    """The part of a brief that stops a scene being a slide: the events it must have, how it is measured, the rules page."""
+    here = Path(__file__).resolve()
+    ref = here.parents[2] / "long-video" / "references" / "motion.md"
+    lv = here.parents[2] / "long-video" / "scripts" / "longvideo.py"
+    lo, hi = max(2, round(dur / 3.0) + 1), max(3, round(dur / 1.6))
+    return (f"- **This scene must move like a film, not a slide. Read `{ref}` before you write the timeline; it is short and it is the law here.**\n"
+            f"  - First write the events as a comment at the top of the timeline: time, what happens, the spoken word it lands on (the words and their times are above). "
+            f"This scene is {dur:.1f} s: {lo} to {hi} events, one at least every 2 to 3 s, the first inside 0.5 s. At t=0 only what the first words name is on screen; "
+            "each further piece ARRIVES on the word that names it. Nothing sits finished while the voice is still explaining it.\n"
+            "  - One camera on one wrapper, moving with intent from the first frame to the last and going to each new subject as it is named; three depth layers under it. "
+            "What stays on screen is alive by what it does (filling, drawing, counting, flowing), never by breathing or floating. Swaps inside the scene are cut at speed, "
+            "same direction, never crossfaded. Arrivals 0.35 to 0.6 s `power3.out` on two or three properties; no overshoot (`back`, `elastic`, `expo` fail the check).\n"
+            f"  - After `check` passes, MEASURE it: `python3 \"{run}\" \"{lv}\" look \"{edit}\" --only {key}`. It must print `ok`: a median change of 2.0 a frame or more "
+            "and no whole second under 1.0. A `FIX` names the quiet seconds: give them the next event, a camera arrival or a live inside (never grain, flicker or a wobble), "
+            "then check and measure again. Do not hand the scene back while it prints `FIX`.\n")
+
+
+def shown(sc, scenes, rows, k):
+    """What a scene shows, as its brief says it: its own picture, what stays the same in every scene of the video
+    (scenes.json "thread"), and what the scenes on either side show. Each scene is built alone, by an agent that sees
+    no other scene: without this, six scenes draw the same chart six ways."""
+    vis = lambda j: str((scenes.get(rows[j]["id"]) or {}).get("visual") or "").strip() if 0 <= j < len(rows) else ""
+    out = vis(k)
+    if str(sc.get("thread") or "").strip():
+        out += ("\n- What stays the same in every scene of this video (every scene is built separately, so match this exactly: "
+                "the same object drawn the same way, the same colours, the same scale): " + " ".join(str(sc["thread"]).split())[:900])
+    try:
+        bn = brand_mod().note()
+    except Exception:
+        bn = ""
+    if bn:
+        out += "\n- " + bn
+    snds = [str(x.get("what")) for x in (scenes.get(rows[k]["id"]) or {}).get("sounds") or [] if isinstance(x, dict) and x.get("what")]
+    if snds:
+        out += ("\n- Heard in this scene (recorded sounds are laid under it by the mix, so the picture must show what makes them, "
+                "at the moment the line says it): " + "; ".join(snds))
+    if vis(k - 1):
+        out += "\n- The scene before this one shows: " + vis(k - 1)[:300] + ". Open where it ends."
+    if vis(k + 1):
+        out += "\n- The scene after this one shows: " + vis(k + 1)[:300] + ". End where it can begin."
+    return out
+
+
+def craft_ext_note(text="", engine="html"):
+    """For a brief when the wider craft library is on this computer (craftx.py setup): the skills that fit this scene by
+    name, then where the whole list is. Nothing when it is not there."""
+    try:
+        import craftx
+        return craftx.note(text, engine)        # a value put into the brief, not part of its template: braces stay as they are
+    except Exception:   # noqa: BLE001
+        return ""
 
 
 # braces are doubled: the note goes through str.format with the brief
@@ -749,7 +1329,15 @@ KIT_FILES = {   # where it lands in the kit -> where it comes from. NASA imagery
 KIT_SKIES = {"sky/day.hdr": "kloofendal_48d_partly_cloudy_puresky", "sky/sunset.hdr": "belfast_sunset_puresky"}
 KIT_PBR = {"brick": "red_brick_03", "asphalt": "asphalt_02", "concrete": "brushed_concrete", "sand": "coast_sand_01", "rock": "aerial_rocks_02"}
 KIT_JSM = ["loaders/GLTFLoader.js", "loaders/RGBELoader.js", "loaders/HDRLoader.js", "utils/BufferGeometryUtils.js", "utils/SkeletonUtils.js",
-           "loaders/FBXLoader.js", "libs/fflate.module.js", "curves/NURBSCurve.js", "curves/NURBSUtils.js"]   # FBX: what Mixamo exports
+           "loaders/FBXLoader.js", "libs/fflate.module.js", "curves/NURBSCurve.js", "curves/NURBSUtils.js",   # FBX: what Mixamo exports
+           "postprocessing/Pass.js", "objects/Reflector.js", "environments/RoomEnvironment.js",
+           "libs/meshopt_decoder.module.js", "objects/Water.js", "objects/Sky.js", "math/ImprovedNoise.js"]   # for the finish: a pass base, a mirror floor, a studio light
+# the finish that makes 3D read as produced, from npm in the motion folder: bloom, depth of field, vignette and grain in one
+# pass (pmndrs/postprocessing, Zlib), contact shadows (n8ao, ISC), sharp 3D type (troika-three-text and what it needs, MIT)
+KIT_VENDOR = {"postprocessing.js": "postprocessing/build/index.js", "n8ao.js": "n8ao/dist/N8AO.js",
+              "troika-three-text.js": "troika-three-text/dist/troika-three-text.esm.js", "troika-three-utils.js": "troika-three-utils/dist/troika-three-utils.esm.js",
+              "troika-worker-utils.js": "troika-worker-utils/dist/troika-worker-utils.esm.js", "webgl-sdf-generator.js": "webgl-sdf-generator/dist/webgl-sdf-generator.mjs",
+              "bidi-js.js": "bidi-js/dist/bidi.mjs"}
 
 def kit_dir():
     import os
@@ -789,6 +1377,15 @@ def cmd_kit_setup():
             shutil.copy(jsm / rel, k / "jsm" / rel)
         else:
             bad.append(f"jsm/{rel} (three.js is not installed: studio.py three-setup)")
+    nm = motion.home() / "motion" / "node_modules"
+    if not (nm / "postprocessing").is_dir():        # the finishing libraries, once (about 5 MB)
+        subprocess.run(["npm", "install", "--no-audit", "--no-fund", "postprocessing", "n8ao", "troika-three-text"], cwd=nm.parent, capture_output=True)
+    for name, rel in KIT_VENDOR.items():
+        if (nm / rel).is_file():
+            (k / "vendor").mkdir(exist_ok=True)
+            shutil.copy(nm / rel, k / "vendor" / name)
+        else:
+            bad.append(f"vendor/{name} (npm install postprocessing n8ao troika-three-text in {nm.parent})")
     jsave(k / "kit.json", {"files": sorted(str(f.relative_to(k)) for f in k.rglob("*") if f.is_file() and f.name != "kit.json")})
     print(f"kit3d: {sum(f.stat().st_size for f in k.rglob('*') if f.is_file()) / 1e6:.0f} MB in {k}" + (f"; MISSING {', '.join(bad)}" if bad else ""))
     return max(1 if bad else 0, lib3d.setup(k))   # the shared library's characters come with the kit
@@ -799,16 +1396,61 @@ def kit_into(d):
     k = kit_dir()
     if not (k / "kit.json").is_file():
         return False
+    try:      # loaders added to the kit after this computer fetched it: copied from three.js beside the motion tools
+        use_editor()
+        import motion
+        jsm = motion.home() / "motion" / "node_modules" / "three" / "examples" / "jsm"
+        for rel in KIT_JSM:
+            if not (k / "jsm" / rel).is_file() and (jsm / rel).is_file():
+                (k / "jsm" / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(jsm / rel, k / "jsm" / rel)
+    except Exception:   # noqa: BLE001
+        pass
     link = Path(d) / "assets" / "kit"
     if not link.exists():
         try:
             link.symlink_to(k, target_is_directory=True)
         except OSError:
             shutil.copytree(k, link)
+    models_into(d)
     return True
 
 
-IMPORTMAP = '<script type="importmap">{"imports":{"three":"./assets/three.module.js","three/addons/":"./assets/kit/jsm/"}}</script>'
+def models_into(d):
+    """The free model library (assets3d.py) linked into a clip as assets/models, when it is on this computer."""
+    m = k_home() / "assets3d"
+    link = Path(d) / "assets" / "models"
+    if m.is_dir() and not link.exists():
+        try:
+            link.symlink_to(m, target_is_directory=True)
+        except OSError:
+            pass
+
+
+def k_home():
+    import os
+    h = os.environ.get("AI_EDITOR_HOME", "").strip()
+    return Path(h) if h else Path.home() / ".ai-video-editor"
+
+
+def assets3d_note():
+    """One line for a brief when free 3D models are on this computer (assets3d.py setup), else nothing."""
+    try:
+        import assets3d
+        n = assets3d.note()
+        return n and n + ("  To load one, the page needs this import map before its module script (the loaders are in the kit): "
+                          '`<script type="importmap">{"imports":{"three":"./assets/three.module.js","three/addons/":"./assets/kit/jsm/"}}</script>`, then '
+                          '`import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"` and `import { MeshoptDecoder } from '
+                          '"three/addons/libs/meshopt_decoder.module.js"`; call `loader.setMeshoptDecoder(MeshoptDecoder)` before loading (some files are packed).\n')
+    except Exception:   # noqa: BLE001
+        return ""
+
+
+IMPORTMAP = ('<script type="importmap">{"imports":{"three":"./assets/three.module.js","three/addons/":"./assets/kit/jsm/",'
+             '"three/examples/jsm/":"./assets/kit/jsm/","postprocessing":"./assets/kit/vendor/postprocessing.js","n8ao":"./assets/kit/vendor/n8ao.js",'
+             '"troika-three-text":"./assets/kit/vendor/troika-three-text.js","troika-three-utils":"./assets/kit/vendor/troika-three-utils.js",'
+             '"troika-worker-utils":"./assets/kit/vendor/troika-worker-utils.js","webgl-sdf-generator":"./assets/kit/vendor/webgl-sdf-generator.js",'
+             '"bidi-js":"./assets/kit/vendor/bidi-js.js"}}</script>')
 
 
 def scaffold3d(d, edit):
@@ -1021,7 +1663,23 @@ def look_of(sc):
         look.update(motion.PRESETS[want], name=want)
     elif isinstance(want, dict):
         look.update({k: v for k, v in want.items() if k in look or k == "accent"})
-    return look
+    return brand_mod().look_onto(look)          # the user's brand kit, when "Use for every video" is on
+
+
+def brand_mod():
+    d = str(Path(__file__).resolve().parents[2] / "brand" / "scripts")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import brand
+    return brand
+
+
+def research_mod():
+    d = str(Path(__file__).resolve().parents[2] / "research" / "scripts")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import research
+    return research
 
 
 def cmd_briefs(edit):
@@ -1052,6 +1710,18 @@ def cmd_briefs(edit):
         d = mroot / r["id"]
         (d / "assets").mkdir(parents=True, exist_ok=True)
         old = jload(d / "beat.json", {}) or {}
+        eng = s.get("engine") or sc.get("engine")
+        if eng in ("remotion", "manim"):      # this scene is written in Remotion or Manim (rscene.py), not HTML
+            import rscene
+            if abs(old.get("dur", 0) - beat["dur"]) > 0.01 or (jload(d / "gates.json", {}) or {}).get("engine") != eng:
+                (d / "gates.json").unlink(missing_ok=True)
+            rscene.new(d, beat, look, {"title": sc.get("title") or "", "prompt": b.get("prompt") or "", "visual": shown(sc, scenes, rows, k),
+                                       "before": beat["before"], "after": beat["after"], "n": k + 1, "total": len(rows),
+                                       "run": root / "lib" / "ai_editor" / "run.py", "edit": edit, "rounds": motion.ROUNDS,
+                                       "craft": craft_ext_note(f"{s.get('visual', '')} {sc.get('title') or ''}", eng)}, engine=eng)
+            beats.append(beat)
+            print(f"{r['id']:<24} {beat['dur']:5.2f}s  {d / 'brief.md'}   ({eng.capitalize()})")
+            continue
         if not (d / "index.html").exists() or abs(old.get("dur", 0) - beat["dur"]) > 0.01:
             (d / "index.html").write_text(motion.fill_template(beat, look), encoding="utf-8")
             for f in ("gates.json",):
@@ -1059,8 +1729,12 @@ def cmd_briefs(edit):
         shutil.copy(root / "skills" / "motion" / "template" / "hyperframes.json", d / "hyperframes.json")
         if gsap.exists():
             shutil.copy(gsap, d / "assets" / "gsap.min.js")
+        if (CRAFT / "motionmaxxing" / "runtime" / "motion.js").is_file():     # the measured-ease runtime (craft/motionmaxxing, Apache-2.0)
+            shutil.copy(CRAFT / "motionmaxxing" / "runtime" / "motion.js", d / "assets" / "motion.js")
         jsave(d / "beat.json", beat)
         three = THREE_NOTE if three_assets(d) else ""
+        if three:
+            kit_into(d)      # the loaders and the free model library, beside three.js
         if sc.get("style3d") and s.get("world"):       # a shot in one of the video's worlds
             scaffold3d(d, edit)
             wd = next((x for x in sc.get("worlds") or [] if x.get("id") == s["world"]), {})
@@ -1069,11 +1743,11 @@ def cmd_briefs(edit):
                                       hud=hud_note(sc, s, scenes[rows[k - 1]["id"]] if k else {})).replace("{", "{{").replace("}", "}}")
         (d / "brief.md").write_text(three.join(BRIEF.split("\n{start}Build:", 1)[:1] + ["\n{start}Build:" + BRIEF.split("\n{start}Build:", 1)[1]]).format(
             id=r["id"], card=root / "skills" / "motion" / "references" / "clip-brief-card.md", dir=d, w=w, h=h, dur=beat["dur"],
-            title=sc.get("title") or "", prompt=b.get("prompt") or "", look=json.dumps(look), visual=s.get("visual", ""),
+            title=sc.get("title") or "", prompt=b.get("prompt") or "", look=json.dumps(look), visual=shown(sc, scenes, rows, k),
             say=beat["line"], before=beat["before"], after=beat["after"], words=json.dumps(beat["words"]),
             n=k + 1, total=len(rows), first=" The first scene: it hooks in the first second." if k == 0 else "",
             last=" The last scene: it lands the idea and holds its final state." if k + 1 == len(rows) else "",
-            start="- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
+            start=motion_note(root / "lib" / "ai_editor" / "run.py", edit, r["id"], beat["dur"]) + assets3d_note() + craft_ext_note(f"{s.get('visual', '')} {sc.get('title') or ''}", "html") + "- Notes on this clip, if any: `notes.md` beside this brief. Do what they say.\n\n",
             env=f'AI_EDITOR_HOME="{os.environ["AI_EDITOR_HOME"]}" ' if os.environ.get("AI_EDITOR_HOME") else "",
             run=root / "lib" / "ai_editor" / "run.py", motion=root / "skills" / "motion" / "scripts" / "motion.py",
             rounds=motion.ROUNDS), encoding="utf-8")
@@ -1121,9 +1795,20 @@ def cmd_music(edit, mood="linear"):
     mood = mood if mood in sound.MOODS else "linear"
     vo = edit / "audio" / "vo.wav" if tm["engine"] != "none" and (edit / "audio" / "vo.wav").exists() else None
     out = edit / "audio" / "mix.wav"
-    if not b["music"] and not vo:
+    # the sounds of what is on screen (scenes.json "sounds": rain, a drop, coins), found and cut here so the mix has them
+    import foley
+    named = any(x.get("sounds") for x in (jload(edit / "scenes.json", {}) or {}).get("scenes") or [] if isinstance(x, dict))
+    if named:
+        placed, missed = foley.place(edit)
+        for m in missed:
+            print("SOUND MISSED  " + m)
+        print(f"{len(placed)} sounds of what is on screen placed")
+    else:
+        (edit / "audio" / "sounds.json").unlink(missing_ok=True)
+    fx = foley.landed(edit, lambda f: sound.read_audio(f)) if named else []
+    if not b["music"] and not vo and not fx:
         out.unlink(missing_ok=True)
-        print("no music and no voice: the video is silent")
+        print("no music, no voice and no sounds: the video is silent")
         return 0
     cuts = [r["start"] for r in tm["scenes"][1:]]
     sections = [(r["start"], "hook" if k == 0 else "payoff" if k == len(tm["scenes"]) - 1 else "action")
@@ -1135,15 +1820,116 @@ def cmd_music(edit, mood="linear"):
     bed = np.zeros((2, n))
     if b["music"]:
         bed, _ = sound.compose(mood, tm["length"], None, cuts, 0, sections)
-        bed = np.pad(bed, ((0, 0), (0, max(0, n - bed.shape[1]))))[:, :n] * 0.5
-    mix = bed
+        real = next((x for x in (edit / "audio" / f"music.{e}" for e in ("mp3", "wav", "m4a")) if x.is_file()), None)
+        if real:                # a recorded track chosen for this video (longvideo.py music EDIT --use "<title>"): past its intro, looped, levelled
+            x = sound.read_audio(real)
+            x = x[:, min(x.shape[1] // 6, 4 * sound.SR):]
+            while x.shape[1] < n:
+                x = np.concatenate([x, x], axis=1)
+            x = x[:, :n] * (0.05 / (float(np.sqrt((x[:, :n] ** 2).mean())) or 1.0))
+            f_ = int(1.5 * sound.SR)
+            x[:, :f_] *= np.linspace(0, 1, f_)
+            x[:, -f_:] *= np.linspace(1, 0, f_)
+            bed = x * ((0.6 / 0.11) if tm["engine"] != "none" else 4.8)     # under a voice it lands where long videos keep it; alone, full
+        bed = np.pad(bed, ((0, 0), (0, max(0, n - bed.shape[1]))))[:, :n] * (0.11 if tm["engine"] != "none" else 0.5)   # a quiet bed under a voice (measured: 0.5 buried it); full when the music is all there is
+    mix, v, dg = bed, None, np.ones(n)
     if vo:
         v = sound.read_audio(vo, tm["length"] + 0.05)[:, :n]
-        mix = (sound.duck(bed, v) if b["music"] else bed) + v
+        # one steady level under the whole narration. It used to dip under every sentence and come back in every pause, which
+        # the user heard as the music starting and dropping with each clip
+        dg = np.full(n, 10 ** (-9 / 20)) if b["music"] else dg
+        k = min(n // 2, int(1.5 * sound.SR))
+        if b["music"] and k > 0:
+            dg[:k] = np.linspace(1.0, dg[0], k)             # it opens at its own level, then settles under the first words
+        mix = bed * dg + v
+    mix = mix.copy()
+    for _, x, at, gain in fx:                 # each sound where the picture has it, at its own level
+        a_ = max(0, int(round(at * sound.SR)))
+        x = x[:, :max(0, n - a_)]
+        mix[:, a_:a_ + x.shape[1]] += x * gain * dg[a_:a_ + x.shape[1]]
     lufs, tp = sound.master(mix, out)
+    write_stems(edit, tm, sound, mix, bed if b["music"] else None, v, fx, dg)
     print(json.dumps({"file": str(out), "lufs": lufs, "true_peak": tp, "mood": mood if b["music"] else None,
-                      "music": b["music"], "voice": bool(vo)}))
+                      "music": b["music"], "voice": bool(vo), "sounds": len(fx)}))
     return 0
+
+
+# ---------------------------------------------------------------- the sound as layers
+def write_stems(edit, tm, sound, mix, bed, v, landed, dg):
+    """The same sound as separate pieces, so one can be changed without the others: each narration line, the music, each
+    effect (audio/stems/, listed in audio/stems.json). Together they are the mix: the same levels, the same ducking."""
+    import numpy as np
+    sr, n = sound.SR, mix.shape[1]
+    d = edit / "audio" / "stems"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    done = sound.read_audio(edit / "audio" / "mix.wav", tm["length"] + 0.05)[:, :n]
+    g = float(np.sqrt((done ** 2).mean()) / max(1e-9, np.sqrt((mix ** 2).mean())))       # the gain the master gave the whole mix (its limiter shifts it in time, so by level)
+    out = {"gain": round(g, 4), "voice": [], "music": None, "fx": []}
+    soft = lambda x: np.where(np.abs(x) > 0.6, np.sign(x) * (0.6 + 0.15 * np.tanh((np.abs(x) - 0.6) / 0.15)), x)   # noqa: E731  (the master's limiter is not on a single piece: its peaks are rounded off under -1 dB)
+    if v is not None:
+        rows = tm["scenes"]
+        for i, r in enumerate(rows):                     # cut where each line begins, so nothing between two lines is lost
+            a = 0 if i == 0 else int(r["start"] * sr)
+            z = n if i == len(rows) - 1 else int(rows[i + 1]["start"] * sr)
+            if z - a < sr // 10 or float(np.abs(v[:, a:z]).max()) < 1e-4:
+                continue
+            f = d / f"voice-{i + 1:02d}-{r['id']}.wav"
+            tmp = d / "piece.wav"
+            sound.write_wav(tmp, v[:, a:z])        # as recorded; the level and the ceiling are given by a look-ahead limiter, as the master does it
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-af", f"volume={g:.4f},alimiter=limit=0.78:attack=3:release=80:level=false",
+                            "-ar", str(sr), "-c:a", "pcm_s16le", str(f)], check=True)
+            tmp.unlink()
+            out["voice"].append({"id": r["id"], "file": f"audio/stems/{f.name}", "at": round(a / sr, 3), "dur": round((z - a) / sr, 3)})
+    if v is not None and float(np.abs(v).max()) > 1e-4:
+        # the narration whole, as ONE piece. Measured: the editor played 13 line-by-line pieces with a small gap at every
+        # join, and the voice sounded cut; a video whose voice was one file played smoothly. The pieces stay on disk for
+        # re-voicing one line; the timeline carries the whole take.
+        tmp = d / "whole.wav"
+        sound.write_wav(tmp, v)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-af", f"volume={g:.4f},alimiter=limit=0.78:attack=3:release=80:level=false",
+                        "-ar", str(sr), "-c:a", "pcm_s16le", str(d / "narration.wav")], check=True)
+        tmp.unlink()
+        out["narration"] = {"file": "audio/stems/narration.wav", "at": 0, "dur": round(n / sr, 3)}
+    if bed is not None and float(np.abs(bed).max()) > 1e-5:
+        sound.write_wav(d / "music.wav", bed * dg * g)
+        out["music"] = {"file": "audio/stems/music.wav", "at": 0, "dur": round(n / sr, 3)}
+    for k, (kind, x, at, gain) in enumerate(landed, 1):
+        x = np.stack([x, x]) if x.ndim == 1 else x
+        a = int(round(at * sr))
+        if a >= n or a + x.shape[1] <= 0:
+            continue
+        x, a = (x[:, -a:], 0) if a < 0 else (x, a)
+        x = soft(x[:, :n - a] * gain * dg[a:a + x.shape[1]][: x.shape[1]] * g)
+        f = d / f"fx-{k:02d}-{kind}.wav"
+        sound.write_wav(f, x)
+        out["fx"].append({"kind": kind, "file": f"audio/stems/{f.name}", "at": round(a / sr, 3), "dur": round(x.shape[1] / sr, 3)})
+    jsave(edit / "audio" / "stems.json", out)
+    return out
+
+
+def add_sound(S, edit, tm, scenes=None):
+    """The sound on the timeline: Narration, Music and Sound effects as their own tracks when the stems are there and
+    as new as the mix, else the mix as one piece."""
+    mixf, st = edit / "audio" / "mix.wav", jload(edit / "audio" / "stems.json", None)
+    if not mixf.exists():
+        return 0
+    ok = isinstance(st, dict) and (edit / "audio" / "stems.json").stat().st_mtime >= mixf.stat().st_mtime - 2 and all(
+        (edit / x["file"]).exists() for x in (st.get("voice") or []) + (st.get("fx") or []) + ([st["music"]] if st.get("music") else []))
+    if not ok:
+        S.audio("audio/mix.wav", 0, tm["length"], track="Sound")
+        return 1
+    say = {str(x.get("id")): " ".join(str(x.get("say") or "").split()[:6]) for x in (scenes or []) if isinstance(x, dict)}
+    if st.get("narration") and (edit / st["narration"]["file"]).exists():
+        S.audio(st["narration"]["file"], 0, st["narration"]["dur"], track="Narration", name="Narration")
+    else:
+        for x in st.get("voice") or []:
+            S.audio(x["file"], x["at"], x["at"] + x["dur"], track="Narration", name=("Narration: " + say.get(str(x["id"]), str(x["id"])))[:60])
+    if st.get("music"):
+        S.audio(st["music"]["file"], 0, st["music"]["dur"], track="Music", name="Music")
+    for x in st.get("fx") or []:
+        S.audio(x["file"], x["at"], x["at"] + x["dur"], track="Sound effects", name=str(x["kind"]).title())
+    return len(st.get("voice") or []) + len(st.get("fx") or []) + bool(st.get("music"))
 
 
 # ---------------------------------------------------------------- the scene, render, stills
@@ -1154,8 +1940,76 @@ CAPTION_3D_TALL = {"y_pct": 61, "size_pct": 4.6, "case": "upper", "effect": "kar
 CAPTION_3D = {"y_pct": 91, "size_pct": 2.9, "case": "sentence", "effect": "karaoke", "weight": 600, "stroke": True, "inactive_opacity": 0.5}
 
 
+FILM_DISSOLVE_S = 0.3     # how long one generated scene takes to melt into the next inside the film
+
+
+def film_of(edit, parts, w, h, dissolve=FILM_DISSOLVE_S, name="film.mp4"):
+    """The generated picture as ONE file: every scene's clip in order, each melting into the next (its last frame is
+    held under the dissolve, so nothing moves off its words). parts: [(file, seconds)]. The user's words for why
+    (November 2026): "when you're generating, it needs to generate a single file", with only what is added on top
+    (captions, graphics, voice, music) as its own layer. Returns the file, or None when it could not be made."""
+    import hashlib
+    edit = Path(edit)
+    out = edit / name
+    parts = [(Path(f), float(d)) for f, d in parts if d > 0.05]
+    if not parts:
+        return None
+    key = hashlib.sha256(json.dumps([[str(f), f.stat().st_mtime_ns, round(d, 3)] for f, d in parts] + [w, h, dissolve]).encode()).hexdigest()[:16]
+    st = out.with_suffix(".stamp")
+    if out.is_file() and st.is_file() and st.read_text(encoding="utf-8") == key:
+        return out
+    D = dissolve if len(parts) > 1 and all(d > dissolve * 3 for _, d in parts) else 0.0
+    ins, filt, total = [], [], sum(d for _, d in parts)
+    for i, (f, d) in enumerate(parts):
+        ins += ["-i", str(f)]
+        hold = D if i < len(parts) - 1 else 0.0
+        filt.append(f"[{i}:v]trim=0:{d:.3f},setpts=PTS-STARTPTS,fps={FPS},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,"
+                    f"tpad=stop_mode=clone:stop_duration={hold + 0.2:.3f},trim=0:{d + hold:.3f},setpts=PTS-STARTPTS,format=yuv420p[v{i}]")
+    if D:
+        last, at = "v0", 0.0
+        for i in range(1, len(parts)):
+            at += parts[i - 1][1]
+            filt.append(f"[{last}][v{i}]xfade=transition=fade:duration={D:.3f}:offset={at:.3f}[x{i}]")
+            last = f"x{i}"
+    else:
+        filt.append("".join(f"[v{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=0[x]")
+        last = "x"
+    script = edit / "film.filter"
+    script.write_text(";\n".join(filt), encoding="utf-8")
+    tmp = out.with_name(out.stem + ".part.mp4")
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-/filter_complex", str(script), "-map", f"[{last}]", "-t", f"{total:.3f}", "-an",
+                        "-c:v", "libx264", "-crf", "15", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(tmp)], capture_output=True, text=True)
+    script.unlink(missing_ok=True)
+    if r.returncode or not tmp.is_file():
+        tmp.unlink(missing_ok=True)
+        print("note: the scenes could not be joined into one film (" + (r.stderr.strip().splitlines() or ["ffmpeg failed"])[-1][:140] + "); they stay as clips")
+        return None
+    tmp.replace(out)
+    st.write_text(key, encoding="utf-8")
+    return out
+
+
+def name_video(edit):
+    """The video takes its script's title. Until the script exists it is named by the first words of the prompt, cut
+    off mid-word ("...: an anima"); a name the user typed themself is left alone."""
+    try:
+        title = " ".join(str((jload(edit / "scenes.json", {}) or {}).get("title") or "").split())[:80]
+        rj = edit / "review.json"
+        cur = str((jload(rj, {}) or {}).get("name") or "")
+        prompt = " ".join(str(brief_of(edit).get("prompt") or "").split())
+        if not title or not rj.exists() or cur == title or (cur and not prompt.lower().startswith(cur.lower().rstrip(". "))):
+            return
+        use_editor()
+        import review
+        review.update(rj, lambda d: d.update(name=title))
+        print(f"named: {title}")
+    except Exception as e:       # a name is never worth a failed build
+        print(f"(the video keeps its name: {e})")
+
+
 def cmd_build(edit):
     edit = Path(edit).resolve()
+    name_video(edit)
     use_editor()
     import scene
     tm, words, sc, b = jload(edit / "timing.json"), jload(edit / "words.json") or [], jload(edit / "scenes.json"), brief_of(edit)
@@ -1164,7 +2018,7 @@ def cmd_build(edit):
     look = look_of(sc)
     w, h = size_of(edit)
     S = scene.Scene(w, h, FPS, background=look.get("ground") or "#000000", edit=edit)
-    fell, dark = [], []
+    fell, dark, parts = [], [], []
     for r in tm["scenes"]:
         f = clip_of(edit, r["id"])
         if not f:
@@ -1173,7 +2027,13 @@ def cmd_build(edit):
             y = luma_of(f)
             if y is not None and y < DARK_LUMA:
                 dark.append(f"{r['id']} ({y:.0f})")
-        S.video(str(f.relative_to(edit)), r["start"], r["start"] + r["dur"], track="Scenes", volume=0)
+        parts.append((f, r["dur"]))
+    film = film_of(edit, parts, w, h)       # the picture is one continuous file; the scenes' own clips stay on disk to remake one
+    if film:
+        S.video(film.name, 0, tm["length"], track="Film", volume=0, name="Film")
+    else:
+        for (f, _), r in zip(parts, tm["scenes"]):
+            S.video(str(f.relative_to(edit)), r["start"], r["start"] + r["dur"], track="Scenes", volume=0)
     if b["text"] and words:   # one captions item per scene: a caption page never runs across a cut
         style = {**((CAPTION_3D_TALL if h > w else CAPTION_3D) if sc.get("style3d") else CAPTION_STYLE), **(sc.get("captions") or {})}
         for r in tm["scenes"]:
@@ -1181,8 +2041,7 @@ def cmd_build(edit):
                     if r["start"] <= x["start"] < r["start"] + r["dur"]]
             if mine:
                 S.captions(mine, style=style, start=r["start"], end=r["start"] + r["dur"], track="Captions")
-    if (edit / "audio" / "mix.wav").exists():
-        S.audio("audio/mix.wav", 0, tm["length"], track="Sound")
+    add_sound(S, edit, tm, jload(edit / "scenes.json")["scenes"])
     S.sc["duration"] = tm["length"]
     jsave(edit / SCENE_FILE, S.done())
     print(f"{SCENE_FILE}: {len(tm['scenes'])} scenes, {tm['length']:.1f} s" + (f", captions {len(words)} words" if b["text"] and words else "") +
@@ -1304,6 +2163,8 @@ def main(argv):
     sub.add_parser("root")
     sub.add_parser("demo")
     sub.add_parser("kokoro-setup")
+    sub.add_parser("pocket-setup")
+    sub.add_parser("narrator-setup")
     sub.add_parser("three-setup")
     sub.add_parser("kit-setup")
     sub.add_parser("lib").add_argument("args", nargs="*")
@@ -1315,7 +2176,7 @@ def main(argv):
         sub.add_parser(name).add_argument("edit")
     v = sub.add_parser("voice")
     v.add_argument("edit")
-    v.add_argument("--engine", default="auto", choices=("auto", "eleven", "edge", "kokoro", "mac", "none"))
+    v.add_argument("--engine", default="auto", choices=("auto", "eleven", "edge", "kokoro", "narrator", "pocket", "mac", "none"))
     v.add_argument("--voice")
     v.add_argument("--fit", type=float, help="seconds to reach: the voice slows a little, then each line gets air")
     m = sub.add_parser("music")
@@ -1339,6 +2200,10 @@ def main(argv):
         return cmd_like(a.edit, a.src, a.cookies_from_browser)
     if a.cmd == "kokoro-setup":
         return cmd_kokoro_setup()
+    if a.cmd == "narrator-setup":
+        return cmd_narrator_setup()
+    if a.cmd == "pocket-setup":
+        return cmd_pocket_setup()
     if a.cmd == "three-setup":
         return cmd_three_setup()
     if a.cmd == "kit-setup":

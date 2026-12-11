@@ -1,38 +1,58 @@
-/* studio theme for the editor page (review.html): the same dark studio and electric blue as the home page.
+/* studio theme for the editor page (review.html): the same cutting room as the home page (home.css).
    Colours and the buttons to press only: the editor's layout and tools are untouched. */
-:root, :root[data-theme=dark] {
-  --accent: #3D7BFF; --accent-hi: #5C92FF; --accent-lo: #2A62E8; --accent-soft: rgba(61, 123, 255, .14); --accent-line: rgba(61, 123, 255, .55);
-  --page: #0A0B0E; --panel: #0A0B0E; --raise: #1A1D24; --rail: #0D0F13; --railon: rgba(61, 123, 255, .16); --tile: #000000; --tileink: #FFFFFF;
-  --line: rgba(255, 255, 255, .08); --line2: rgba(255, 255, 255, .16); --chip: rgba(255, 255, 255, .055); --track: rgba(255, 255, 255, .11); --hover: rgba(255, 255, 255, .08);
-  --ink: #F2F4F8; --ink-hover: #FFFFFF; --onink: #0A0B0E; --strong: #F2F4F8; --ink2: rgba(232, 236, 245, .84); --body: rgba(232, 236, 245, .74);
-  --muted: rgba(232, 236, 245, .58); --quiet: rgba(232, 236, 245, .40);
-  --film: #000000; --range: rgba(61, 123, 255, .30); --dim: rgba(0, 0, 0, .5);
-  --sh: 0 1px 2px rgba(0, 0, 0, .6); --pop: 0 14px 40px rgba(0, 0, 0, .6); --ok: #34D399; --ok-text: #34D399; --onok: #04261B; --okbg: rgba(52, 211, 153, .10);
-  --pill: #1A1D24; --pilltx: #F2F4F8; --pillline: rgba(255, 255, 255, .14);
+/* Black and white, the same as the home page (home.css). Light is the default and the picked light; dark is the
+   computer's setting until the user picks (html[data-theme]), and the picked dark. Every token is set in both: a theme
+   that sets only some leaves the other theme's ink on its own ground. */
+:root, :root[data-theme=light] {
+  --accent: #0A0A0A; --accent-hi: #0A0A0A; --accent-lo: #262626; --accent-ink: #FFFFFF; --accent-soft: rgba(10, 10, 10, .06); --accent-line: rgba(10, 10, 10, .46);
+  --page: #FAFAFA; --panel: #FFFFFF; --raise: #FFFFFF; --rail: #FAFAFA; --railon: #EDEDED; --tile: #0A0A0A; --tileink: #FFFFFF;
+  --line: #E5E5E5; --line2: #CFCFCF; --chip: rgba(10, 10, 10, .05); --track: rgba(10, 10, 10, .10); --hover: rgba(10, 10, 10, .06);
+  --ink: #0A0A0A; --ink-hover: #000000; --onink: #FFFFFF; --strong: #0A0A0A; --ink2: rgba(10, 10, 10, .84); --body: rgba(10, 10, 10, .72);
+  --muted: rgba(10, 10, 10, .64); --quiet: rgba(10, 10, 10, .56);
+  --film: #000000; --range: rgba(10, 10, 10, .16); --dim: rgba(10, 10, 10, .38);
+  --sh: none; --pop: 0 16px 40px rgba(0, 0, 0, .14); --ok: #1F7A3D; --ok-text: #1F7A3D; --onok: #FFFFFF; --okbg: rgba(31, 122, 61, .08);
+  --pill: #FFFFFF; --pilltx: #0A0A0A; --pillline: #E5E5E5;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) {
+  --accent: #FFFFFF; --accent-hi: #FFFFFF; --accent-lo: #E6E6E6; --accent-ink: #0A0A0A; --accent-soft: rgba(255, 255, 255, .08); --accent-line: rgba(255, 255, 255, .46);
+  --page: #0A0A0A; --panel: #0A0A0A; --raise: #1A1A1A; --rail: #0A0A0A; --railon: rgba(255, 255, 255, .09); --tile: #000000; --tileink: #FFFFFF;
+  --line: rgba(255, 255, 255, .10); --line2: rgba(255, 255, 255, .20); --chip: rgba(255, 255, 255, .055); --track: rgba(255, 255, 255, .11); --hover: rgba(255, 255, 255, .08);
+  --ink: #F5F5F5; --ink-hover: #FFFFFF; --onink: #0A0A0A; --strong: #F5F5F5; --ink2: rgba(255, 255, 255, .84); --body: rgba(255, 255, 255, .74);
+  --muted: rgba(255, 255, 255, .58); --quiet: rgba(255, 255, 255, .40);
+  --film: #000000; --range: rgba(255, 255, 255, .22); --dim: rgba(0, 0, 0, .5);
+  --sh: none; --pop: 0 16px 40px rgba(0, 0, 0, .5); --ok: #6FBF85; --ok-text: #6FBF85; --onok: #06200E; --okbg: rgba(111, 191, 133, .10);
+  --pill: #1A1A1A; --pilltx: #F5F5F5; --pillline: rgba(255, 255, 255, .14);
+  color-scheme: dark;
+} }
+:root[data-theme=dark] {
+  --accent: #FFFFFF; --accent-hi: #FFFFFF; --accent-lo: #E6E6E6; --accent-ink: #0A0A0A; --accent-soft: rgba(255, 255, 255, .08); --accent-line: rgba(255, 255, 255, .46);
+  --page: #0A0A0A; --panel: #0A0A0A; --raise: #1A1A1A; --rail: #0A0A0A; --railon: rgba(255, 255, 255, .09); --tile: #000000; --tileink: #FFFFFF;
+  --line: rgba(255, 255, 255, .10); --line2: rgba(255, 255, 255, .20); --chip: rgba(255, 255, 255, .055); --track: rgba(255, 255, 255, .11); --hover: rgba(255, 255, 255, .08);
+  --ink: #F5F5F5; --ink-hover: #FFFFFF; --onink: #0A0A0A; --strong: #F5F5F5; --ink2: rgba(255, 255, 255, .84); --body: rgba(255, 255, 255, .74);
+  --muted: rgba(255, 255, 255, .58); --quiet: rgba(255, 255, 255, .40);
+  --film: #000000; --range: rgba(255, 255, 255, .22); --dim: rgba(0, 0, 0, .5);
+  --sh: none; --pop: 0 16px 40px rgba(0, 0, 0, .5); --ok: #6FBF85; --ok-text: #6FBF85; --onok: #06200E; --okbg: rgba(111, 191, 133, .10);
+  --pill: #1A1A1A; --pilltx: #F5F5F5; --pillline: rgba(255, 255, 255, .14);
   color-scheme: dark;
 }
-:root[data-theme=light] {
-  --accent: #2563EB; --accent-hi: #3B76F0; --accent-lo: #1D4FD0; --accent-soft: rgba(37, 99, 235, .09); --accent-line: rgba(37, 99, 235, .55);
-  --page: #F6F7F9; --panel: #FFFFFF; --rail: #EEF0F3; --railon: rgba(37, 99, 235, .12); --line: #E3E6EB; --line2: #C9CED8;
-  --range: rgba(37, 99, 235, .22); color-scheme: light;
-}
 body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif; letter-spacing: -.003em; }
-::selection { background: var(--accent); color: #fff; }
+::selection { background: var(--accent); color: var(--accent-ink); }
 * { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 :focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 button { transition: background-color .16s ease, border-color .16s ease, color .16s ease, filter .16s ease; }
 
-/* the buttons that move the video on are blue */
+/* the buttons that move the video on are solid ink */
 #mapprove.primary, #msend, #exbox .exb button.go, #mexport, #savebtn, .actions a#dl, .actions button.primary, .erow button.go,
 .learn .erow button.go, .clc button.go, .learn .lact .go, .pbtn.go, .rgo, .trbtns button.go, .trfoot .go, .tnew #tadd, .splay {
-  background: linear-gradient(180deg, var(--accent-hi), var(--accent-lo)) !important; color: #fff !important; border-color: transparent !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .2) inset, 0 6px 20px rgba(61, 123, 255, .28);
+  background: var(--accent) !important; color: var(--accent-ink) !important; border-color: transparent !important;
+  box-shadow: none;
 }
-#mapprove.primary:hover, #msend:hover, #mexport:hover, #savebtn:hover, .actions button.primary:hover, .actions a#dl:hover, .rgo:hover { filter: brightness(1.08); }
+#mapprove.primary:hover, #msend:hover, #mexport:hover, #savebtn:hover, .actions button.primary:hover, .actions a#dl:hover, .rgo:hover { filter: none; background: var(--accent-lo) !important; }
 .pbtn.on, #stages > button.on .n, .titem.on, .sk.now, .sopts button.on, .cgroup button.on, .sdrop.on, .trmenu .on i {
   border-color: var(--accent) !important;
 }
-.pbtn.on, #stages > button.on .n { background: var(--accent) !important; color: #fff !important; }
+.pbtn.on, #stages > button.on .n { background: var(--accent) !important; color: var(--accent-ink) !important; }
 .titem.on, .sopts button.on, .cgroup button.on, .sdrop.on { background: var(--accent-soft) !important; }
 .addin input:focus, #addsay:focus, .cline input:focus, .cword:focus, .edta:focus, .lname:focus, .rsel:focus, .tnew input:focus, .tnew textarea:focus, #ta:focus {
   border-color: var(--accent) !important; box-shadow: 0 0 0 3px var(--accent-soft); outline: none;
@@ -44,18 +64,20 @@ button { transition: background-color .16s ease, border-color .16s ease, color .
   border-color: var(--line2) !important; box-shadow: var(--pop);
 }
 
-/* ---------- the editor is the same app: the same mark, the same sidebar, the same blue */
+/* ---------- the editor is the same app: the same mark, the same sidebar, the same ink */
 .rtile {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%235C92FF'/%3E%3Cstop offset='1' stop-color='%232A62E8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%23fff' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat !important;
-  border: 0 !important; border-radius: 9px; box-shadow: 0 6px 18px rgba(61, 123, 255, .35);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A0A0A'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%23FFFFFF' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%23FFFFFF'/%3E%3C/svg%3E") center / contain no-repeat !important;
+  border: 0 !important; border-radius: 9px; box-shadow: none;
 }
 .rtile svg { visibility: hidden; }
-.rail { background: linear-gradient(180deg, color-mix(in srgb, var(--rail) 92%, var(--accent) 8%) 0, var(--rail) 220px) !important; overflow-y: auto; scrollbar-width: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .rtile { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFFFFF'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%230A0A0A' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%230A0A0A'/%3E%3C/svg%3E"); } }
+:root[data-theme=dark] .rtile { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFFFFF'/%3E%3Cpath d='M19 22a5 5 0 0 1 5-5h9M45 42a5 5 0 0 1-5 5h-9M19 31v11a5 5 0 0 0 5 5M45 33V22a5 5 0 0 0-5-5' fill='none' stroke='%230A0A0A' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M27.5 24.5 40 32l-12.5 7.5z' fill='%230A0A0A'/%3E%3C/svg%3E"); }
+.rail { background: var(--rail) !important; overflow-y: auto; scrollbar-width: none; }
 .rail::-webkit-scrollbar { display: none; }
-.rnew i { background: linear-gradient(180deg, var(--accent-hi), var(--accent-lo)) !important; color: #fff !important; box-shadow: 0 6px 22px rgba(61, 123, 255, .32); border-radius: 12px; width: 40px; height: 34px; }
+.rnew i { background: var(--accent) !important; color: var(--accent-ink) !important; box-shadow: none; border-radius: 8px; width: 40px; height: 34px; }
 .rnew, .ritem { font-size: 11px; letter-spacing: .01em; }
-.ritem i { width: 40px; height: 34px; border-radius: 10px; transition: background-color .16s ease, color .16s ease; }
-.ritem.on i, .ritem[aria-current="page"] i, .ritem.rtool.on i { background: var(--accent-soft) !important; color: var(--accent-hi) !important; box-shadow: inset 0 0 0 1px var(--accent-line); }
+.ritem i { width: 40px; height: 34px; border-radius: 8px; transition: background-color .16s ease, color .16s ease; }
+.ritem.on i, .ritem[aria-current="page"] i, .ritem.rtool.on i { background: var(--hover) !important; color: var(--ink) !important; box-shadow: none; }
 .ritem.rupd, .ritem[data-view="skills"] ~ .ritem.rsupport, .rail .themebtn { display: none !important; }   /* the updater and the theme switch live in Settings */
 .rname { font-weight: 660; letter-spacing: -.02em; }
 #askterm, #askbar { display: none !important; }   /* no banner across the editor either */
@@ -66,3 +88,185 @@ body.fw-app input, body.fw-app textarea, body.fw-app [contenteditable] { -webkit
 body.fw-app .rail { padding-top: 38px; }
 @media (max-height: 880px) { .ritem, .rnew { font-size: 10.5px; gap: 2px; } .ritem i, .rnew i { height: 28px; } .rail { gap: 3px; } }
 @media (max-height: 760px) { .ritem, .rnew { font-size: 0; gap: 0; } .ritem i, .rnew i { height: 30px; } }
+
+/* the top bar: Claude's status shrinks before it runs over the video's name */
+#statusbox { overflow: hidden; } #statusbox > #clc { flex: 0 1 auto; min-width: 0; }
+#statusbox > #clc .clw { min-width: 0; flex: 0 1 auto; } #statusbox > #clc .clw > * { overflow: hidden; text-overflow: ellipsis; }
+
+/* black and white: one face, one radius scale, hairlines; nothing coloured but an error and a finished step */
+h1, h2, h3, .rname, #name { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif !important; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+::selection { background: var(--ink); color: var(--onink); }
+/* the timeline's pieces are greys told apart by lightness, not by colour */
+.eitem.vid, .eitem.sc.vid { background-color: #1C1C1C !important; border-color: #3A3A3A !important; color: #FFFFFF !important; }
+.eitem.cap, .eitem.sc.cap { background: #4A4A4A !important; border-color: #6A6A6A !important; color: #FFFFFF !important; }
+.eitem.txt, .eitem.sc.txt { background: #5E5E5E !important; border-color: #7E7E7E !important; color: #FFFFFF !important; }
+.eitem.img, .eitem.sc.img { background-color: #383838 !important; border-color: #5A5A5A !important; color: #FFFFFF !important; }
+.eitem.snd, .eitem.sc.snd, .eitem.snd.clip { background-color: #2A2A2A !important; border-color: #4A4A4A !important; color: #FFFFFF !important; }
+.eitem.sel, .eitem.cap.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+:root[data-theme=dark] .eitem.sel { outline-color: #FFFFFF; }
+
+/* ---- one system: the editor on the same scale as the app (see home.css) ---- */
+body { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.tbt, .tbtn, .tfit { border-radius: 8px !important; }
+#pclose { font-size: 16px !important; }
+.eitem span { font-size: 12px; }
+b, strong { font-weight: 600; }
+.clc #clcs { display: block; font-size: 12px; } .clc #clcs::first-letter { text-transform: uppercase; } .clc button { border-radius: 6px; }
+/* ---- Header in a narrow window: the Claude control keeps its dot and button and drops the two cut-off lines
+   (the whole status is still its tooltip), so the video's name has the room ---- */
+@media (max-width: 1279px) { #statusbox > #clc .clw { display: none; } #statusbox > #clc { gap: 8px; } }
+/* the name takes the room that is left; the controls take only what they need (they were split half and half) */
+header > .brand { flex: 1 1 auto; } header > #statusbox { flex: 0 100 auto; }   /* the status text gives way before the name does */
+#statusbox > #clc #clcbtn, #statusbox > button { flex-shrink: 0; }
+@media (max-width: 1279px) { header > #statusbox { flex: 0 0 auto; } }
+/* ---- Feedback panel in a short window: tighter head and foot, so the empty-state help is not cut off ---- */
+@media (max-height: 760px) {
+  .phead { padding: 12px 16px 8px; } .pfoot { padding: 12px 16px; }
+  #list { padding-bottom: 8px; } #list .empty { padding-top: 8px; }
+}
+/* ---- Side panels: controls that were squashed or off-palette ---- */
+#tside .scaddt { flex-shrink: 0; height: 36px; border-radius: 8px; font-size: 13px; font-weight: 500; }   /* was squashed to a 16px bar by the scrolling column */
+.tcols { grid-template-columns: repeat(auto-fill, 18px); grid-auto-rows: 18px; gap: 6px; }
+.tcols button { width: 18px; height: 18px; border-radius: 50% !important; }
+.tcustom input[type=text] { height: 28px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
+.clook > span { background: #2A2A2A linear-gradient(160deg, #3D3D3D, #1C1C1C); }   /* a neutral stand-in for a video frame, not blue-grey */
+/* ---- A video with no transcript has no Transcript button (it lit up and showed nothing) ---- */
+body:not(.withTx) #railtx { display: none; }
+
+/* ==== snap: generated by snap.py, do not edit ==== */
+.seg { border-radius: 8px }
+.rtile { border-radius: 8px }
+.ritem i { border-radius: 8px }
+.ritem.rjob i { font-size: 12px; font-weight: 600 }
+.rail .themebtn { border-radius: 8px }
+body.railx .rnew i { border-radius: 8px }
+.homemsg { border-radius: 8px }
+#stages>button .n { border-radius: 8px; font-size: 12px; font-weight: 600 }
+.clc { border-radius: 8px }
+.clc button { border-radius: 6px }
+.clc #clcs { font-size: 12px }
+#mapprove { border-radius: 8px }
+#mexport { border-radius: 8px }
+.ln .lw { font-size: 14px }
+.lw span { border-radius: 6px }
+.lw .pz { border-radius: 6px }
+.lw .tw { border-radius: 6px }
+.sk { border-radius: 6px; font-family: inherit }
+.unsent { border-radius: 8px }
+.flag { border-radius: 8px }
+#txbar { border-radius: 8px }
+#play { border-radius: 8px }
+.pin { border-radius: 8px; font-size: 12px; font-weight: 600 }
+.range { border-radius: 6px }
+#knob { border-radius: 6px }
+.tzoom button { border-radius: 6px }
+#tscroll::-webkit-scrollbar-thumb,.escroll::-webkit-scrollbar-thumb { border-radius: 6px }
+.etrack.newl { font-size: 12px }
+.esnap i { font-size: 12px; font-weight: 600; border-radius: 6px }
+.eruler { font-size: 12px }
+.eitem { border-radius: 6px; font-size: 12px }
+.ecw { font-size: 12px }
+.eitem.snd.narrow:hover span { border-radius: 6px }
+.eitem.snd span { font-size: 12px }
+.eitem.snd.clip:hover::before,.eitem.snd.clip.sel::before { border-radius: 6px 0 0 6px }
+.eitem.snd.clip:hover::after,.eitem.snd.clip.sel::after { border-radius: 0 6px 6px 0 }
+.eitem.vid span { font-size: 12px }
+.etip { font-size: 12px; border-radius: 6px }
+.eph::before { border-radius: 6px }
+#sndpick h4 { font-size: 12px }
+.popen { border-radius: 8px }
+.tchip { border-radius: 6px }
+.edta { border-radius: 8px }
+.att .rm button { border-radius: 8px; font-size: 12px }
+#box { border-radius: 8px }
+#savebtn { border-radius: 6px }
+.tsh b { font-size: 14px }
+.tsh button { font-size: 16px }
+.mtile { border-radius: 8px }
+.mtile span { font-size: 12px }
+.mtile i { border-radius: 12px }
+.sdrop small { font-size: 12px }
+.slrow { border-radius: 8px }
+.slrow small { font-size: 12px }
+.slrm { font-size: 14px }
+.splay { border-radius: 12px }
+.slist h4 { font-size: 12px; letter-spacing: 0 }
+.sitem span { font-size: 12px }
+.splay.sm { border-radius: 12px }
+.cline .clt { font-size: 12px }
+.cline input { border-radius: 6px }
+.cline .cx { font-size: 14px }
+.clook>span { border-radius: 8px }
+.cpline small { border-radius: 6px; font-size: 12px; font-weight: 600 }
+.cpwas { border-radius: 8px }
+.ttile { font-weight: 600 }
+.tfv button { border-radius: 6px }
+.titem { border-radius: 8px }
+.tl { font-weight: 600 }
+.cwas span { font-size: 12px; border-radius: 6px }
+.cbar { border-radius: 8px }
+.cbar button { border-radius: 6px }
+.tcols button { border-radius: 6px }
+#thex { text-transform: none; font-family: inherit }
+.actions button,.learn .erow button { border-radius: 8px }
+.actions a#dl { border-radius: 8px }
+#intro { border-radius: 8px }
+.learn p.wait i { border-radius: 6px }
+.ldd { border-radius: 8px }
+.lname { border-radius: 8px }
+.learn .lact .go { border-radius: 8px }
+.lto button { border-radius: 6px }
+.lmenu .lab { font-size: 12px }
+.lrule input { border-radius: 6px }
+.lrule.keep input { border-radius: 6px }
+.rsel { border-radius: 8px }
+.rgo { border-radius: 8px }
+.trhook { border-radius: 8px }
+.trmenu i { border-radius: 6px }
+.tridea { border-radius: 8px }
+.trwait i { border-radius: 6px }
+.trfoot .go { border-radius: 8px }
+.trfoot .skip { border-radius: 8px }
+@media (max-width:760px) { .mhead b { font-size: 14px } }
+@media (max-width:760px) { aside { border-radius: 12px 12px 0 0 } }
+@media (max-width:760px) { .mhead2 b { font-size: 14px } }
+#askq .aq-card { border-radius: 16px }
+#askq .aq-hd { border-radius: 6px }
+#askq h2 { letter-spacing: 0 }
+#askq .aq-opt { border-radius: 12px }
+#askq .aq-opt b { font-size: 14px }
+#askq .aq-box { border-radius: 6px }
+#askq .aq-done { font-size: 14px }
+#askterm { border-radius: 12px }
+#askq .aq-sc h3 { font-size: 16px; letter-spacing: 0 }
+#askq .aq-sc .aq-meta { font-size: 13px }
+#askq .aq-sc .aq-angle { border-radius: 8px }
+#askq .aq-sc .aq-bt { font-size: 12px; letter-spacing: 0; text-transform: none }
+#askq .aq-sc .aq-say { font-size: 14px }
+#askq .aq-sc .aq-see { font-size: 13px }
+#askq .aq-sc .aq-src { font-size: 13px }
+#askq .aq-sc .aq-src b { font-size: 12px; letter-spacing: 0; text-transform: none }
+@media (max-width:520px) { #askq .aq-card { border-radius: 16px } }
+@media (max-width:520px) { #askq h2 { font-size: 16px } }
+body { letter-spacing: 0 }
+.rnew, .ritem { font-size: 12px; letter-spacing: 0 }
+.rname { font-weight: 600; letter-spacing: 0 }
+@media (max-height: 880px) { .ritem, .rnew { font-size: 12px } }
+.clc #clcs::first-letter { text-transform: none }
+[style*="border-radius:10px"], [style*="border-radius: 10px"] { border-radius: 8px !important }
+[style*="border-radius:14px"], [style*="border-radius: 14px"] { border-radius: 12px !important }
+[style*="border-radius:18px"], [style*="border-radius: 18px"] { border-radius: 16px !important }
+[style*="border-radius:20px"], [style*="border-radius: 20px"] { border-radius: 16px !important }
+[style*="border-radius:5px"], [style*="border-radius: 5px"] { border-radius: 6px !important }
+[style*="border-radius:7px"], [style*="border-radius: 7px"] { border-radius: 6px !important }
+[style*="font-size:11px"], [style*="font-size: 11px"] { font-size: 12px !important }
+[style*="font-size:12.5px"], [style*="font-size: 12.5px"] { font-size: 13px !important }
+[style*="font-size:15px"], [style*="font-size: 15px"] { font-size: 14px !important }
+[style*="font-size:18px"], [style*="font-size: 18px"] { font-size: 16px !important }
+[style*="letter-spacing:-.01em"], [style*="letter-spacing: -.01em"] { letter-spacing: 0 !important }
+[style*="letter-spacing:.06em"], [style*="letter-spacing: .06em"] { letter-spacing: 0 !important }
+[style*="text-transform:uppercase"], [style*="text-transform: uppercase"] { text-transform: none !important }
+/* ==== snap: end ==== */

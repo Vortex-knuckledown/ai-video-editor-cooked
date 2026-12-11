@@ -465,7 +465,61 @@ def panel_fill(video, ground, tol=10, min_fill=0.55):
     return not msgs, "; ".join(msgs) or f"corners on the ground, ink band {fill:.0%} of the panel"
 
 
+# fork: the renderer starts several Chromes for ONE clip (its "auto": half the memory at 1.5 GB a Chrome, 5 on a 16 GB
+# Mac) and says itself to render one job at a time. Clip builders run together, so three clips meant 15 Chromes and
+# twelve meant 60, each drawing 3D on the graphics chip: a 16 GB Mac froze within seconds and its watchdog restarted
+# it, three times. So the same budget is shared by every clip on this computer: RENDER_CHROMES at most in all (5 on
+# 16 GB), over a few clips at once (2 on 16 GB), each told how many workers it may start. A slot is a locked file,
+# so a builder that dies frees its own. FRAMEWISE_RENDER_SLOTS and FRAMEWISE_RENDER_WORKERS override.
+def render_budget():
+    """(clips checked at once, Chrome workers each)."""
+    try:
+        gb = (os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")) / 1024 ** 3
+    except (ValueError, OSError, AttributeError):
+        gb = 16
+    chromes = max(1, int(gb * 0.5 / 1.5))
+    slots = max(1, min(3, chromes // 2))
+    workers = max(1, min(4, chromes // slots))
+    try:
+        slots = max(1, min(6, int(os.environ.get("FRAMEWISE_RENDER_SLOTS") or slots)))
+        workers = max(1, min(8, int(os.environ.get("FRAMEWISE_RENDER_WORKERS") or workers)))
+    except ValueError:
+        pass
+    return slots, workers
+
+
+def render_slots():
+    return render_budget()[0]
+
+
 def check(clip_dir):
+    try:
+        import fcntl
+    except ImportError:      # Windows: no limit
+        return check_now(clip_dir)
+    import time
+    d = home() / "render-slots"
+    d.mkdir(parents=True, exist_ok=True)
+    said = False
+    while True:
+        for i in range(render_slots()):
+            f = open(d / f"{i}.lock", "w", encoding="utf-8")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close()
+                continue
+            try:
+                return check_now(clip_dir)
+            finally:
+                f.close()
+        if not said:
+            print("waiting for a free render slot (other clips are rendering; this wait is normal, not a failure)", flush=True)
+            said = True
+        time.sleep(3)
+
+
+def check_now(clip_dir):
     """Every gate on one clip, the render, the sheets. gates.json: {"pass", "round", "gates": {name: [ok, detail]}}."""
     d = Path(clip_dir).resolve()
     hf = hf_bin()
@@ -486,7 +540,8 @@ def check(clip_dir):
         g["layout"] = [rc == 0, last(out, 6)]
         if g["lint"][0]:
             (d / "renders").mkdir(exist_ok=True)
-            rc, out = run([hf, "render", str(d), "-o", str(render), "--quality", "looks", "--quiet"], timeout=1800)
+            rc, out = run([hf, "render", str(d), "-o", str(render), "--quality", "looks", "--quiet",
+                           "--workers", str(render_budget()[1])], timeout=1800)   # fork: its share of the Chromes, not "auto"
             g["render"] = [rc == 0 and render.exists(), last(out, 3) if rc else str(render)]
     if g.get("render", [False])[0]:
         rc, out = run([sys.executable, HERE / "check_motion.py", render, d / "index.html"])

@@ -1617,6 +1617,15 @@ def main_scene(folder, d):
             sc = scene.from_plan(folder, p, sounds=placed_raw(folder), library=sfx_mod().library_dir())
         except Exception as e:   # noqa: BLE001  any refusal (split, board, cover, cutouts) or failure: the draft's MP4
             print(f"scene: from-plan: {e}; the draft as a video instead", file=sys.stderr)
+    if sc is None:   # studio: a Long or animated video is built as layers (studio.scene.json): the page opens those, not its flat render
+        try:
+            st = folder / "studio.scene.json"
+            rv = folder / "render.mp4"
+            if st.is_file() and rv.is_file() and st.stat().st_mtime <= rv.stat().st_mtime + 5:
+                sc = scene.validate(scene.normalise(scene.jload(st)))
+        except Exception as e:   # noqa: BLE001
+            print(f"scene: the studio layers could not be read ({e}); the draft as a video instead", file=sys.stderr)
+            sc = None
     sc = sc or video_scene(folder, d)
     sc["built"] = {"video": str(d.get("video") or ""), "round": [d.get("stage"), d.get("round")]}
     return sc
@@ -2262,6 +2271,40 @@ def themed(html):
     t = theme()
     html = studio_theme(html)   # fork: the studio plugin's look, a layer over the page's own styles
     return html if t == "system" else html.replace(b"<html", f'<html data-theme="{t}"'.encode(), 1)
+
+
+def studio_script(folder):
+    """fork: scenes.json as the editor shows it for approval: {title, seconds, style, angle, sources, scenes: [{n, beat, say,
+    visual, sounds, world}]}, {} when this video has no script."""
+    try:
+        sc = json.loads((Path(folder) / "scenes.json").read_text(encoding="utf-8"))
+        rows = [x for x in sc["scenes"] if isinstance(x, dict)]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    try:
+        brief = json.loads((Path(folder) / "brief.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        brief = {}
+    angle, sources = "", []
+    try:
+        rs = (Path(folder) / "research.md").read_text(encoding="utf-8")
+        m = re.search(r"^The angle:\s*(.+)$", rs, re.M)
+        angle = m.group(1).strip() if m else ""
+        for ln in rs.split("## Sources", 1)[-1].splitlines() if "## Sources" in rs else []:
+            m = re.match(r"\s*\[(\d+)\]\s*(.+?),?\s*(https?://\S+)?\s*$", ln)
+            if m:
+                sources.append({"n": int(m.group(1)), "name": m.group(2).strip().rstrip(","), "url": m.group(3) or ""})
+    except OSError:
+        pass
+    words = sum(len(str(x.get("say") or x.get("text") or "").split()) for x in rows)
+    worlds = {str(w.get("id")): str(w.get("describe") or "") for w in sc.get("worlds") or [] if isinstance(w, dict)}
+    return {"title": str(sc.get("title") or ""), "words": words, "seconds": round(words / 2.3 + 0.6 * len(rows)), "asked": brief.get("length"),
+            "style": "3D" if sc.get("style3d") else "Flat 2D", "voice": bool(brief.get("voice", True)), "angle": angle, "sources": sources,
+            "scenes": [{"n": i + 1, "beat": str(x.get("beat") or ""), "say": str(x.get("say") or x.get("text") or ""),
+                        "visual": str(x.get("visual") or ""), "world": worlds.get(str(x.get("world")), "") and str(x.get("world")),
+                        "sounds": [str(y.get("what")) for y in x.get("sounds") or [] if isinstance(y, dict) and y.get("what")],
+                        "from": [n for n in x.get("from") or [] if isinstance(n, int)]}
+                       for i, x in enumerate(rows)]}
 
 
 def studio_theme(html):
@@ -3003,6 +3046,8 @@ def make_handler(folder, token):
                 return
             if path == "/":
                 return self.send(200, themed(HTML.read_bytes()), "text/html; charset=utf-8", cookie=True)
+            if path == "/studio/script":   # fork: the script as a structured card in the chat panel (ask.js)
+                return self.send(200, studio_script(folder))
             if path == "/state":
                 d = load(rj)
                 d["theme"] = theme()
@@ -5256,7 +5301,7 @@ def download_name(folder, d=None):
     A slash in a name becomes a dash ("50/50" saves as "50-50"); other characters a file name cannot hold go."""
     d = d or load(folder / "review.json")
     base = d.get("name") or folder.name
-    if d.get("stage") == "edit":
+    if d.get("stage") == "edit" and not (folder / "scenes.json").exists():   # fork: a video made from a prompt copies no style
         base += " - " + style_label(folder)
     return (re.sub(r'[\\:*?"<>|\x00-\x1f]', "", base.replace("/", "-")).strip() or "video") + ".mp4"
 
