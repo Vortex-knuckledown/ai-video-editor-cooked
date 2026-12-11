@@ -45,7 +45,7 @@ PACKS = [
      # its packages too: the editor's Python is rebuilt by a fresh setup, and on 30 Nov that left the model files without them,
      # so every video fell back to a worse voice while this pack still said Ready
      "ready": lambda: (home() / "models" / "kokoro" / "kokoro-v1.0.onnx").is_file() and (home() / "models" / "kokoro" / "voices-v1.0.bin").is_file()
-     and (not (home() / "venv").is_dir() or all(_glob(f"venv/lib/python*/site-packages/{m}") or _glob(f"venv/Lib/site-packages/{m}") for m in ("kokoro_onnx", "soundfile", "edge_tts")))},
+     and (not (home() / "venv").is_dir() or all(_glob(f"venv/lib/python*/site-packages/{m}") or _glob(f"venv/Lib/site-packages/{m}") for m in ("kokoro_onnx", "soundfile.py", "edge_tts")))},      # soundfile is one file, not a folder
     {"id": "narrator", "name": "Narrator voices", "about": "Ten natural narrators, on this Mac", "mb": 2000, "base": True, "arm": True,
      "from": "ZONOS3-Mini by Zyphra (Apache-2.0) from Hugging Face, run with mlx-audio (MIT) from PyPI",
      "ready": lambda: _glob("voice-mlx/hf/hub/models--mlx-community--ZONOS3-Mini/snapshots/*/model.safetensors") and _glob("voice-mlx/lib/python*/site-packages/mlx_audio")},
