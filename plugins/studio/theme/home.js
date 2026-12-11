@@ -314,6 +314,26 @@
       '<div class="skp-tabs" role="tablist">' + tabs.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (skp.tab === x[0]) + '" class="' + (skp.tab === x[0] ? 'on' : '') + '" onclick="studioSkpTab(' + J(x[0]) + ')">' + x[1] + '<span>' + (sk.d || x[0] === 'yours' ? x[2] : '') + '</span></button>'; }).join('') + '</div>' + body + '</div>';
   };
 
+  // ---- Brand with no kit yet (home.html vBrand hands it the job line and the editor): the form that makes one is the
+  // page, not a button that reveals it; bringing your own file is the second, smaller choice
+  window.studioBrandEmpty = function (job, ed, run) {
+    var pics = bk.pics || [], head = '<div class="skp-head"><div><h1>Brand</h1><p>Your colours, fonts, logo and voice, kept in one place. Once it is set, every video uses it.</p></div></div>' +
+      '<input type="file" id="bk-pick" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onchange="bkFile(this.files[0]);this.value=\'\'">';
+    if (bk.edit) return '<div class="pgc skp brx">' + head + job + '<div class="brx-ed">' + ed + '</div></div>';
+    var fld = function (label, hint, control) { return '<div class="brx-f"><label>' + label + '</label><div>' + control + (hint ? '<p>' + hint + '</p>' : '') + '</div></div>'; };
+    return '<div class="pgc skp brx" ondragover="event.preventDefault()" ondrop="bkDrop(event)">' + head + job +
+      '<section class="brx-card"><h2>Make one with Claude</h2><p class="brx-lede">Give any of these. Claude reads them and writes a draft for you to check before anything is saved.</p>' +
+      fld('Website', '', '<input id="bk-url" class="brx-in" placeholder="example.com" autocomplete="off" spellcheck="false" value="' + esc(bk.url || '') + '" oninput="bk.url=this.value">') +
+      fld('About the brand', 'What you make, who it is for, how it should sound.', '<textarea id="bk-about" class="brx-in" rows="3" oninput="bk.about=this.value">' + esc(bk.about || '') + '</textarea>') +
+      fld('Pictures', pics.length ? esc(pics.map(function (x) { return x.name; }).join(', ')) : 'Logos, screenshots or posts. Up to 6.', '<button type="button" class="skp-btn brx-btn" onclick="document.getElementById(\'bk-img\').click()">' + (pics.length ? 'Change pictures' : 'Add pictures') + '</button><input type="file" id="bk-img" accept="image/*" multiple hidden onchange="bkPics(this.files)">') +
+      '<div class="brx-act"><button type="button" class="skp-new" ' + (run || !BK.claude ? 'disabled' : '') + ' onclick="bkClaude()">' + (run ? 'Making your brand kit…' : 'Make my brand kit') + '</button>' +
+      '<span>' + (BK.claude ? 'Takes a minute or two.' : 'Sign in to Claude in Settings first.') + '</span></div></section>' +
+      '<section class="brx-own"><div><h2>Already have a brand file?</h2><p>A text file that lists your colours, fonts, logo and voice. Drop it anywhere on this page, or:</p></div>' +
+      '<div class="brx-btns"><button type="button" class="skp-btn brx-btn" onclick="document.getElementById(\'bk-pick\').click()">Import a file</button>' +
+      '<button type="button" class="skp-btn brx-btn" onclick="bk.edit=true;bk.text=\'\';render()">Paste text</button>' +
+      '<a class="skp-btn brx-btn" href="/brand/template" download="BRAND.md">Download a template</a></div></section></div>';
+  };
+
   // ---- the Claude account that does the editing (Settings)
   var acct = { d: null, at: 0, busy: false };
   function acctLoad() { acct.at = Date.now(); get('/studio/claude').then(function (d) { var was = JSON.stringify(acct.d); acct.d = d; if (was !== JSON.stringify(d)) redraw(); if (d.signing_in && !d.loggedIn) setTimeout(acctLoad, 2500); }).catch(function () {}); }

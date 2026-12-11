@@ -31,6 +31,8 @@ What changed for every user, newest first.
   with your saved clips listed under it.
 - Settings has the same heading and tabs as Skills and Library, in one column. Connections are a list (the service
   and what it is for, its state, one button) instead of cards of different shapes; every card uses the same sizes.
+- Brand with no kit yet opens on the form that makes one (website, a few lines, pictures); bringing your own file is
+  the smaller choice under it. Styles uses the same tabs as the other pages and no longer repeats New style as a tile.
 - The slim sidebar no longer squeezes its rows together in a short window.
 - Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
 
