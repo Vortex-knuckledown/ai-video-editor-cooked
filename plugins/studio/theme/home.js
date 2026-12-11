@@ -85,6 +85,21 @@
     return '<div class="cf-ideabox"><div class="cf-idearow"><input id="cf-niche" class="input" placeholder="A niche: space, Bollywood, personal finance, fitness…" value="' + esc(ideas.niche) + '" onkeydown="if(event.key===\'Enter\')studioIdeasFind()">' +
       '<button class="b1" onclick="studioIdeasFind()"' + (ideas.busy ? ' disabled' : '') + '>' + (ideas.busy ? 'Looking on YouTube…' : 'Find topics') + '</button><button class="b2" onclick="studioIdeas(false)">Close</button></div>' + list + '</div>';
   }
+  // Home's last section: the newest videos as rows (picture, name, where it stands, Open), so what is waiting for you
+  // is a list you can act on and not a count in a pill. The words for each are home.html's own (its video card's).
+  function recentHTML(vids, waiting) {
+    vids = (vids || []).slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+    if (!vids.length) return '';
+    var box = document.createElement('div');
+    var rows = vids.slice(0, 4).map(function (v) {
+      var meta = '', st = '';
+      try { box.innerHTML = vCard(v); meta = (box.querySelector('.mt') || {}).textContent || ''; st = (box.querySelector('.stt') || {}).textContent || ''; } catch (e) {}
+      return '<div class="hr-row" role="button" tabindex="0" onclick="openVideo(' + J(v.dir) + ')" onkeydown="if(event.key===\'Enter\'&&event.target===this)openVideo(' + J(v.dir) + ')">' +
+        '<span class="hr-pic" style="background-image:url(\'' + esc(v.thumb || '') + '\')"></span><span class="hr-tx"><b>' + esc(v.name) + '</b><span>' + esc(meta) + '</span></span>' +
+        '<span class="hr-st">' + esc(st) + '</span><span class="hr-open">Open</span></div>';
+    }).join('');
+    return '<section class="hr"><h2>Recent videos<span>' + (waiting ? waiting + ' waiting for you' : '') + '</span><button type="button" onclick="rgo(\'videos\')">All videos</button></h2><div class="hr-list">' + rows + '</div></section>';
+  }
   window.studioHome = function (vids) {
     var kinds = KINDS.map(function (k) {
       return '<button class="cf-kind" onclick="studioKind(\'' + k[0] + '\')"><span class="cf-art"><svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -97,10 +112,9 @@
       '<div class="cf-box" id="cf-box"><textarea id="cfq" rows="2" placeholder="A 60 second explainer on how black holes form…" ' +
       'oninput="studioTyped(this)" onkeydown="if(event.key===\'Enter\'&&(event.metaKey||event.ctrlKey)){event.preventDefault();if(!/^https?:/i.test(this.value.trim()))studioGo()}">' + esc(hero.text) + '</textarea>' +
       '<div class="cf-row" id="cf-row">' + rowHTML() + '</div><div class="cf-drop">Drop your clips to edit them</div></div>' +
-      (waiting ? '<button class="cf-wait" onclick="rgo(\'videos\')"><i></i>' + waiting + ' video' + (waiting === 1 ? ' is' : 's are') + ' waiting for you<span>Open Videos</span></button>' : '') +
       (window.studioResLine ? window.studioResLine() : '') +
       ideasHTML() +
-      '<div class="cf-kinds">' + kinds + '</div></div></div>';
+      '<div class="cf-kinds">' + kinds + '</div>' + recentHTML(vids, waiting) + '</div></div>';
   };
   window.studioHero = window.studioHome;
 
