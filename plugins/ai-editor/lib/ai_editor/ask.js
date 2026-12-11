@@ -47,6 +47,23 @@ const css=`#askq{position:fixed;inset:0;z-index:9999;display:none;align-items:ce
 #askterm.on{display:flex}#askterm b{display:block;font-weight:600}#askterm span{display:block;opacity:.75;font-size:13px;line-height:18px}#askterm i{width:9px;height:9px;margin-top:6px;border-radius:50%;background:#F59E0B;flex-shrink:0;animation:aqp 1.2s ease-in-out infinite}
 @keyframes aqp{50%{opacity:.35}}
 #askbar.on{display:flex}#askbar i{width:8px;height:8px;border-radius:50%;background:currentColor}#askbar span{font-weight:400;color:var(--muted,var(--t3,#78716C))}
+/* fork: in the editor the question sits in the chat panel, not over the video; a script is laid out in parts */
+#askq.aq-dock{background:none;backdrop-filter:none;padding:0;align-items:stretch;justify-content:stretch;inset:auto}
+#askq.aq-dock .aq-card{max-width:none;max-height:none;height:100%;border-radius:0;border:0;border-left:1px solid var(--a-line);box-shadow:none;padding:18px 18px 14px}
+#askq.aq-dock h2{font-size:16px;line-height:22px;margin:10px 0 14px;white-space:pre-line}
+#askq .aq-sc{margin:12px 0 4px}
+#askq .aq-sc h3{margin:0;font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em}
+#askq .aq-sc .aq-meta{margin-top:4px;color:var(--a-muted);font-size:12.5px;line-height:18px}
+#askq .aq-sc .aq-angle{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--a-soft);color:var(--a-body);font-size:13px;line-height:19px}
+#askq .aq-sc ol{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+#askq .aq-sc li{border:1px solid var(--a-line);border-radius:12px;padding:11px 13px}
+#askq .aq-sc .aq-bt{display:flex;justify-content:space-between;gap:8px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--a-muted)}
+#askq .aq-sc .aq-say{margin-top:5px;font-size:15px;line-height:22px;color:var(--a-ink)}
+#askq .aq-sc .aq-see{margin-top:7px;font-size:12.5px;line-height:18px;color:var(--a-body)}
+#askq .aq-sc .aq-see b{font-weight:600;color:var(--a-muted)}
+#askq .aq-sc .aq-src{margin-top:14px;font-size:12.5px;line-height:19px;color:var(--a-body)}
+#askq .aq-sc .aq-src b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--a-muted)}
+#askq .aq-sc + h2{margin-top:16px}
 @media (max-width:520px){#askq{align-items:flex-end}#askq .aq-card{padding:22px 18px 14px;border-radius:18px}#askq h2{font-size:18px;line-height:25px}}`;
 const CLIP='<svg width="16" height="16" viewBox="0 0 16 16"><path d="M13 7.5l-5.3 5.3a3.2 3.2 0 01-4.5-4.5l5.6-5.6a2.1 2.1 0 013 3l-5.5 5.5a1 1 0 01-1.5-1.5L9.9 4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 const TYPES=/^image\/(png|jpeg|gif|webp)$/,MAXB=15<<20,MAXN=6;   // the review notes' limits (askhook.save_images)
@@ -112,11 +129,32 @@ function close(msg){
   A=null;bar.classList.remove('on');flag(false);if(title!==null&&document.title===TITLE)document.title=title;title=null}
 function next(v){ans[i]=v;imgs[i]=pics;pics=[];i++;sel=new Set();el.innerHTML='';if(i<A.questions.length)return draw();
   send(imgs.some(m=>m.length)?{answers:ans,images:imgs}:{answers:ans});close('Sent. Claude has your answer.')}
+// fork: in the editor the card takes the chat panel's place (the <aside>), so the video stays in view and nothing pops up
+function dock(){const a=document.querySelector('aside'),r=a&&a.getBoundingClientRect();
+  if(!r||r.width<240||r.height<300){el.classList.remove('aq-dock');el.style.cssText='';return}
+  el.classList.add('aq-dock');el.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`}
+addEventListener('resize',dock);setInterval(()=>{if(A&&el.classList.contains('on'))dock()},500);
+// fork: the script of an animated video, read from its scenes.json, laid out in parts above the question
+let SC=null;
+const BEAT={hook:'Hook',setup:'Setup',build:'Build',turn:'Turn',payoff:'Payoff',close:'Close'};
+function scriptHtml(d){if(!d||!(d.scenes||[]).length)return '';
+  const clip=(t,n)=>t.length>n?t.slice(0,n).replace(/\s+\S*$/,'')+'…':t;
+  return `<div class="aq-sc"><h3>${esc(d.title||'The script')}</h3>
+  <div class="aq-meta">${esc(d.style)} · ${d.scenes.length} scenes · about ${d.seconds} s${d.voice?' spoken':''} · ${d.words} words${d.sources.length?` · ${d.sources.length} sources`:''}</div>
+  ${d.angle?`<div class="aq-angle"><b>The angle.</b> ${esc(d.angle)}</div>`:''}
+  <ol>${d.scenes.map(x=>`<li><div class="aq-bt"><span>${x.n} · ${esc(BEAT[x.beat]||'Scene')}</span><span>${esc(x.world||'')}</span></div>
+   <div class="aq-say">${esc(x.say)}</div>
+   ${x.visual?`<div class="aq-see"><b>On screen</b> ${esc(clip(x.visual,220))}</div>`:''}
+   ${x.sounds.length?`<div class="aq-see"><b>Sounds</b> ${esc(x.sounds.join(', '))}</div>`:''}</li>`).join('')}</ol>
+  ${d.sources.length?`<div class="aq-src"><b>Researched from</b>${d.sources.map(x=>`${x.n}. ${esc(x.name)}`).join('<br>')}</div>`:''}</div>`}
+async function loadScript(){if(!document.querySelector('aside'))return;
+  try{const r=await fetch('/studio/script');if(!r.ok)return;const d=await r.json();if(JSON.stringify(d)!==JSON.stringify(SC)){SC=d;if(A){const y=el.querySelector('.aq-card')?.scrollTop||0;draw();const c=el.querySelector('.aq-card');if(c)c.scrollTop=y}}}catch(e){}}
 function draw(){
   const q=A.questions[i],n=A.questions.length,multi=!!q.multiSelect,opts=Array.isArray(q.options)?q.options:[];
   const own=el.querySelector('#asko')?.value||'';
+  const isScript=/^script$/i.test(q.header||'')&&SC&&(SC.scenes||[]).length;dock();
   el.innerHTML=`<div class="aq-card"><div class="aq-top"><span>${A.about?`Claude (${esc(A.about)}) asks`:'Claude has a question'}</span><span>${n>1?`Question ${i+1} of ${n}`:''}</span></div>
-  ${q.header?`<div class="aq-hd">${esc(q.header)}</div>`:''}<h2${q.header?'':' style="margin-top:14px"'}>${esc(q.question)}</h2>
+  ${q.header?`<div class="aq-hd">${esc(q.header)}</div>`:''}${isScript?scriptHtml(SC):''}<h2${q.header?'':' style="margin-top:14px"'}>${esc(isScript&&q.question.length>160?'Make this script?':q.question)}</h2>
   <div class="aq-opts">${opts.map((o,k)=>`<button class="aq-opt${sel.has(k)?' aq-sel':''}" data-k="${k}"${multi?` aria-pressed="${sel.has(k)}"`:''}>${multi?`<i class="aq-box">${sel.has(k)?TICK:''}</i>`:''}<div><b>${esc(o.label)}</b>${o.description?`<span>${esc(o.description)}</span>`:''}</div></button>`).join('')}</div>
   <div class="aq-other"><input id="asko" placeholder="${multi?'Other: add your own words':'Other: type your own answer'}" aria-label="Other answer"><button class="aq-clip" id="askp" aria-label="attach an image" title="attach an image (or paste or drop one)">${CLIP}</button><input type="file" id="aski" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>${multi?'':'<button class="aq-send" id="asks" disabled>Send answer</button>'}</div>
   <div class="aq-pics"></div>
@@ -145,6 +183,7 @@ async function poll(){
   const was=ALL.map(x=>x.id).join();ALL=all;
   if(A&&ALL.some(x=>x.id===A.id)){if(was!==ALL.map(x=>x.id).join())flag(true),dispatchEvent(new Event('askchange'));return}
   A=a;i=0;ans=[];imgs=[];pics=[];sel=new Set();el.innerHTML='';bar.classList.remove('on');draw();flag(true);
+  if(/^script$/i.test(((a.questions||[])[0]||{}).header||''))loadScript();   // fork
   if(askedNow(a.id))alert1('Claude has a question',(a.about?a.about+': ':'')+((a.questions||[])[0]||{}).question);
 }
 poll();setInterval(poll,1000);document.addEventListener('visibilitychange',poll);

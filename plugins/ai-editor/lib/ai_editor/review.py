@@ -2273,6 +2273,39 @@ def themed(html):
     return html if t == "system" else html.replace(b"<html", f'<html data-theme="{t}"'.encode(), 1)
 
 
+def studio_script(folder):
+    """fork: scenes.json as the editor shows it for approval: {title, seconds, style, angle, sources, scenes: [{n, beat, say,
+    visual, sounds, world}]}, {} when this video has no script."""
+    try:
+        sc = json.loads((Path(folder) / "scenes.json").read_text(encoding="utf-8"))
+        rows = [x for x in sc["scenes"] if isinstance(x, dict)]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    try:
+        brief = json.loads((Path(folder) / "brief.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        brief = {}
+    angle, sources = "", []
+    try:
+        rs = (Path(folder) / "research.md").read_text(encoding="utf-8")
+        m = re.search(r"^The angle:\s*(.+)$", rs, re.M)
+        angle = m.group(1).strip() if m else ""
+        for ln in rs.split("## Sources", 1)[-1].splitlines() if "## Sources" in rs else []:
+            m = re.match(r"\s*\[(\d+)\]\s*(.+?),?\s*(https?://\S+)?\s*$", ln)
+            if m:
+                sources.append({"n": int(m.group(1)), "name": m.group(2).strip().rstrip(","), "url": m.group(3) or ""})
+    except OSError:
+        pass
+    words = sum(len(str(x.get("say") or x.get("text") or "").split()) for x in rows)
+    worlds = {str(w.get("id")): str(w.get("describe") or "") for w in sc.get("worlds") or [] if isinstance(w, dict)}
+    return {"title": str(sc.get("title") or ""), "words": words, "seconds": round(words / 2.3 + 0.6 * len(rows)), "asked": brief.get("length"),
+            "style": "3D" if sc.get("style3d") else "Flat 2D", "voice": bool(brief.get("voice", True)), "angle": angle, "sources": sources,
+            "scenes": [{"n": i + 1, "beat": str(x.get("beat") or ""), "say": str(x.get("say") or x.get("text") or ""),
+                        "visual": str(x.get("visual") or ""), "world": worlds.get(str(x.get("world")), "") and str(x.get("world")),
+                        "sounds": [str(y.get("what")) for y in x.get("sounds") or [] if isinstance(y, dict) and y.get("what")]}
+                       for i, x in enumerate(rows)]}
+
+
 def studio_theme(html):
     """fork: the studio theme (plugins/studio/theme/home.css or review.css) added last in <head>, when it is there."""
     name = "review.css" if b"<title>Review" in html[:600] else "home.css"
@@ -3012,6 +3045,8 @@ def make_handler(folder, token):
                 return
             if path == "/":
                 return self.send(200, themed(HTML.read_bytes()), "text/html; charset=utf-8", cookie=True)
+            if path == "/studio/script":   # fork: the script as a structured card in the chat panel (ask.js)
+                return self.send(200, studio_script(folder))
             if path == "/state":
                 d = load(rj)
                 d["theme"] = theme()

@@ -245,6 +245,34 @@ def cmd_like(edit, src, cookies=None):
 
 
 # ---------------------------------------------------------------- scenes.json
+BEATS = ("hook", "setup", "build", "turn", "payoff", "close")
+
+
+def script_shape(scenes):
+    """What makes a script read as notes instead of a story, [] when it is fine. Measured on a real one the user called
+    "just pointers": "Somewhere close: rocks.", then "First, ... Second, ... Third, ..." down the scenes."""
+    errs, rows = [], [x for x in scenes if isinstance(x, dict)]
+    beats = [str(x.get("beat") or "") for x in rows]
+    if any(bt not in BEATS for bt in beats):
+        errs.append("every scene names its \"beat\", its job in the story: one of " + ", ".join(BEATS))
+    elif len(rows) >= 3:
+        if beats[0] != "hook" or beats[-1] != "close":
+            errs.append("the first scene's beat is \"hook\" and the last one's is \"close\" (it returns to the hook and answers it)")
+        if "turn" not in beats:
+            errs.append("no scene is the \"turn\": the moment the viewer's first idea is shown to be wrong or too small (\"but\", \"except\")")
+    said = " ".join(str(x.get("say") or "") for x in rows)
+    bits = [t.strip() for t in re.split(r"(?<=[.?!:;])\s+", said) if t.strip()]
+    short = [t for t in bits if len(t.split()) <= 3]
+    if len(short) > 1:
+        errs.append("these are fragments, not sentences: " + " | ".join(short[:5]) + ". Write whole sentences a person would say aloud, each "
+                    "leading into the next (one short line for effect is fine, not more)")
+    lst = [str(x.get("id")) for x in rows if re.match(r"\s*(first|second|third|fourth|firstly|secondly|number (one|two|three)|one|two|three)\b[,:.]", str(x.get("say") or ""), re.I)]
+    if len(lst) >= 2:
+        errs.append(f"scenes {', '.join(lst)} are a numbered list (First, Second, Third). Tell it instead: each scene raises the question the "
+                    "next one answers (\"but\", \"so\", \"which means\")")
+    return errs
+
+
 def check_scenes(edit):
     """Errors in scenes.json, [] when it is fine."""
     sc = jload(Path(edit) / "scenes.json")
@@ -283,6 +311,7 @@ def check_scenes(edit):
                         "Library (`lib list`), a \"world\" on every scene, and a \"hud\"")
         if b.get("style") == "2d" and sc.get("style3d"):
             errs.append("the user picked flat 2D on the form: no \"style3d\" and no worlds")
+        errs += script_shape(sc["scenes"]) if b["voice"] else []
         cr = Path(edit) / "critique.md"
         if not errs and not (cr.is_file() and re.search(r"^verdict:\s*pass\b", cr.read_text(encoding="utf-8"), re.I | re.M)
                              and cr.stat().st_mtime >= (Path(edit) / "scenes.json").stat().st_mtime - 2):

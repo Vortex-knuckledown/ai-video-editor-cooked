@@ -89,7 +89,7 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
 {"title": "How a black hole forms", "mood": "linear", "look": "board",
  "thread": "one star in the centre of every frame, drawn as a flat warm disc with a thin ring; space is flat black, no 3D",
  "captions": {},
- "scenes": [{"id": "hook", "say": "What happens when a star runs out of fuel?",
+ "scenes": [{"id": "hook", "beat": "hook", "say": "What happens when a star runs out of fuel?",
              "text": "When a star runs out of fuel", "visual": "a bright star flickering, its glow shrinking inward",
              "sounds": [{"what": "fire crackling", "level": "under"}, {"what": "deep boom", "on": "fuel", "level": "hit"}]}]}
 ```
@@ -110,6 +110,9 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
 - About one scene per 4-6 s of the asked length. Each `say` is one sentence of at most 16 words (a voice reads about
   2.6 words a second); longer: split it into two scenes. The first scene hooks in its first second with a question
   or a surprising claim; the last lands the one idea the viewer keeps.
+- **A script is told, not noted.** Every scene has a `beat` (hook, setup, build, turn, payoff, close): the hook speaks
+  to the viewer, the turn overturns their first idea, the close answers the hook. Whole spoken sentences that lead
+  into each other, never fragments ("Somewhere close: rocks.") and never a First, Second, Third list.
 - **Every script is shaped and then marked by a critic**, by `${CLAUDE_SKILL_DIR}/../long-video/references/story.md`, step 3: a hook that
   talks to the viewer, an intro that says why it matters and what they will know by the end, a story in 3 to 5 parts
   each holding something real from the research (a name, a date, a number, a moment), and an ending that returns to
@@ -131,9 +134,11 @@ user's pick on the form: `3d` means a 3D video (below), `2d` flat graphics; unse
 a scene's agent is back, its folder must hold `skills-used.md` (what it took from the skills its brief named): send
 back a scene without one.
 
-Show the script on the page: one AskUserQuestion call, the question listing each scene as `1. <say>` (or its text),
-options "Looks good, make it" (recommended), "Change it" (the user types what). On a change, edit scenes.json and
-ask again. Never animate a script the user has not approved.
+Ask for approval: one AskUserQuestion call with the header `Script` and the question "Make this script?" only. The
+editor shows the script itself beside the video, read from scenes.json (each scene's beat, line, picture and sounds,
+then the sources), so never paste the script into the question. Options "Looks good, make it" (recommended),
+"Change it" (the user types what). On a change, edit scenes.json, pass `check-scenes` again and ask again. Never
+animate a script the user has not approved.
 
 ## 3. Voice, words, briefs
 

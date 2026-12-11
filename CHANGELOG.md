@@ -2,6 +2,15 @@
 
 What changed for every user, newest first.
 
+## studio 0.24.2 (this fork, 2026-12-11)
+
+- **The script is shown in the chat panel, not in a pop-up.** In the editor Claude's question now sits where the notes
+  are, beside the video. A script is laid out in parts: the title, its length and sources, the angle, then each scene
+  with its job in the story (Hook, Setup, Build, Turn, Payoff, Close), the spoken line, what is on screen and its
+  sounds. It was one bold paragraph in a box over the video.
+- **A script is told, not noted.** Every scene names its beat; a script with no hook, turn or close, with fragments
+  for sentences ("Somewhere close: rocks.") or a First, Second, Third list is refused before you see it.
+
 ## studio 0.24.1 (this fork, 2026-12-11)
 
 - **The voice actor is the second thing on the form**, right under what the video is about, on both "Create from a
