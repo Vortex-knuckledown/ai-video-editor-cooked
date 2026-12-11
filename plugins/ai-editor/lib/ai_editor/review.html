@@ -1339,7 +1339,7 @@ function render(){
   // the composer: open until approve. While Claude works, a note waits for the next round
   const onTr=onTrial(),canNote=noteOk()||onTr;
   ta.disabled=!canNote;box.classList.toggle('off',!canNote);
-  ta.placeholder=onTr?`Note on ${alt} at this moment...`:previewOn?'Back to the cut to leave a note':p==='send'?(S.raw?'Note for the cut...':'Note for the next draft...'):!isCur()?'Older draft, read only':p==='approve'?(S.stills?'The preview is approved':S.stage==='cut'&&!S.final?'The cut is approved':'Approved'):view.round>1?'Feedback on '+dn(viewRound())+' at this moment...':'Type feedback for this moment...';
+  ta.placeholder=onTr?`Note on ${alt} at this moment...`:previewOn?'Back to the cut to leave a note':p==='send'?(S.raw?'Note for the cut...':'Note for the next draft...'):!isCur()?'Older draft, read only':p==='approve'?(S.stills?'The preview is approved':S.stage==='cut'&&!S.final?'The cut is approved':'Approved'):view.round>1?'Feedback on '+dn(viewRound())+' at this moment...':'Note for this moment...'/* fork: short enough to fit the box */;
   const sc=$('scope');sc.style.display=nv&&canNote&&!onTr?'block':'none';
   if(nv)sc.innerHTML=`<option value="">${esc(lab(alt))} only</option><option value="*">${nv===1?'Both':'All'} versions</option>`;
   renderVer();renderTx();renderBar();renderTracks();renderEdTracks();renderList();renderAdds();boxTime();hitSig='~';renderHits();if(!csel)drawPending();
@@ -2009,7 +2009,7 @@ function renderList(){
   if(CC.length)h+=`<div class="chhead"><b>Claude's changes</b></div>`+CC.map(c=>`<div class="chg ccl${c.undone?' off':''}"${c.t!=null?` data-t="${c.t}" title="jump to ${fmt(c.t)}"`:''}>${c.t!=null?`<span class="tchip num">${fmt(c.t)}</span>`:''}<span>${esc(c.why)}</span><button class="obtn" data-cln="${c.n}" data-clu="${c.undone?0:1}">${c.undone?'Redo':'Undo'}</button></div>`).join('');
   h+=mine.map(noteHtml).join('');
   if(mine.length&&isCur()&&!p)h+=`<p class="unsent">${plural(mine.length,'note')} not sent yet. Press Submit feedback to Claude when you are done.</p>`;
-  if(!mine.length&&!prev.length&&!(S.raw&&isCur())&&!(isCur()&&(makingEdit()||p==='approve')))h+=isCur()?'<div class="empty"><b>Your feedback</b>Pause where something is off and type what to change below. Each note is pinned to that moment. Claude sees nothing until you press Submit feedback to Claude.</div>':'<p class="empty2">No notes on this draft.</p>';
+  if(!mine.length&&!prev.length&&!(S.raw&&isCur())&&!(isCur()&&(makingEdit()||p==='approve')))h+=isCur()?'<div class="empty"><b>Your feedback</b>Pause where something is off and add a note. Submit sends them to Claude.</div>'/* fork: shorter, fits a small window */:'<p class="empty2">No notes on this draft.</p>';
   if(!mine.length&&prev.length&&isCur()&&!p)h+=`<p class="empty2">No notes on ${dn(viewRound())} yet. Pause where something is off and leave a note.</p>`;
   if(isCur()&&S.made&&S.stage==='edit'&&!S.stills&&view.stage==='edit')h+=`<p class="since made">${esc(S.made)}</p>`;
   h+=rulesUsedHtml();
