@@ -861,7 +861,8 @@ document.addEventListener('keydown',e=>{if(!SC.on||typingIn(e.target)||SC.edit||
 
 // ---- Properties in a column of its own beside the tool panel, CapCut desktop's middle panel: Media, Text or Sounds stay open
 // on the left while a pick shows its settings here. On a narrow window it shares the left panel as before
-SC.pmq=matchMedia('(min-width:1100px)');
+SC.pmq=matchMedia('(min-width:1400px)');   // fork: Properties gets a column of its own only from 1400px (was 1100), below that two side panels crushed the video
+
 function scPcol(){return SC.on&&SC.pmq.matches}
 try{SC.noprops=localStorage.getItem('review-scprops')==='0'}catch(e){}
 function scProps(open){SC.noprops=!open;document.body.classList.toggle('scnoprops',!open);$('railinsp').classList.toggle('on',open);try{localStorage.setItem('review-scprops',open?'1':'0')}catch(e){}if(open){$('ibody')._h=null;SC.insp()}}
@@ -870,7 +871,7 @@ function scProps(open){SC.noprops=!open;document.body.classList.toggle('scnoprop
   document.querySelector('main').insertBefore(ps,document.querySelector('.left'));$('pclose').onclick=()=>scProps(false);
   document.body.classList.toggle('scnoprops',!!SC.noprops);
   const st=document.createElement('style');st.textContent=`#pside{display:none}
-@media (min-width:1100px){body.scene:not(.scnoprops) #pside{display:flex;grid-area:1/2/3/3;width:300px;flex-direction:column;background:var(--panel);border-right:1px solid var(--line);overflow:hidden;min-height:0}
+@media (min-width:1400px){body.scene:not(.scnoprops) #pside{display:flex;grid-area:1/2/3/3;width:300px;flex-direction:column;background:var(--panel);border-right:1px solid var(--line);overflow:hidden;min-height:0}
 body.scene main{grid-template-columns:auto auto minmax(0,1fr) auto auto}body.scene .stagewrap{grid-area:1/3/2/4}body.scene .transport{grid-area:2/3/3/4}
 body.scene main>#rszside{grid-area:1/4/3/5}body.scene main>aside{grid-area:1/5/3/6}#pside #ibody{display:block}
 #pside .tsh button{margin-left:auto;width:28px;height:28px;border-radius:7px;font-size:18px;color:var(--muted)}#pside .tsh button:hover{background:var(--hover);color:var(--ink)}
