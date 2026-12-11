@@ -138,7 +138,7 @@ Ask for approval: one AskUserQuestion call with the header `Script` and the ques
 editor shows the script itself beside the video, read from scenes.json (each scene's beat, line, picture and sounds,
 then the sources), so never paste the script into the question. Options "Looks good, make it" (recommended),
 "Change it" (the user types what). On a change, edit scenes.json, pass `check-scenes` again and ask again. Never
-animate a script the user has not approved.
+animate a script the user has not approved. An approved script is frozen: no critic, no rewording, straight to step 3.
 
 ## 3. Voice, words, briefs
 

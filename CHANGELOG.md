@@ -2,6 +2,13 @@
 
 What changed for every user, newest first.
 
+## studio 0.24.3 (this fork, 2026-12-11)
+
+- **An approved script stays approved.** The critic marks a script once; its lines are remembered, so nothing after
+  your approval sends it back. A test video's approved script was marked again, rewritten four times and put to you
+  twice.
+- **No "Go to the Terminal" in the app**, and no "Answer in Claude Code instead" under a question in the editor.
+
 ## studio 0.24.2 (this fork, 2026-12-11)
 
 - **The script is shown in the chat panel, not in a pop-up.** In the editor Claude's question now sits where the notes

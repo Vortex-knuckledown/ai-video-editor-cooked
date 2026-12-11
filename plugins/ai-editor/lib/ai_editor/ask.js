@@ -80,6 +80,7 @@ const term=document.createElement('div');term.id='askterm';term.setAttribute('ro
 let TT=null;
 function terminal(t){
   if(!t){if(TT){term.classList.remove('on');if(document.title===TT)document.title=title0;TT=null}return}
+  if(window.FW_APP||window.webkit?.messageHandlers?.fw)return;   // fork: the app has no Terminal window; its Claude is behind "Show Claude"
   term.innerHTML=`<i></i><div><b>Claude needs you in the Terminal window</b><span>${esc(t.message||'Go back to Claude Code to answer it.')}</span></div>`;term.classList.add('on');
   if(!A&&document.title!==TITLE&&document.title!=='(1) Go to the Terminal'){title0=document.title;document.title=TT='(1) Go to the Terminal'}
   if(askedNow('t'+t.at))alert1('Claude needs you in the Terminal',t.message||'');
@@ -159,7 +160,7 @@ function draw(){
   <div class="aq-other"><input id="asko" placeholder="${multi?'Other: add your own words':'Other: type your own answer'}" aria-label="Other answer"><button class="aq-clip" id="askp" aria-label="attach an image" title="attach an image (or paste or drop one)">${CLIP}</button><input type="file" id="aski" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>${multi?'':'<button class="aq-send" id="asks" disabled>Send answer</button>'}</div>
   <div class="aq-pics"></div>
   ${multi?'<button class="aq-send aq-wide" id="asks" disabled>Send answer</button>':''}
-  <div class="aq-foot"><button class="aq-term" id="askt">Answer in Claude Code instead</button></div></div>`;
+  <div class="aq-foot"${document.querySelector('aside')&&el.classList.contains('aq-dock')?' hidden':''}><button class="aq-term" id="askt">Answer in Claude Code instead</button></div></div>`;
   const $o=el.querySelector('#asko'),$s=el.querySelector('#asks');
   $o.value=own;
   const value=()=>multi?[...sel].sort((a,b)=>a-b).map(k=>opts[k].label).concat($o.value.trim()?[$o.value.trim()]:[]).join(', '):$o.value.trim();

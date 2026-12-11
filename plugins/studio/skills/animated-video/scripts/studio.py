@@ -312,9 +312,18 @@ def check_scenes(edit):
         if b.get("style") == "2d" and sc.get("style3d"):
             errs.append("the user picked flat 2D on the form: no \"style3d\" and no worlds")
         errs += script_shape(sc["scenes"]) if b["voice"] else []
-        cr = Path(edit) / "critique.md"
-        if not errs and not (cr.is_file() and re.search(r"^verdict:\s*pass\b", cr.read_text(encoding="utf-8"), re.I | re.M)
-                             and cr.stat().st_mtime >= (Path(edit) / "scenes.json").stat().st_mtime - 2):
+        # The critic passes a script once: its lines are remembered (critique.ok), so saving scenes.json again without
+        # changing a spoken line, or anything after the user's approval, never sends it back to the critic. Measured: an
+        # approved script was marked again, rewritten four times and the user was asked to approve it twice.
+        import hashlib
+        cr, okf = Path(edit) / "critique.md", Path(edit) / "critique.ok"
+        said = hashlib.sha1("\n".join(" ".join(str(x.get("say") or "").split()) for x in sc["scenes"] if isinstance(x, dict)).encode()).hexdigest()
+        passed = okf.is_file() and okf.read_text(encoding="utf-8").strip() == said
+        if not errs and not passed and (cr.is_file() and re.search(r"^verdict:\s*pass\b", cr.read_text(encoding="utf-8"), re.I | re.M)
+                                        and cr.stat().st_mtime >= (Path(edit) / "scenes.json").stat().st_mtime - 2):
+            okf.write_text(said, encoding="utf-8")
+            passed = True
+        if not errs and not passed:
             errs.append("no passing critique.md for this draft: give a FRESH agent only the `say` lines in order and the critic's rubric in "
                         "long-video/references/story.md (step 3a); it writes critique.md with a mark out of 5 for each rubric line, the weakest lines "
                         "quoted with a better version, ending `verdict: pass` (every mark 4 or 5) or `verdict: rewrite`. Rewrite until it passes; "
