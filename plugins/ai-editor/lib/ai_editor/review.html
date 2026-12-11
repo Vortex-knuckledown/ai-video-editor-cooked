@@ -1045,7 +1045,7 @@ function dn(r,rs){
 }
 const nextDn=()=>{const nx={stage:S.stage,round:S.round+1,stills:!!S.stills};return dn(nx,(S.rounds||[]).concat([nx]))};   // the round Claude is making: notes on a preview make the next preview
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
-const rn=r=>r.round===0?'Your clip, before the cut':cap(dn(r));   // round 0: the raw clip, open while the cut is made
+const rn=r=>r.round===0?(typeof S!=='undefined'&&S&&S.raw&&!S.rawvideo?'Your video, being made':'Your clip, before the cut'):cap(dn(r));   // fork: a video made from a prompt has no clip and no cut   // round 0: the raw clip, open while the cut is made
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const mainName=r=>r.label||'main';
 const lab=x=>x===''?mainName(viewRound()):x;
@@ -1098,7 +1098,7 @@ document.body.classList.toggle('railx',railx);
 // here (typed into it, or its conversation opened again), else a new one. Where no terminal opens, the command is copied.
 // It says where notes go: the desktop session or Terminal Claude that last had them (its short id), else a new Claude.
 const CLS={working:'working on your notes',waiting:'listening',open:'open',off:'not running',idle:'not listening'};
-const CLW={desktop:'Notes go to your desktop session',terminal:'Notes go to your Terminal Claude',other:'Notes go to your Claude'};
+const CLW={desktop:'Notes go to your desktop session',terminal:window.FW_APP?'Notes go to Claude':'Notes go to your Terminal Claude',other:'Notes go to your Claude'};
 function renderClaude(asking){
   const c=S.claude_ui||{},st=c.state==='off'&&alive(S)?'working':c.state||'off',el=$('clc'),b=$('clcbtn'),b2=$('clcnew');
   const idle=st==='idle',start=st==='off'||idle,where=CLW[c.where];
@@ -1300,7 +1300,7 @@ function render(){
   // Send is primary while there are notes; once a round lands with none, Approve is. Stop replaces Send while Claude works.
   const sb=$('send'),ap=$('approve'),working=p==='send'||makingEdit();
   const undoAp=isCur()&&!S.raw&&lastEv&&lastEv.type==='approve';   // an approve can always be taken back
-  sb.classList.toggle('stop',working);sb.querySelector('span').textContent=undoAp?(makingEdit()?'Stop and undo approve':'Undo approve'):working?(S.raw?'Making the cut':'Stop'):mine?`Submit feedback to Claude (${mine})`:'Submit feedback to Claude';
+  sb.classList.toggle('stop',working);sb.querySelector('span').textContent=undoAp?(makingEdit()?'Stop and undo approve':'Undo approve'):working?(S.raw?(S.rawvideo?'Making the cut':'Making your video'):'Stop'):mine?`Submit feedback to Claude (${mine})`:'Submit feedback to Claude';
   sb.className=S.raw?'primary':(mine&&live&&!working?'primary':'')+(working?' stop':'');   // while Claude works nothing is primary: Stop stays quiet
   sb.disabled=undoAp?false:working?!isCur()||!!S.raw:(!live||!mine);
   sb.title=undoAp?'Go back: this draft opens for notes again.':working?(S.raw?'the first cut is on its way':makingEdit()?'Stop making the edit. The cut opens again.':'Stop Claude working on this draft. Your notes open again.'):'';
@@ -1876,7 +1876,7 @@ function workHtml(){
   if(S.raw&&S.cut_steps)return cutHtml(S.cut_steps);
   if(p!=='send'&&(!live||S.stage==='cut'))return '';   // the cut is ready: what Claude does next is the edit's prep, not this round
   const ed=editsSent()?S.events[S.events.length-1]:null,nch=ed?plural(ed.n,'transcript change'):'';
-  const head=S.raw?'Making the cut. Your clip plays meanwhile. Notes you leave now go on the cut.':ed?(act.length?`Claude is applying your changes (${nch}). The next draft opens here.`:picked&&alive(S)?`Claude has your ${nch} and is starting ${nextDn()}.`:S.listening||S.busy?`${nch} saved. Waiting for Claude to pick them up.`:`${nch} saved. Submit opens a new Claude to apply them.`):p==='send'?(act.length?`Making ${nextDn()}.`:picked&&alive(S)?`Claude has your notes and is starting ${nextDn()}.`:newClaude(S)||(!alive(S)?'Notes sent, but Claude is not listening. Press Copy for Claude at the top and paste it into Claude Code.':'Notes sent. Waiting for Claude to pick them up.'+(S.listening||!S.busy?'':' Claude is finishing something and takes them next.'))):'Still coming in this draft:';
+  const head=S.raw?(S.rawvideo?'Making the cut. Your clip plays meanwhile. Notes you leave now go on the cut.':'Making your video. It opens here when it is ready. Notes you leave now go on the first draft.'):ed?(act.length?`Claude is applying your changes (${nch}). The next draft opens here.`:picked&&alive(S)?`Claude has your ${nch} and is starting ${nextDn()}.`:S.listening||S.busy?`${nch} saved. Waiting for Claude to pick them up.`:`${nch} saved. Submit opens a new Claude to apply them.`):p==='send'?(act.length?`Making ${nextDn()}.`:picked&&alive(S)?`Claude has your notes and is starting ${nextDn()}.`:newClaude(S)||(!alive(S)?'Notes sent, but Claude is not listening. Press Copy for Claude at the top and paste it into Claude Code.':'Notes sent. Waiting for Claude to pick them up.'+(S.listening||!S.busy?'':' Claude is finishing something and takes them next.'))):'Still coming in this draft:';
   if(p!=='send'&&!ed&&!S.raw&&!act.some(x=>x.step||x.pct!=null))   // the draft is out: a plain line from Claude is a remark, not work still coming
     return `<div class="claude"><div><b>Claude</b>${act.map(x=>`<p>${esc(x.text)}</p>`).join('')}</div></div>`;
   const li=act.map(x=>x.done?`<li><span class="ic">${TICK}</span>${esc(x.text)}</li>`

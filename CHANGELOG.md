@@ -2,6 +2,23 @@
 
 What changed for every user, newest first.
 
+## studio 0.23.1 (this fork, 2026-12-11)
+
+Found by making a whole video in the app from one sentence and watching it through.
+
+- **The editor is readable in the light theme.** The box where you approve the script, and the editor's top bar
+  while a video is being made, had light text on a light ground. The editor now has a full set of light colours.
+- **Scenes of one video match each other.** Every scene is built on its own, so one chart came out drawn six ways
+  (one of them in 3D). The script now carries a `thread`: the one thing the video follows and how it is drawn. Every
+  scene's brief gets it, with what the scene before and the scene after show.
+- **A video made from a prompt is named by its script's title**, not by the first words of the prompt cut off
+  mid-word, and its exported file no longer ends in "- My style". Its card says "Animated" or "Long video", not
+  "Full edit".
+- **The editor's words fit a video with no footage**: "Making your video", not "Making the cut. Your clip plays
+  meanwhile", and in the app notes go "to Claude", not "to your Terminal Claude".
+- Claude's status in the editor's top bar no longer runs over the video's name or cuts off its own button.
+- A skill that two projects in the craft library both carry is named once in a brief, not twice.
+
 ## studio 0.23.0 (this fork, 2026-12-11)
 
 - **The craft library is used, not only stored.** Every scene's brief now names the two or three skills in the

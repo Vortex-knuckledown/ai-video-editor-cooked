@@ -1,6 +1,19 @@
 /* studio theme for the editor page (review.html): the same cutting room as the home page (home.css).
    Colours and the buttons to press only: the editor's layout and tools are untouched. */
-:root, :root[data-theme=dark] {
+/* light is the default and the picked light; dark is the computer's setting until the user picks (html[data-theme]), and the picked dark.
+   Every token is set in both: a theme that sets only some leaves the other theme's ink on its own ground. */
+:root, :root[data-theme=light] {
+  --accent: #D43D12; --accent-hi: #BF350E; --accent-lo: #D43D12; --accent-ink: #FFFFFF; --accent-soft: rgba(212, 61, 18, .08); --accent-line: rgba(212, 61, 18, .55);
+  --page: #F3F1EA; --panel: #FBFAF5; --raise: #FFFFFF; --rail: #F3F1EA; --railon: #E4E0D5; --tile: #0E0E0C; --tileink: #FFFFFF;
+  --line: #DDD9CE; --line2: #C5C0B3; --chip: rgba(23, 22, 19, .05); --track: rgba(23, 22, 19, .10); --hover: rgba(23, 22, 19, .06);
+  --ink: #171613; --ink-hover: #000000; --onink: #FBFAF5; --strong: #171613; --ink2: rgba(23, 22, 19, .84); --body: rgba(23, 22, 19, .72);
+  --muted: rgba(23, 22, 19, .58); --quiet: rgba(23, 22, 19, .42);
+  --film: #000000; --range: rgba(212, 61, 18, .22); --dim: rgba(23, 22, 19, .38);
+  --sh: none; --pop: 0 18px 50px rgba(23, 22, 19, .18); --ok: #1F8A3B; --ok-text: #17702F; --onok: #FFFFFF; --okbg: rgba(31, 138, 59, .09);
+  --pill: #FFFFFF; --pilltx: #171613; --pillline: #DDD9CE;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) {
   --accent: #FF5A1F; --accent-hi: #FF8250; --accent-lo: #FF5A1F; --accent-ink: #1A0B04; --accent-soft: rgba(255, 90, 31, .12); --accent-line: rgba(255, 90, 31, .58);
   --page: #0E0E0C; --panel: #0E0E0C; --raise: #1C1C19; --rail: #0E0E0C; --railon: rgba(255, 248, 232, .08); --tile: #000000; --tileink: #FFFFFF;
   --line: rgba(255, 248, 232, .09); --line2: rgba(255, 248, 232, .18); --chip: rgba(255, 248, 232, .055); --track: rgba(255, 248, 232, .11); --hover: rgba(255, 248, 232, .08);
@@ -10,11 +23,17 @@
   --sh: none; --pop: 0 18px 50px rgba(0, 0, 0, .5); --ok: #7CCF8E; --ok-text: #7CCF8E; --onok: #06200E; --okbg: rgba(124, 207, 142, .10);
   --pill: #1C1C19; --pilltx: #F3F1EA; --pillline: rgba(255, 248, 232, .14);
   color-scheme: dark;
-}
-:root[data-theme=light] {
-  --accent: #D43D12; --accent-hi: #BF350E; --accent-lo: #D43D12; --accent-ink: #FFFFFF; --accent-soft: rgba(212, 61, 18, .08); --accent-line: rgba(212, 61, 18, .55);
-  --page: #F3F1EA; --panel: #FBFAF5; --rail: #F3F1EA; --railon: #E4E0D5; --line: #DDD9CE; --line2: #C5C0B3;
-  --range: rgba(212, 61, 18, .22); color-scheme: light;
+} }
+:root[data-theme=dark] {
+  --accent: #FF5A1F; --accent-hi: #FF8250; --accent-lo: #FF5A1F; --accent-ink: #1A0B04; --accent-soft: rgba(255, 90, 31, .12); --accent-line: rgba(255, 90, 31, .58);
+  --page: #0E0E0C; --panel: #0E0E0C; --raise: #1C1C19; --rail: #0E0E0C; --railon: rgba(255, 248, 232, .08); --tile: #000000; --tileink: #FFFFFF;
+  --line: rgba(255, 248, 232, .09); --line2: rgba(255, 248, 232, .18); --chip: rgba(255, 248, 232, .055); --track: rgba(255, 248, 232, .11); --hover: rgba(255, 248, 232, .08);
+  --ink: #F3F1EA; --ink-hover: #FFFFFF; --onink: #0E0E0C; --strong: #F3F1EA; --ink2: rgba(243, 241, 234, .84); --body: rgba(243, 241, 234, .74);
+  --muted: rgba(243, 241, 234, .58); --quiet: rgba(243, 241, 234, .40);
+  --film: #000000; --range: rgba(255, 90, 31, .30); --dim: rgba(0, 0, 0, .5);
+  --sh: none; --pop: 0 18px 50px rgba(0, 0, 0, .5); --ok: #7CCF8E; --ok-text: #7CCF8E; --onok: #06200E; --okbg: rgba(124, 207, 142, .10);
+  --pill: #1C1C19; --pilltx: #F3F1EA; --pillline: rgba(255, 248, 232, .14);
+  color-scheme: dark;
 }
 body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif; letter-spacing: -.003em; }
 ::selection { background: var(--accent); color: var(--accent-ink); }
@@ -66,3 +85,7 @@ body.fw-app input, body.fw-app textarea, body.fw-app [contenteditable] { -webkit
 body.fw-app .rail { padding-top: 38px; }
 @media (max-height: 880px) { .ritem, .rnew { font-size: 10.5px; gap: 2px; } .ritem i, .rnew i { height: 28px; } .rail { gap: 3px; } }
 @media (max-height: 760px) { .ritem, .rnew { font-size: 0; gap: 0; } .ritem i, .rnew i { height: 30px; } }
+
+/* the top bar: Claude's status shrinks before it runs over the video's name */
+#statusbox { overflow: hidden; } #statusbox > #clc { flex: 0 1 auto; min-width: 0; }
+#statusbox > #clc .clw { min-width: 0; flex: 0 1 auto; } #statusbox > #clc .clw > * { overflow: hidden; text-overflow: ellipsis; }

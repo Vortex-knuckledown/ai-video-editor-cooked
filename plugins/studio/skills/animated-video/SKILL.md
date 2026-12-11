@@ -87,11 +87,15 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
 
 ```json
 {"title": "How a black hole forms", "mood": "linear", "look": "board",
+ "thread": "one star in the centre of every frame, drawn as a flat warm disc with a thin ring; space is flat black, no 3D",
  "captions": {},
  "scenes": [{"id": "hook", "say": "What happens when a star runs out of fuel?",
              "text": "When a star runs out of fuel", "visual": "a bright star flickering, its glow shrinking inward"}]}
 ```
 
+- `thread` is what stays the same in every scene: the one object the video follows (a chart with its axes and scale,
+  a character, a map) and how it is drawn (flat or 3D, line weight, which colour means what). Every scene is built
+  alone by an agent that sees no other scene, so write it exactly; without it six scenes draw one chart six ways.
 - About one scene per 4-6 s of the asked length. Each `say` is one sentence of at most 16 words (a voice reads about
   2.6 words a second); longer: split it into two scenes. The first scene hooks in its first second with a question
   or a surprising claim; the last lands the one idea the viewer keeps.

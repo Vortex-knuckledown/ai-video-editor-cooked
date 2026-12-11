@@ -1095,6 +1095,22 @@ def motion_note(run, edit, key, dur):
             "then check and measure again. Do not hand the scene back while it prints `FIX`.\n")
 
 
+def shown(sc, scenes, rows, k):
+    """What a scene shows, as its brief says it: its own picture, what stays the same in every scene of the video
+    (scenes.json "thread"), and what the scenes on either side show. Each scene is built alone, by an agent that sees
+    no other scene: without this, six scenes draw the same chart six ways."""
+    vis = lambda j: str((scenes.get(rows[j]["id"]) or {}).get("visual") or "").strip() if 0 <= j < len(rows) else ""
+    out = vis(k)
+    if str(sc.get("thread") or "").strip():
+        out += ("\n- What stays the same in every scene of this video (every scene is built separately, so match this exactly: "
+                "the same object drawn the same way, the same colours, the same scale): " + " ".join(str(sc["thread"]).split())[:900])
+    if vis(k - 1):
+        out += "\n- The scene before this one shows: " + vis(k - 1)[:300] + ". Open where it ends."
+    if vis(k + 1):
+        out += "\n- The scene after this one shows: " + vis(k + 1)[:300] + ". End where it can begin."
+    return out
+
+
 def craft_ext_note(text="", engine="html"):
     """For a brief when the wider craft library is on this computer (craftx.py setup): the skills that fit this scene by
     name, then where the whole list is. Nothing when it is not there."""
@@ -1532,7 +1548,7 @@ def cmd_briefs(edit):
             import rscene
             if abs(old.get("dur", 0) - beat["dur"]) > 0.01 or (jload(d / "gates.json", {}) or {}).get("engine") != eng:
                 (d / "gates.json").unlink(missing_ok=True)
-            rscene.new(d, beat, look, {"title": sc.get("title") or "", "prompt": b.get("prompt") or "", "visual": s.get("visual", ""),
+            rscene.new(d, beat, look, {"title": sc.get("title") or "", "prompt": b.get("prompt") or "", "visual": shown(sc, scenes, rows, k),
                                        "before": beat["before"], "after": beat["after"], "n": k + 1, "total": len(rows),
                                        "run": root / "lib" / "ai_editor" / "run.py", "edit": edit, "rounds": motion.ROUNDS,
                                        "craft": craft_ext_note(f"{s.get('visual', '')} {sc.get('title') or ''}", eng)}, engine=eng)
@@ -1560,7 +1576,7 @@ def cmd_briefs(edit):
                                       hud=hud_note(sc, s, scenes[rows[k - 1]["id"]] if k else {})).replace("{", "{{").replace("}", "}}")
         (d / "brief.md").write_text(three.join(BRIEF.split("\n{start}Build:", 1)[:1] + ["\n{start}Build:" + BRIEF.split("\n{start}Build:", 1)[1]]).format(
             id=r["id"], card=root / "skills" / "motion" / "references" / "clip-brief-card.md", dir=d, w=w, h=h, dur=beat["dur"],
-            title=sc.get("title") or "", prompt=b.get("prompt") or "", look=json.dumps(look), visual=s.get("visual", ""),
+            title=sc.get("title") or "", prompt=b.get("prompt") or "", look=json.dumps(look), visual=shown(sc, scenes, rows, k),
             say=beat["line"], before=beat["before"], after=beat["after"], words=json.dumps(beat["words"]),
             n=k + 1, total=len(rows), first=" The first scene: it hooks in the first second." if k == 0 else "",
             last=" The last scene: it lands the idea and holds its final state." if k + 1 == len(rows) else "",
@@ -1790,8 +1806,27 @@ def film_of(edit, parts, w, h, dissolve=FILM_DISSOLVE_S, name="film.mp4"):
     return out
 
 
+def name_video(edit):
+    """The video takes its script's title. Until the script exists it is named by the first words of the prompt, cut
+    off mid-word ("...: an anima"); a name the user typed themself is left alone."""
+    try:
+        title = " ".join(str((jload(edit / "scenes.json", {}) or {}).get("title") or "").split())[:80]
+        rj = edit / "review.json"
+        cur = str((jload(rj, {}) or {}).get("name") or "")
+        prompt = " ".join(str(brief_of(edit).get("prompt") or "").split())
+        if not title or not rj.exists() or cur == title or (cur and not prompt.lower().startswith(cur.lower().rstrip(". "))):
+            return
+        use_editor()
+        import review
+        review.update(rj, lambda d: d.update(name=title))
+        print(f"named: {title}")
+    except Exception as e:       # a name is never worth a failed build
+        print(f"(the video keeps its name: {e})")
+
+
 def cmd_build(edit):
     edit = Path(edit).resolve()
+    name_video(edit)
     use_editor()
     import scene
     tm, words, sc, b = jload(edit / "timing.json"), jload(edit / "words.json") or [], jload(edit / "scenes.json"), brief_of(edit)

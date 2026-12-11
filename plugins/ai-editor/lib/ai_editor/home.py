@@ -2595,6 +2595,7 @@ def make_handler(token):
                     v["exported"] = max((f.stat().st_mtime for f in (Path(v["dir"]) / "exports").glob("*.mp4")), default=None)   # review.py Export
                     v["clips"] = stream_clips(v["dir"])   # studio: a Clip a stream video's finished clips, for Export all
                     v["long"] = (Path(v["dir"]) / "render.mp4").is_file() and (Path(v["dir"]) / "shots.json").is_file()   # studio: a finished Long video, for Make Shorts
+                    v["made"] = ("Long video" if (Path(v["dir"]) / "shots.json").is_file() else "Animated" if (Path(v["dir"]) / "scenes.json").is_file() else "")   # studio: a video made from a prompt is not an "edit" of footage
                     v["rendered"] = any((Path(v["dir"]) / n).is_file() for n in ("render.mp4", "final.mp4"))   # studio: has a finished file, for the thumbnail and title test
                 for v, m in zip(vids, ms):
                     a = (raw.get(v["dir"]) or {}).get("args", {}).get("aspect")

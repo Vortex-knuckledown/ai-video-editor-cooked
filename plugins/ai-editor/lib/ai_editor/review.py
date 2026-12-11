@@ -5265,7 +5265,7 @@ def download_name(folder, d=None):
     A slash in a name becomes a dash ("50/50" saves as "50-50"); other characters a file name cannot hold go."""
     d = d or load(folder / "review.json")
     base = d.get("name") or folder.name
-    if d.get("stage") == "edit":
+    if d.get("stage") == "edit" and not (folder / "scenes.json").exists():   # fork: a video made from a prompt copies no style
         base += " - " + style_label(folder)
     return (re.sub(r'[\\:*?"<>|\x00-\x1f]', "", base.replace("/", "-")).strip() or "video") + ".mp4"
 

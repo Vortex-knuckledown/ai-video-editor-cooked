@@ -246,9 +246,9 @@ def pick(text, engine="html", n=3, rows=None):
     else:
         scored = sorted(scored, key=lambda x: -x[0])
     for s, r, hit in scored:
-        if r["repo"] in seen:
+        if r["repo"] in seen or "name:" + r["name"] in seen:      # one per project, and a skill two projects both carry is named once
             continue
-        seen.add(r["repo"])
+        seen.update((r["repo"], "name:" + r["name"]))
         out.append({**r, "score": round(s, 1), "why": hit[:6]})
         if len(out) >= n:
             break
@@ -320,6 +320,8 @@ def main(argv):
         assert [g["name"] for g in got] == ["bar-race"], got       # one per project, never another engine's recipe
         got = pick("a bar chart of rankings", "remotion", rows=rows)
         assert got[0]["name"] == "remotion-type" and got[1]["name"] == "bar-race" and all("blender" not in g["name"] for g in got), got
+        twice = rows[:1] + [{**rows[0], "repo": "z/copy", "stars": 10}]
+        assert len(pick("a bar chart of rankings", "html", rows=twice)) == 1, "a copied skill is named once"
         assert pick("", "html", rows=rows) == [] and toks("3D charts animated") == ["3d", "chart", "animat"]
         print("craftx demo ok")
         return 0
