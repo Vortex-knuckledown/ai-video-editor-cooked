@@ -341,31 +341,44 @@ def studio_revive(force=False, launch=None, live=None):
 
 
 _ACCESS = {"state": "wait", "root": ""}   # studio: can the videos folder be read yet
+_STUCK = {}   # studio: /state and /library requests in flight, id -> when each began
 
 
-def studio_access(again=False, listdir=os.listdir):
+def studio_access(again=False, listdir=os.listdir, now=time.time):
     """studio: on a Mac the first read of a folder in Desktop, Documents or Downloads stops until the user answers
     macOS's own access question, and every request that lists videos stops with it, so the page stayed blank. One
-    listing is tried in a thread of its own and this says how it went, at once: wait (no answer yet), ok, or denied."""
+    listing is tried in a thread of its own and this says how it went, at once: wait (no answer yet), ok, or denied.
+    A refusal comes back at once; an error that took seconds is macOS giving up on an unanswered question, so that
+    is still wait and the listing is tried again. A video-list request stuck for 4 seconds is wait too, whatever
+    the listing said."""
     root = read()["root"]
     if again or root != _ACCESS["root"]:
-        st = {"state": "wait", "root": root}
         _ACCESS.clear()
-        _ACCESS.update(st)
+        gen = object()   # a newer check retires this one
+        _ACCESS.update({"state": "wait", "root": root, "err": "", "gen": gen})
 
         def work():
-            try:
-                listdir(root)
-                out = "ok"
-            except PermissionError:
-                out = "denied"
-            except OSError:   # no such folder yet: nothing to wait for
-                out = "ok"
-            if _ACCESS.get("root") == root:
+            while _ACCESS.get("gen") is gen:
+                t0 = now()
+                try:
+                    listdir(root)
+                    out = "ok"
+                except (FileNotFoundError, NotADirectoryError):   # no such folder yet: nothing to wait for
+                    out = "ok"
+                except OSError as e:
+                    _ACCESS["err"] = f"{type(e).__name__} {e.errno} after {now() - t0:.1f}s"
+                    out = "denied" if now() - t0 < 2 else "wait"
+                if _ACCESS.get("gen") is not gen:
+                    return
                 _ACCESS["state"] = out
+                if out != "wait":
+                    return
+                time.sleep(1)
         threading.Thread(target=work, daemon=True).start()
     home_dir = str(Path.home())
-    return {"state": _ACCESS["state"], "folder": ("~" + root[len(home_dir):]) if root.startswith(home_dir) else root}
+    stuck = any(now() - t > 4 for t in list(_STUCK.values()))
+    return {"state": "wait" if stuck and _ACCESS["state"] == "ok" else _ACCESS["state"], "err": _ACCESS.get("err", ""),
+            "folder": ("~" + root[len(home_dir):]) if root.startswith(home_dir) else root}
 
 
 def studio_resources(do=None, ids=None):
@@ -2587,6 +2600,10 @@ def make_handler(token):
             got = c[self.cookie_name()].value if self.cookie_name() in c else ""
             return any(hmac.compare_digest(v.encode(), token.encode()) for v in (q, got) if v)
 
+        def finish(self):   # studio: a request that ended, however it ended, is no longer stuck
+            _STUCK.pop(id(self), None)
+            super().finish()
+
         def send(self, code, body, ctype="application/json", cookie=False, cache="no-store"):
             if isinstance(body, (dict, list)):
                 body = json.dumps(body).encode()
@@ -2620,6 +2637,8 @@ def make_handler(token):
                     return self.send(200, {"accounts": [], "nokey": True})
                 except post.Refused as e:
                     return self.send(200, {"accounts": [], "msg": str(e)})
+            if path in ("/state", "/library"):   # studio: so the access check can see one that is stuck
+                _STUCK[id(self)] = time.time()
             if path == "/state":
                 studio_revive()   # fork: a build whose Claude is gone is picked up again (checked once a minute)
                 d = read()
@@ -5269,23 +5288,35 @@ def demo():
     finally:
         globals()["trash"] = real_trash
     # studio: the folder-access check answers at once while a listing is stuck, then says how it went
+    def settle(want):
+        for _ in range(150):
+            if _ACCESS["state"] == want:
+                return True
+            time.sleep(0.02)
+        return False
     gate = threading.Event()
     assert studio_access(again=True, listdir=lambda p: gate.wait(5))["state"] == "wait" and get("/studio/access")["state"] == "wait"
     gate.set()
-    for _ in range(100):
-        if get("/studio/access")["state"] == "ok":
-            break
-        time.sleep(0.02)
-    assert get("/studio/access")["state"] == "ok"
+    assert settle("ok") and get("/studio/access")["state"] == "ok"
 
     def no(p):
         raise PermissionError(1, "Operation not permitted")
     studio_access(again=True, listdir=no)
-    for _ in range(100):
-        if _ACCESS["state"] == "denied":
-            break
-        time.sleep(0.02)
-    assert _ACCESS["state"] == "denied" and get("/studio/access?again=1")["state"] in ("wait", "ok")
+    assert settle("denied"), _ACCESS   # refused at once
+    clock = [0.0]
+
+    def slow(p):   # macOS gave up on an unanswered question: the error took a minute, so it is still a wait
+        clock[0] += 60
+        raise PermissionError(1, "Operation not permitted")
+    assert studio_access(again=True, listdir=slow, now=lambda: clock[0])["state"] == "wait"
+    time.sleep(0.1)
+    assert _ACCESS["state"] == "wait" and "after 60" in _ACCESS["err"], _ACCESS
+    studio_access(again=True, listdir=lambda p: [])
+    assert settle("ok")
+    _STUCK["x"] = time.time() - 10   # a video list that has not come back for ten seconds
+    assert get("/studio/access")["state"] == "wait"
+    _STUCK.clear()
+    assert get("/studio/access")["state"] == "ok" and not _STUCK, _STUCK   # and the requests above all left the list
     # no stock photos: the old /demo/ path serves nothing; the plain tile is a real PNG
     assert plain_tile().read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     for bad, code in (("/demo/person-1.jpg?t=" + tok, 404), ("/demo/person-1.jpg", 403)):
