@@ -146,7 +146,8 @@ function scriptHtml(d){if(!d||!(d.scenes||[]).length)return '';
   <ol>${d.scenes.map(x=>`<li><div class="aq-bt"><span>${x.n} · ${esc(BEAT[x.beat]||'Scene')}</span><span>${esc(x.world||'')}</span></div>
    <div class="aq-say">${esc(x.say)}</div>
    ${x.visual?`<div class="aq-see"><b>On screen</b> ${esc(clip(x.visual,220))}</div>`:''}
-   ${x.sounds.length?`<div class="aq-see"><b>Sounds</b> ${esc(x.sounds.join(', '))}</div>`:''}</li>`).join('')}</ol>
+   ${x.sounds.length?`<div class="aq-see"><b>Sounds</b> ${esc(x.sounds.join(', '))}</div>`:''}
+   ${(x.from||[]).length?`<div class="aq-see"><b>Source</b> ${esc(x.from.map(n=>(d.sources.find(s=>s.n===n)||{}).name||('['+n+']')).map(t=>t.split(',')[0]).join('; '))}</div>`:''}</li>`).join('')}</ol>
   ${d.sources.length?`<div class="aq-src"><b>Researched from</b>${d.sources.map(x=>`${x.n}. ${esc(x.name)}`).join('<br>')}</div>`:''}</div>`}
 async function loadScript(){if(!document.querySelector('aside'))return;
   try{const r=await fetch('/studio/script');if(!r.ok)return;const d=await r.json();if(JSON.stringify(d)!==JSON.stringify(SC)){SC=d;if(A){const y=el.querySelector('.aq-card')?.scrollTop||0;draw();const c=el.querySelector('.aq-card');if(c)c.scrollTop=y}}}catch(e){}}

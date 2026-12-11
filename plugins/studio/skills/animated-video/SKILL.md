@@ -113,6 +113,8 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
 - **A script is told, not noted.** Every scene has a `beat` (hook, setup, build, turn, payoff, close): the hook speaks
   to the viewer, the turn overturns their first idea, the close answers the hook. Whole spoken sentences that lead
   into each other, never fragments ("Somewhere close: rocks.") and never a First, Second, Third list.
+- **A script says what the research found**: a person, a year, a place, a measured number, one for every 8 seconds
+  (at least 4), each given its meaning; at least half the scenes carry `"from": [n]`, their research.md source.
 - **Every script is shaped and then marked by a critic**, by `${CLAUDE_SKILL_DIR}/../long-video/references/story.md`, step 3: a hook that
   talks to the viewer, an intro that says why it matters and what they will know by the end, a story in 3 to 5 parts
   each holding something real from the research (a name, a date, a number, a moment), and an ending that returns to

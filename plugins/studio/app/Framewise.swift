@@ -249,10 +249,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             }
             // the downloads (voices, 3D kit, craft library): Ready once a past run fetched them all, else they come next
             let home = (self.env["AI_EDITOR_HOME"].flatMap { $0.isEmpty ? nil : $0 }) ?? (NSHomeDirectory() + "/.ai-video-editor")
-            if let d = FileManager.default.contents(atPath: home + "/resources.json"),
-               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-               (o["todo"] as? [Any])?.isEmpty == true, (o["failed"] as? [String: Any])?.isEmpty == true, o["busy"] is NSNull,
-               FileManager.default.fileExists(atPath: home + "/craft-ext/INDEX.md") { st["studio"] = "ok" }
+            // asked of the folders themselves (resources.py status), not of a record a past run left: that record said a
+            // voice had failed when it was on disk, and this row then read "Downloads next" on every start
+            let (_, rs) = sh(["-c", "\"$0\" \"$1\" status", self.python, resource("plugins/studio/skills/animated-video/scripts/resources.py")], env: self.env)
+            if let o = try? JSONSerialization.jsonObject(with: Data(rs.utf8)) as? [String: Any] {
+                if o["ready"] as? Bool == true, FileManager.default.fileExists(atPath: home + "/craft-ext/INDEX.md") { st["studio"] = "ok" }
+                else if o["busy"] as? Bool == true { st["studio"] = "Downloading" }
+            }
             DispatchQueue.main.async { self.show(st) }
         }
     }
@@ -345,7 +348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func start() {
-        js("sub('Opening your editor…');buttons('');note('')")
+        js("sub('Opening your editor…');buttons('');note('If macOS asks to let Framewise use your Desktop folder, press Allow: your video library is kept there. It asks again after an update.')")
         DispatchQueue.global().async {
             if !self.claudeSignedIn() {
                 DispatchQueue.main.async {

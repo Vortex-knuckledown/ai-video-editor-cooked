@@ -189,7 +189,8 @@ def setup(ids=None, wait_base=2400):
         print(f"fetching {p['name']} ...", flush=True)
         try:
             r = subprocess.run(command(pid), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)
-            ok, tail = bool(p["ready"]()), ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or [""]
+            tail = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or [""]
+            ok = bool(p["ready"]()) or (time.sleep(3) or bool(p["ready"]()))
         except (OSError, subprocess.TimeoutExpired) as e:
             ok, tail = False, [type(e).__name__]
         if ok:
@@ -198,6 +199,11 @@ def setup(ids=None, wait_base=2400):
             st["failed"][pid] = ("It did not download: " + tail[0])[:200]
         save(st)
         print(f"{p['name']}: {'ready' if ok else st['failed'][pid]}", flush=True)
+    # the record says only what is still missing: a pack that is there (it finished a moment after its own check, or a
+    # later run fetched it) is not "to do" and not "failed". Measured: Kokoro was on disk and recorded as failed with
+    # the message "kokoro ready", so the app's first screen said "Downloads next" for good.
+    st["todo"] = [i for i in st["todo"] if not BY[i]["ready"]()]
+    st["failed"] = {i: m for i, m in st["failed"].items() if not BY[i]["ready"]()}
     st["busy"], st["pid"] = None, None
     save(st)
     sources()

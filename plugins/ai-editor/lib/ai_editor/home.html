@@ -1548,7 +1548,7 @@ function setKind(k){
   const keep={prompt:nv.prompt,like:nv.like,stream:nv.stream,long:nv.long,ugc:nv.ugc}[k];nv.prompt=nv.like=nv.stream=nv.long=nv.ugc=null;
   if(k==='ugc')nv.ugc=keep||{product:'',about:'',audience:'',link:'',clips:'',media:'',versions:3,caption:true,music:false/* fork: no background music unless asked for */,cta:'',msg:''};
   if(k==='long')nv.long=keep||{quality:'1080',text:'',minutes:3,shape:'16:9',youtube:true,photos:true,caption:true,music:false/* fork: no background music unless asked for */,own:'',ai:false,voiceover:'',msg:''};
-  if(k==='prompt')nv.prompt=keep||{text:'',refs:'',length:30,voice:true,caption:true,music:false/* fork: no background music unless asked for */,msg:''};
+  if(k==='prompt')nv.prompt=keep||{text:'',refs:'',length:60/* fork: 30 s holds 80 words, too few for a story */,voice:true,caption:true,music:false/* fork: no background music unless asked for */,msg:''};
   if(k==='like')nv.like=keep||{link:'',topic:'',shape:'auto',match:true,voice:true,caption:true,music:false/* fork: no background music unless asked for */,msg:''};
   if(k==='stream')nv.stream=keep||{links:'',latest:1,count:3,length:'short',layout:'auto',captions:true,titles:true,style:'',msg:''};
   if(k!=='clips')nv.reel=null;

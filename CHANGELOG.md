@@ -2,6 +2,16 @@
 
 What changed for every user, newest first.
 
+## studio 0.24.4 (this fork, 2026-12-11)
+
+- **The first screen no longer says "Downloads next" when everything is downloaded.** It read a record a past run
+  left, which listed a voice as failed although it was on disk. It now asks the folders themselves.
+- **The first screen says what the macOS Desktop question is for**: your video library is kept there. macOS asks
+  again after each update.
+- **A script says what the research found.** One specific thing for every 8 seconds (a person, a year, a place, a
+  measured number), at least 4, and at least half the scenes name their source, shown on the script card.
+- **"Create from a prompt" starts at 60 seconds**, not 30: 30 seconds holds about 80 words.
+
 ## studio 0.24.3 (this fork, 2026-12-11)
 
 - **An approved script stays approved.** The critic marks a script once; its lines are remembered, so nothing after

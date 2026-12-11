@@ -273,6 +273,27 @@ def script_shape(scenes):
     return errs
 
 
+def script_facts(scenes, brief, rs):
+    """A researched script SAYS what the research found. [] when it does. Measured on a video the user called "no research,
+    just a dumb AI video": six sources were read and the script held one number and no name, date or place.
+    Counted: numbers over 3 and proper names (a capital inside a sentence). One for every 8 seconds, at least 4, and at
+    least half the scenes name the source their fact came from ("from": [n], the [n] of research.md)."""
+    rows = [x for x in scenes if isinstance(x, dict)]
+    said = " ".join(str(x.get("say") or "") for x in rows)
+    nums = {n for n in rs.numbers(said) if n > 3}
+    names = set(re.findall(r"(?<![.?!:]\s)(?<!^)\b[A-Z][a-z]{2,}\b", said)) - {"I", "It", "So", "But", "And", "The"}
+    need = max(4, round(float(brief.get("length") or 30) / 8))
+    errs = []
+    if len(nums) + len(names) < need:
+        errs.append(f"the script says {len(nums) + len(names)} specific things (numbers {sorted(nums)}, names {sorted(names)}); a researched script of "
+                    f"this length says at least {need}: the person, the year, the place, the measured number from research.md's Facts, each "
+                    "one given its meaning. A script that could be written without looking anything up is refused")
+    cited = [x for x in rows if isinstance(x.get("from"), list) and x["from"]]
+    if len(cited) * 2 < len(rows):
+        errs.append("at least half the scenes carry \"from\": [n], the number of the research.md source their fact came from")
+    return errs
+
+
 def check_scenes(edit):
     """Errors in scenes.json, [] when it is fine."""
     sc = jload(Path(edit) / "scenes.json")
@@ -312,6 +333,7 @@ def check_scenes(edit):
         if b.get("style") == "2d" and sc.get("style3d"):
             errs.append("the user picked flat 2D on the form: no \"style3d\" and no worlds")
         errs += script_shape(sc["scenes"]) if b["voice"] else []
+        errs += script_facts(sc["scenes"], b, rs) if b["voice"] else []
         # The critic passes a script once: its lines are remembered (critique.ok), so saving scenes.json again without
         # changing a spoken line, or anything after the user's approval, never sends it back to the critic. Measured: an
         # approved script was marked again, rewritten four times and the user was asked to approve it twice.

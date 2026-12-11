@@ -2302,7 +2302,8 @@ def studio_script(folder):
             "style": "3D" if sc.get("style3d") else "Flat 2D", "voice": bool(brief.get("voice", True)), "angle": angle, "sources": sources,
             "scenes": [{"n": i + 1, "beat": str(x.get("beat") or ""), "say": str(x.get("say") or x.get("text") or ""),
                         "visual": str(x.get("visual") or ""), "world": worlds.get(str(x.get("world")), "") and str(x.get("world")),
-                        "sounds": [str(y.get("what")) for y in x.get("sounds") or [] if isinstance(y, dict) and y.get("what")]}
+                        "sounds": [str(y.get("what")) for y in x.get("sounds") or [] if isinstance(y, dict) and y.get("what")],
+                        "from": [n for n in x.get("from") or [] if isinstance(n, int)]}
                        for i, x in enumerate(rows)]}
 
 
