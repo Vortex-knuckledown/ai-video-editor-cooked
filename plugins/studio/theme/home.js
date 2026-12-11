@@ -665,6 +665,26 @@
       return '<button type="button" role="tab" aria-selected="' + (x[0] === kind) + '" class="' + (x[0] === kind ? 'on' : '') + '" onclick="setKind(' + J(x[0]) + ')">' + A(x[1]) + '</button>';
     }).join('') + '</div></div>';
   };
+  // Edit my clips: home.html's own clip picker and its script, attachments, b-roll and notes sections, placed in this
+  // screen (their state, uploads and drag handlers are untouched). The rail's action goes on to the style step.
+  window.studioClipsView = function (picker) {
+    var n = nv.sel.length, k = KINDS[0], up = nv.up.some(function (u) { return !u.bad; }), len = total();
+    var order = n ? '<div class="order" id="order">' + nv.sel.map(function (p, i) { var c = clipOf(p);
+      return '<div draggable="true" data-i="' + i + '"><div class="th" style="background-image:url(\'' + A(c.thumb || '') + '\')"></div><div style="min-width:0"><div class="nw-on">' + (i + 1) + '</div><div class="nw-od">' + (c.duration ? fmtT(c.duration) : A(c.name)) + '</div></div></div>'; }).join('') + '</div>' : '';
+    var join = function (v, title, desc) { return '<label class="nw-ck"><input type="radio" name="nw-join"' + (!!nv.join === v ? ' checked' : '') + ' onchange="nv.join=' + v + ';render()"><span><b>' + title + '</b><small>' + desc + '</small></span></label>'; };
+    var body = sec('Clips', picker, n ? n + ' picked' : '') +
+      sec('Format', (n >= 2 ? field('These ' + n + ' clips are', join(true, 'One video, joined in this order', 'They play back to back.' + (len ? ' About ' + fmtT(len) + ' long.' : '')) + join(false, 'Separate videos', 'Each clip becomes its own video: ' + n + ' in total.')) : '') +
+        (n > 1 ? field('Order', order, 'Drag to change the order they play.') : '') +
+        field('Shape', seg('Shape', SHAPES, aspectOf(), shapeSet), aspectOf() === '9:16' ? 'For TikTok, Reels and Shorts.' : 'For YouTube.')) +
+      '<div class="nw-old">' + scriptSec() + assetSec() + brollSec() + instrSec() + '</div>';
+    var rows = [['Format', k[1]], ['Clips', n ? String(n) + (n > 1 ? (nv.join ? ', joined' : ', separate') : '') : 'None yet'], ['Length', len ? fmtT(len) : 'Not known yet'], ['Shape', aspectOf() === '9:16' ? 'Tall 9:16' : 'Wide 16:9'], ['Script', nv.script ? 'Added' : 'None']];
+    var ok = n && !up, steps = ['Pick the clips you want, in the order they play.', 'Pick the style: a creator\'s look, or your own.', 'Claude cuts and styles it, and the video opens in the editor.'];
+    return '<div class="nw">' + studioNewHead('clips') + '<div class="nw-body"><div class="nw-form"><div class="nw-col nw-full">' + body + '</div></div>' +
+      '<aside class="nw-rail" aria-label="Summary"><div class="nw-sum"><h2>Summary</h2><dl>' + rows.map(function (r) { return '<div><dt>' + A(r[0]) + '</dt><dd>' + A(r[1]) + '</dd></div>'; }).join('') + '</dl></div>' +
+      '<p class="nw-line">' + A(n ? n + ' clip' + (n > 1 ? 's' : '') + (len ? ' · ' + fmtT(len) : '') + ' · ' + rows[3][1] : 'No clips picked yet') + '</p>' +
+      '<div class="nw-act"><button type="button" class="nw-go" id="next"' + (ok ? '' : ' disabled') + ' onclick="rgo(\'style\')">Next: pick a style</button><p class="nw-note">' + (up ? 'Wait for the clips to finish adding.' : n ? 'Step 1 of 2. Nothing starts until you pick a style.' : 'Pick at least one clip to continue.') + '</p></div>' +
+      '<div class="nw-steps"><h2>What happens next</h2><ol>' + steps.map(function (x) { return '<li>' + A(x) + '</li>'; }).join('') + '</ol></div></aside></div></div>';
+  };
   window.studioNewView = function (kind) {
     var P = nv[kind], f = FORMS[kind](P), k = KINDS.filter(function (x) { return x[0] === kind; })[0];
     var rows = [['Format', k[1]]].concat(f.rows);
