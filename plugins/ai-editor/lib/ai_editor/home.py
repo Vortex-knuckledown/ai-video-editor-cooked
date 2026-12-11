@@ -314,6 +314,10 @@ def studio_revive(force=False, launch=None, live=None):
             if ed and Path(str(ed)).is_absolute() and Path(str(ed)).parent.is_dir() and not Path(str(ed)).exists() and time.time() - max(j.get("u") or 0, j.get("reserved") or 0) > 180:
                 j.update(state="failed", finished=time.time(), error="This video was removed before it was finished.")
                 continue
+            if ed and any(o is not j and isinstance(o.get("args"), dict) and o["args"].get("edit") == ed and o["state"] == "done"
+                          and (o.get("started") or 0) > (j.get("started") or 0) for o in d["jobs"]):      # fork: a later job made this video
+                j.update(state="failed", finished=time.time(), error="Another run made this video.")
+                continue
             scr = (j.get("claude") or {}).get("screen")
             if (scr in live) if scr else bool(live):      # its session is there (or, for an older job, some session is)
                 continue
