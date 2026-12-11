@@ -145,7 +145,7 @@
   // ---- Library: a section of the app, not a window
   var lib = { d: null, tab: 'worlds', at: 0 };
   function libLoad() { lib.at = Date.now(); get('/studio/library?json=1').then(function (d) { lib.d = d; redraw(); }).catch(function () {}); }
-  window.studioLibTab = function (t) { lib.tab = t; redraw(); };
+  window.studioLibTab = function (t) { lib.tab = t; lib.q = ''; redraw(); };
   // the clip downloader: a link and a from/to time become a clip kept in the library
   var clips = { d: null, at: 0, f: { url: '', start: '', end: '' }, msg: '' };
   function clipsLoad() { clips.at = Date.now(); get('/studio/clips').then(function (d) { var was = JSON.stringify(clips.d); clips.d = d; if (was !== JSON.stringify(d)) redraw(); if (d.busy && d.busy.length) setTimeout(clipsLoad, 3000); }).catch(function () {}); }
@@ -155,40 +155,53 @@
     send('/studio/clips', clips.f).then(function (r) { if (!r.ok) { clips.msg = r.msg || 'That did not start.'; redraw(); return; } clips.f = { url: '', start: '', end: '' }; clipsLoad(); redraw(); });
   };
   window.studioClipCopy = function (p) { try { navigator.clipboard.writeText(p); } catch (e) {} };
+  // The Library page: the same heading and tabs as Skills. Worlds have pictures, so they are a grid; characters and
+  // props have none, so they are a list (name, what it is, its movements or tags), not rows of empty tiles.
+  function lbxTags(x) {
+    if (x.moves) return x.moves.slice(0, 6).map(function (m) { return m.replace(/_/g, ' '); }).join(', ') + (x.moves.length > 6 ? ' and ' + (x.moves.length - 6) + ' more' : '');
+    return String(x.text || '').split(',').map(function (s) { return s.trim(); }).filter(function (s) { return s && !/^collection:/.test(s); }).join(', ');
+  }
+  function lbxHit(x, q) { return !q || (x.name + ' ' + (x.text || '') + ' ' + (x.moves || []).join(' ')).toLowerCase().indexOf(q) >= 0; }
+  function lbxBody() {
+    var d = lib.d || { worlds: [], characters: [], props: [] }, q = (lib.q || '').trim().toLowerCase(), k = lib.tab;
+    var xs = (d[k] || []).filter(function (x) { return lbxHit(x, q); });
+    if (!xs.length) return '<p class="skp-none">' + (!lib.d ? 'Loading…' : q ? 'Nothing matches.' : 'Nothing here yet.') + '</p>';
+    if (k === 'worlds') return '<div class="lbx-grid">' + xs.map(function (x) {
+      return '<figure class="lbx-world"><span' + (x.pic ? ' style="background-image:url(\'' + esc(x.pic) + '\')"' : '') + '></span><figcaption><b>' + esc(x.name) + '</b><p>' + esc(x.text || '') + '</p></figcaption></figure>';
+    }).join('') + '</div>';
+    var head = k === 'characters' ? ['Character', 'What it is', 'Movements'] : ['Prop', 'Tags', ''];
+    return '<div class="lbx-list lbx-' + k + '"><div class="lbx-row lbx-th"><span>' + head[0] + '</span><span>' + head[1] + '</span>' + (head[2] ? '<span>' + head[2] + '</span>' : '') + '</div>' + xs.map(function (x) {
+      return '<div class="lbx-row"><b>' + esc(x.name) + '</b>' + (k === 'characters' ? '<span>' + esc(x.text || '') + '</span><span class="lbx-dim">' + esc(lbxTags(x)) + '</span>' : '<span>' + esc(lbxTags(x) || (x.textures ? 'Textures only' : '')) + '</span>') + '</div>';
+    }).join('') + '</div>';
+  }
+  window.studioLibFind = function (v) { lib.q = v; var e = document.getElementById('lbx-body'); if (e) e.innerHTML = lbxBody(); };
   function clipsView() {
     if (!clips.d || Date.now() - clips.at > 15000) clipsLoad();
     var d = clips.d || { clips: [], busy: [], last: '' }, f = clips.f;
-    var inp = function (k, ph, w) { return '<input class="input" style="height:40px;min-height:40px;padding:0 12px;font-family:inherit;' + (w ? 'width:' + w + 'px;flex:none' : 'flex:1') + '" placeholder="' + ph + '" value="' + esc(f[k]) + '" oninput="studioClipSet(\'' + k + '\', this.value)">'; };
+    var inp = function (k, label, ph, cls) { return '<label class="lbx-fld ' + cls + '"><span>' + label + '</span><input id="lbx-' + k + '" placeholder="' + ph + '" value="' + esc(f[k]) + '" autocomplete="off" spellcheck="false" oninput="studioClipSet(\'' + k + '\', this.value)" onkeydown="if(event.key===\'Enter\')studioClipGet()"></label>'; };
     var rows = d.clips.map(function (c) {
-      return '<div class="lb-card"><div class="lb-pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 5.5v13l11-6.5z"/></svg></div><b>' + esc(c.title) + '</b><p>' + esc(c.by || '') + (c.seconds ? ' · ' + Math.round(c.seconds) + ' s' : '') + ' · ' + c.mb + ' MB</p>' +
-        '<em><button class="hlink" style="font-size:12px" onclick="studioClipCopy(' + J(c.path) + ')">Copy its path</button></em></div>';
+      return '<div class="lbx-row"><b>' + esc(c.title) + '</b><span>' + esc([c.by, c.seconds ? Math.round(c.seconds) + ' s' : '', c.mb + ' MB'].filter(Boolean).join(' · ')) + '</span><button type="button" class="skp-btn" onclick="studioClipCopy(' + J(c.path) + ');toast(\'Path copied.\')">Copy path</button></div>';
     }).join('');
-    return '<div class="fw-clipform"><div class="row" style="gap:8px;align-items:center">' + inp('url', 'Paste a video link (YouTube, Vimeo, X, TikTok…)') + inp('start', 'From 1:20', 110) + inp('end', 'To 1:45', 110) +
-      '<button class="b1" onclick="studioClipGet()">Download clip</button></div>' +
-      (clips.msg || d.last ? '<div class="msg bad" style="margin-top:8px"><span>' + esc(clips.msg || d.last) + '</span></div>' : '') +
-      (d.busy.length ? '<p class="lb-note">Downloading ' + d.busy.length + ' clip' + (d.busy.length > 1 ? 's' : '') + '…</p>' : '') +
-      '<p class="lb-note">Clips are saved in your library\'s clips folder with where they came from. To use them in a Long video, put that folder in "Your own clips". Publishing other people\'s footage is your call. <button class="hlink" style="font-size:12px" onclick="send(\'/studio/clips/reveal\', {})">Show the folder</button></p></div>' +
-      '<div class="lb-grid lb-props">' + (rows || '<div class="none">' + (clips.d ? 'No clips yet.' : 'Loading…') + '</div>') + '</div>';
+    return '<section class="lbx-form"><h2>Download a clip</h2><div class="lbx-flds">' + inp('url', 'Video link', 'YouTube, Vimeo, X or TikTok', 'lbx-url') + inp('start', 'From', '1:20', 'lbx-t') + inp('end', 'To', '1:45', 'lbx-t') +
+      '<button type="button" class="skp-new" onclick="studioClipGet()">Download clip</button></div>' +
+      (clips.msg || d.last ? '<p class="lbx-err" role="alert">' + esc(clips.msg || d.last) + '</p>' : '') +
+      (d.busy.length ? '<p class="lbx-hint">Downloading ' + d.busy.length + ' clip' + (d.busy.length > 1 ? 's' : '') + '…</p>' : '') +
+      '<p class="lbx-hint">Leave From and To empty for the whole video. To use a clip in a Long video, add the clips folder under Your own clips. Publishing other people\'s footage is your call.</p></section>' +
+      '<section><h2 class="lbx-h">Your clips<span>' + d.clips.length + '</span><button type="button" class="skp-btn" onclick="send(\'/studio/clips/reveal\', {})">Show the folder</button></h2>' +
+      (rows ? '<div class="lbx-list lbx-clips">' + rows + '</div>' : '<p class="skp-none">' + (clips.d ? 'No clips yet. Paste a link above to save your first one.' : 'Loading…') + '</p>') + '</section>';
   }
   window.studioLibraryView = function () {
     if (!lib.d || Date.now() - lib.at > 15000) libLoad();
-    var d = lib.d || { worlds: [], characters: [], props: [] };
-    var TABS = [['worlds', 'Worlds', 'Places built once in detail. A script set in one of these uses it as it is.'],
-      ['characters', 'Characters', 'People and figures. Ask for any movement by name and it is fetched.'],
-      ['props', 'Props', 'Free models fetched the first time a world needs one, then kept.'],
-      ['clips', 'Clip downloader', 'Cut a moment out of any video by its link. No more hunting and trimming by hand.']];
+    var d = lib.d || {};
+    var TABS = [['worlds', 'Worlds', 'Places built once in detail. A script set in one of these uses it as it is.', 'Search worlds'],
+      ['characters', 'Characters', 'People and figures a 3D video can cast. Ask for any movement by name and it is fetched.', 'Search characters'],
+      ['props', 'Props', 'Free models, fetched the first time a world needs one and then kept.', 'Search props'],
+      ['clips', 'Clip downloader', 'Cut a moment out of any video by its link.', '']];
     var cur = TABS.filter(function (t) { return t[0] === lib.tab; })[0] || TABS[0];
-    var tabs = TABS.map(function (t) { return '<button class="' + (t[0] === cur[0] ? 'on' : '') + '" onclick="studioLibTab(\'' + t[0] + '\')">' + t[1] + (d[t[0]] ? ' <i>' + d[t[0]].length + '</i>' : '') + '</button>'; }).join('');
-    if (cur[0] === 'clips') return '<div class="pgc"><div class="ph"><h1>Library</h1><p>Everything your videos can reuse.</p></div><div class="lb-tabs">' + tabs + '</div><p class="lb-note">' + cur[2] + '</p>' + clipsView() + '</div>';
-    var PH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>';   // no picture: a quiet outline, not a giant letter
-    var cards = d[cur[0]].map(function (x) {
-      var foot = x.moves ? x.moves.slice(0, 5).join(' · ') + (x.moves.length > 5 ? ' · +' + (x.moves.length - 5) + ' more' : '') : x.textures ? 'textures only' : '';   // a long list of moves made one card five times as tall as its row
-      return '<div class="lb-card"><div class="lb-pic"' + (x.pic ? ' style="background-image:url(\'' + esc(x.pic) + '\')"' : '') + '>' + (x.pic ? '' : PH) + '</div>' +
-        '<b>' + esc(x.name) + '</b><p>' + esc(x.text || '') + '</p>' + (foot ? '<em>' + esc(foot) + '</em>' : '') + '</div>';
-    }).join('');
-    return '<div class="pgc"><div class="ph"><h1>Library</h1><p>Everything a 3D video can reuse. A new place is built once, then kept here for every later video.</p></div>' +
-      '<div class="lb-tabs">' + tabs + '</div><p class="lb-note">' + cur[2] + '</p>' +
-      '<div class="lb-grid lb-' + cur[0] + '">' + (cards || '<div class="none">' + (lib.d ? 'Nothing here yet.' : 'Loading…') + '</div>') + '</div></div>';
+    var tabs = TABS.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === cur[0]) + '" class="' + (t[0] === cur[0] ? 'on' : '') + '" onclick="studioLibTab(\'' + t[0] + '\')">' + t[1] + '<span>' + (d[t[0]] ? d[t[0]].length : '') + '</span></button>'; }).join('');
+    return '<div class="pgc skp lbx"><div class="skp-head"><div><h1>Library</h1><p>Everything your videos can reuse. Each thing is made or fetched once, then kept for every later video.</p></div></div>' +
+      '<div class="skp-tabs" role="tablist">' + tabs + '</div><p class="skp-lede">' + cur[2] + '</p>' +
+      (cur[0] === 'clips' ? clipsView() : '<input class="skp-find" id="lbx-find" type="search" placeholder="' + cur[3] + '" aria-label="' + cur[3] + '" value="' + esc(lib.q || '') + '" oninput="studioLibFind(this.value)"><div id="lbx-body">' + lbxBody() + '</div>') + '</div>';
   };
 
   // ---- Skills: the app's own skills and the craft library, above the user's own (home.html vSkills calls this)

@@ -26,6 +26,9 @@ What changed for every user, newest first.
 - Skills is three tabs, one list each: Yours, Built in and Craft library. Built-in skills have a plain name and one
   line on what they do, grouped by what they are for; the full text opens on a click. The craft library is listed by
   project, each skill once.
+- Library has the same heading and tabs as Skills, with a search on each tab. Worlds stay a picture grid; characters
+  and props, which have no pictures, are lists instead of rows of empty tiles. The clip downloader is a labelled form
+  with your saved clips listed under it.
 - The slim sidebar no longer squeezes its rows together in a short window.
 - Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
 
