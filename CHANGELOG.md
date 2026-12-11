@@ -21,7 +21,8 @@ What changed for every user, newest first.
   form as labelled rows in sections, the voice actor as one line with the list behind Change, and a summary rail that
   says what will be made and holds the one action. In a narrow window the rail is a bar under the form. Nothing
   overlaps or clips from 800 to 1470 px wide. Edit my clips is in the same screen: its clip picker, script,
-  attachments, b-roll and notes as sections, and Next: pick a style in the rail.
+  attachments, b-roll and notes as sections, and Next: pick a style in the rail. Pick a style, the step after it, is the
+  same screen too: the styles as a grid, the clips and the chosen style in the rail.
 - The slim sidebar no longer squeezes its rows together in a short window.
 - Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
 

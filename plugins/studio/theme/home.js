@@ -685,6 +685,25 @@
       '<div class="nw-act"><button type="button" class="nw-go" id="next"' + (ok ? '' : ' disabled') + ' onclick="rgo(\'style\')">Next: pick a style</button><p class="nw-note">' + (up ? 'Wait for the clips to finish adding.' : n ? 'Step 1 of 2. Nothing starts until you pick a style.' : 'Pick at least one clip to continue.') + '</p></div>' +
       '<div class="nw-steps"><h2>What happens next</h2><ol>' + steps.map(function (x) { return '<li>' + A(x) + '</li>'; }).join('') + '</ol></div></aside></div></div>';
   };
+  // Pick a style (step 2 of Edit my clips): the styles as a grid of radio cards (home.html's own pickCard, with its
+  // hover preview), and the same rail: what will be made, and the one action.
+  window.studioStyleView = function (cards) {
+    var n = nv.sel.length, c0 = clipOf(nv.sel[0]), cur = cards.filter(function (c) { return c.id === nv.style; })[0], len = total();
+    var sorted = cards.slice().sort(function (a, b) { return (isDefault(b) - isDefault(a)) || (!!b.studying - !!a.studying) || (!!b.own - !!a.own) || ((b.made || 0) - (a.made || 0)); });
+    var name = cur ? dname(cur) : styleName(nv.style);
+    var rows = [['Clips', n + (n > 1 ? (nv.join ? ', joined' : ', separate') : '')], ['Length', len ? fmtT(Math.round(len)) : 'Not known yet'], ['Shape', aspectOf() === '9:16' ? 'Tall 9:16' : 'Wide 16:9'], ['Script', nv.script ? 'Added' : 'None'], ['Style', name]];
+    var live = S.listening || S.new_claude;
+    return '<div class="nw"><div class="nw-head nw-step"><button type="button" class="nw-back" onclick="rgo(\'new\')">' + ic('back', 14, 2) + 'Clips</button><h1>Pick a style</h1><p>Step 2 of 2. The style decides the captions, zooms, cards and sound of the finished video.</p></div>' +
+      '<div class="nw-body"><div class="nw-form"><div class="nw-col nw-full"><section class="nw-sec"><h2>Styles<span>' + cards.length + '</span><button type="button" class="nw-btn" onclick="openCreate()">New style</button></h2>' +
+      (sorted.length ? '<div class="nw-styles" role="radiogroup" aria-label="Styles">' + sorted.map(function (c) { return pickCard(c, cards.indexOf(c)); }).join('') + '</div>' : '<p class="nw-h">No styles yet. Make one from a creator you like.</p>') + '</section></div></div>' +
+      '<aside class="nw-rail" aria-label="Summary"><div class="nw-sum"><h2>Summary</h2><div class="nw-clip"><span style="background-image:url(\'' + A(c0.thumb || '') + '\')"></span><div><b>' + A(n > 1 ? n + ' clips' : c0.name) + '</b><button type="button" class="nw-link" onclick="rgo(\'new\')">Change clips</button></div></div>' +
+      '<dl>' + rows.map(function (r) { return '<div><dt>' + A(r[0]) + '</dt><dd>' + A(r[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      (cur && cur.runs ? '<p class="nw-h">Runs ' + cur.runs.map(A).join(', then ') + '. <button type="button" class="nw-link" onclick="openStyle(' + J(cur.id) + ')">Open this style</button></p>' : '') + '</div>' +
+      '<p class="nw-line">' + A(n + ' clip' + (n > 1 ? 's' : '') + ' · ' + name) + '</p>' +
+      (live ? '' : '<div class="nw-err">' + connectHTML('Claude is not listening.') + '</div>') +
+      '<div class="nw-act"><button type="button" class="nw-go" id="make" onclick="makeVideo()">Make my video</button><p class="nw-note">First the cut. Captions, zooms and sound start after you approve it.</p></div>' +
+      '<div class="nw-steps"><h2>What happens next</h2><ol><li>Claude cuts your clips and shows you the cut.</li><li>On your OK it adds the style: captions, zooms, cards and sound.</li><li>The video opens in the editor, where you can change anything.</li></ol></div></aside></div></div>';
+  };
   window.studioNewView = function (kind) {
     var P = nv[kind], f = FORMS[kind](P), k = KINDS.filter(function (x) { return x[0] === kind; })[0];
     var rows = [['Format', k[1]]].concat(f.rows);

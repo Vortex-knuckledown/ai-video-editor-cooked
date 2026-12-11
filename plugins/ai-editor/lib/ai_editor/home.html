@@ -2271,6 +2271,7 @@ function vStyle(){
   if(!nv.picked&&k&&k.state==='done'&&Date.now()/1000-(k.finished||0)<86400&&cards.some(c=>c.id==='@'+k.args.handle))nv.style='@'+k.args.handle;   // the style just built
   if(!nv.picked&&!nv.style)nv.style=L.default_style||'mine';
   if(!cards.some(c=>c.id===nv.style)&&nv.style!=='defaults')nv.style=L.default_style||'mine';
+  if(window.studioStyleView)return studioStyleView(cards);   // fork: the studio's own screen for this step
   const own=cards.filter(c=>c.own),cr=cards.filter(c=>!c.own).sort((a,b)=>(!!b.studying-!!a.studying)||((b.made||0)-(a.made||0))),per=Math.max(1,Math.floor((cw()+16)/400))   /* picture beside the text: wider cards than the 272 px grid */;
   const n=nv.sel.length,c0=clipOf(nv.sel[0]),cur=cards.find(c=>c.id===nv.style);
   return `<div class="pgc" style="min-height:100%"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
