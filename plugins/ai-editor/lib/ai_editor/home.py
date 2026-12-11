@@ -310,6 +310,10 @@ def studio_revive(force=False, launch=None, live=None):
         for j in d["jobs"]:
             if j["state"] != "taken" or j["type"] not in STUDIO_REVIVE or j.get("owner") == "home":
                 continue
+            ed = j["args"].get("edit") if isinstance(j.get("args"), dict) else None      # fork: its video was deleted: nothing is being made
+            if ed and Path(str(ed)).is_absolute() and Path(str(ed)).parent.is_dir() and not Path(str(ed)).exists() and time.time() - max(j.get("u") or 0, j.get("reserved") or 0) > 180:
+                j.update(state="failed", finished=time.time(), error="This video was removed before it was finished.")
+                continue
             scr = (j.get("claude") or {}).get("screen")
             if (scr in live) if scr else bool(live):      # its session is there (or, for an older job, some session is)
                 continue
@@ -657,7 +661,7 @@ def claudes():
         d = Path(e["dir"])
         if not (d / "review" / ".claude").exists() and not review.listening(d):
             continue
-        out.append({"dir": e["dir"], "name": e["name"], "video": e.get("video"), **review.claude_state(d)})
+        out.append({"dir": e["dir"], "video": e.get("video"), **review.claude_state(d), "name": e["name"]})   # fork: the video's name, not its session's code
     return sorted(out, key=lambda x: (x["state"] == "off", -(x["last"] or 0)))
 
 
@@ -3530,7 +3534,8 @@ def make_handler(token):
             if like and b.get("aspect") not in ("9:16", "16:9"):
                 aspect = "auto"   # the liked video's own shape; the placeholder is tall until it is measured
             edit = new_edit(Path(d["root"]), " ".join(prompt.split()[:6]) or ("like a video" if like else "animated"))
-            brief = {"prompt": prompt, "refs": refs, "aspect": aspect, "length": length, **opts, **({"like": like} if like else {}), **voice_of(b), "research": True, **({"style": b["style"]} if b.get("style") in ("3d", "2d") else {})}   # studio: researched first, a thread and sounds asked for (studio.check_scenes)
+            brief = {"prompt": prompt, "refs": refs, "aspect": aspect, "length": length, **opts, **({"like": like} if like else {}), **voice_of(b), "research": True, **({"style": b["style"]} if b.get("style") in ("3d", "2d") else {}),
+                     **({"sounds_by": "elevenlabs"} if b.get("sounds_by") == "elevenlabs" else {})}   # studio: researched first, a thread and sounds asked for (studio.check_scenes)
             (edit / "brief.json").write_text(json.dumps(brief, indent=1), encoding="utf-8")
             w, h = (1920, 1080) if aspect == "16:9" else (1080, 1920)
             ph = edit / "placeholder.mp4"

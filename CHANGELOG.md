@@ -2,6 +2,22 @@
 
 What changed for every user, newest first.
 
+## studio 0.25.0 (this fork, 2026-12-11)
+
+- **One design system on every screen.** Measured before: 16 type sizes, 10 weights and 9 corner sizes across eight
+  pages, page titles at three sizes, capital-letter section labels, half a page in a typewriter font. Now: six sizes
+  (12 13 14 16 20 24), three weights, four corner sizes, sentence case, one typeface, in the app and the editor.
+  `plugins/studio/theme/snap.py` applies it to every style rule, so a new screen cannot drift. Checked against the
+  signs list of the unslop skill (Damir Sokolovsky, CC BY 4.0), kept on this Mac as reference.
+- **The voice actor list no longer buries the form**: one row a group in a box that scrolls, so Style, Shape, Length
+  and the Make button stay in view.
+- **Activity names each row by its video**, not by a code.
+- **A video you deleted no longer leaves "Working" lit** in the sidebar.
+- **Sounds made by ElevenLabs** (New video, Include): each scene's sounds are made for it on your own ElevenLabs
+  account, kept so none is paid for twice; free recordings are the fallback. A refused key now says which permission
+  to switch on.
+- Connections: no letter-in-a-box tiles, no glow on status dots.
+
 ## studio 0.24.4 (this fork, 2026-12-11)
 
 - **The first screen no longer says "Downloads next" when everything is downloaded.** It read a record a past run

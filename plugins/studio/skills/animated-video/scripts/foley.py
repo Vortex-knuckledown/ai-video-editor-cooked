@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -82,6 +83,54 @@ def fetch(r):
         f.with_suffix(".json").write_text(json.dumps({"title": r.get("title"), "by": r.get("creator"), "page": r.get("foreign_landing_url"),
                                                       "license": "CC0", "url": url}), encoding="utf-8")
     return f
+
+
+def eleven_key():
+    """The user's own ElevenLabs key (Settings, Connections), or None."""
+    if os.environ.get("ELEVENLABS_API_KEY", "").strip():
+        return os.environ["ELEVENLABS_API_KEY"].strip()
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "ai-editor" / "lib"))
+        from ai_editor import keys
+        return keys.get("elevenlabs")[0]
+    except Exception:
+        return None
+
+
+def eleven_error(e):
+    """An ElevenLabs refusal in plain words: which permission the key lacks and where to switch it on."""
+    try:
+        d = json.loads(e.read().decode("utf-8", "replace")).get("detail") or {}
+        code, msg = (d.get("status") or d.get("code") or ""), (d.get("message") or "")
+    except Exception:
+        code, msg = "", ""
+    if getattr(e, "code", 0) in (401, 403):
+        return (f"ElevenLabs refused the key ({code or e.code}). Keys are restricted when made: on elevenlabs.io open Developers, API Keys, edit "
+                "the key and switch on Sound Effects (and Text to Speech and Voices for the narrator). " + msg)[:300]
+    return f"ElevenLabs: {code or getattr(e, 'code', '')} {msg}"[:300]
+
+
+def generate(what, seconds, key=None, post=None):
+    """A sound made for this video by ElevenLabs (the user's own account pays for it): {"file", "title", ...}. Kept in the
+    cache by what was asked, so the same sound is never paid for twice."""
+    key = key or eleven_key()
+    if not key:
+        raise RuntimeError("no ElevenLabs key is connected (Settings, Connections)")
+    secs = round(max(0.5, min(30.0, float(seconds))), 1)
+    f = CACHE / ("gen-" + hashlib.sha1(f"{what}|{secs}".encode()).hexdigest()[:16] + ".mp3")
+    if not f.is_file():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        req = urllib.request.Request("https://api.elevenlabs.io/v1/sound-generation",
+                                     data=json.dumps({"text": what, "duration_seconds": secs, "prompt_influence": 0.5}).encode(),
+                                     headers={"xi-api-key": key, "Content-Type": "application/json", "User-Agent": UA})
+        try:
+            data = post(req) if post else urllib.request.urlopen(req, timeout=120).read()
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(eleven_error(e))
+        if len(data) < 2000:
+            raise RuntimeError("ElevenLabs sent back no sound")
+        f.write_bytes(data)
+    return {"file": str(f), "title": what + " (made by ElevenLabs)", "creator": "ElevenLabs", "foreign_landing_url": None, "license": "made for this video"}
 
 
 def cut(src, out, seconds, hit=False):
@@ -171,6 +220,10 @@ def place(edit, find=None):
     words = json.loads(wf.read_text(encoding="utf-8")) if wf.is_file() else []
     rows = {r["id"]: r for r in tm["scenes"]}
     out, missed = [], []
+    try:
+        made = json.loads((edit / "brief.json").read_text(encoding="utf-8")).get("sounds_by") == "elevenlabs"
+    except (OSError, ValueError):
+        made = False
     d = edit / "audio" / "foley"
     for old in d.glob("*.wav") if d.is_dir() else []:
         old.unlink()
@@ -186,7 +239,15 @@ def place(edit, find=None):
             at = when(snd, row, words)
             seconds = max(0.3, min(want or (1.5 if hit else row["start"] + row["dur"] - at), tm["length"] - at))
             try:
-                got = (find or (lambda w, sec: rank(w, search(w), sec)))(what, seconds)
+                got = None
+                if made and not find:              # the user ticked "sounds made for this video": a recording is the fallback
+                    try:
+                        got = [generate(what, seconds)]
+                    except Exception as e:
+                        if not any(str(e)[:60] in m for m in missed):
+                            missed.append(f"made sounds are off for this video, recordings were used instead: {str(e)[:220]}")
+                        made = False
+                got = got or (find or (lambda w, sec: rank(w, search(w), sec)))(what, seconds)
                 if not got:
                     missed.append(f"{s['id']}: no recording of \"{what}\" (say it in plainer words: the thing and what it does)")
                     continue
@@ -198,7 +259,7 @@ def place(edit, find=None):
                 continue
             out.append({"scene": s["id"], "what": what, "file": f"audio/foley/{f.name}", "at": round(at, 3), "dur": round(dur, 3),
                         "level": "hit" if hit else "under", "gain": LEVELS["hit" if hit else "under"],
-                        "title": r.get("title"), "by": r.get("creator"), "page": r.get("foreign_landing_url"), "license": "CC0"})
+                        "title": r.get("title"), "by": r.get("creator"), "page": r.get("foreign_landing_url"), "license": r.get("license") if r.get("file") else "CC0"})
     (edit / "audio").mkdir(exist_ok=True)
     (edit / "audio" / "sounds.json").write_text(json.dumps({"sounds": out, "missed": missed}, indent=1), encoding="utf-8")
     return out, missed
