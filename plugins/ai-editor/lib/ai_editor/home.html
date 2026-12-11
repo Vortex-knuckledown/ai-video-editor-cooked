@@ -1287,7 +1287,7 @@ function vNew(){
       <button class="go" id="next" ${n&&!nv.up.some(u=>!u.bad)?'':'disabled'} onclick="rgo('style')">Next: pick a style</button>
       <div class="muted faint" style="line-height:18px">Nothing starts until you pick a style.</div></div></div>`;
   const kind=nvKind();
-  return `<div class="col grow" style="gap:22px;min-width:0;padding:12px 14px 0">
+  return `<div class="col grow nvl nv-${kind}" style="gap:22px;min-width:0;padding:12px 14px 0">
     <div><h1>New video</h1><p class="lede" style="margin-top:8px;font-size:16px;line-height:22px">What are you making?</p></div>
     ${kindCards()}
     ${kind!=='clips'?kindHow(kind):`<div><b style="font-size:16px">Your clips</b><div class="sub" style="font-size:14px;margin-top:2px">Click the clips you want, in the order they play.</div></div>
@@ -1634,13 +1634,13 @@ function longSide(){
     <div class="sec"><div class="between"><span class="h">Long video</span><button class="hlink" style="font-size:13px" onclick="nv.long=null;render()">Close</button></div>
       <div class="sub">Say what the video is about. Claude researches it, writes the script for you to approve, records the voice and edits the whole video.</div>
       <textarea id="slong" class="input" style="min-height:110px;padding:10px;font-family:inherit;resize:vertical" placeholder="For example: why honey never spoils, for a curious general audience, calm documentary tone" oninput="nv.long.text=this.value;longReady()">${esc(P.text)}</textarea></div>
-    ${P.voiceover.trim()?'':voiceSec()}
     <div class="sec"><div class="h">Length</div><div class="row">${[2,3,5,8,10,15].map(n=>`<button class="pill ${P.minutes===n?'on':''}" onclick="nv.long.minutes=${n};render()">${n} min</button>`).join('')}</div>
       <div class="muted faint" style="line-height:18px">About ${P.minutes*4} minutes to make and ${P.minutes*2} to render.</div></div>
     <div class="sec"><div class="h">Shape</div><div class="row">${[['16:9','Wide · 16:9'],['9:16','Tall · 9:16']].map(([a,t])=>`<button class="pill ${P.shape===a?'on':''}" onclick="nv.long.shape='${a}';render()">${t}</button>`).join('')}</div></div>
     <div class="sec"><div class="h">Look</div><div class="row">${[['auto','Auto'],['mixed','Mixed'],['real','Real footage'],['animated','Fully animated']].map(([a,t])=>`<button class="pill ${(P.visuals||'auto')===a?'on':''}" onclick="nv.long.visuals='${a}';render()">${t}</button>`).join('')}</div>
       <div class="muted faint" style="line-height:18px">${{auto:'Decided from your topic: real photos and footage for real people and events, animation for what no camera can show.',mixed:'Real footage and photos of what is talked about, with animated graphics for the ideas and numbers.',real:'Only real footage and photographs of the people and things named. Numbers appear on the footage. Nothing animated.',animated:'Every shot is animated for this video. No found footage and no stock photos.'}[P.visuals||'auto']}</div></div>
     <div class="sec"><div class="h">Quality</div><div class="row">${[['1080','1080p'],['4k','4K']].map(([a,t])=>`<button class="pill ${(P.quality||'1080')===a?'on':''}" onclick="nv.long.quality='${a}';render()">${t}</button>`).join('')}</div>${P.quality==='4k'?'<div class="sub" style="font-size:13px">4K takes about four times as long to render. Text and graphics are sharp; footage is as sharp as what is found.</div>':''}</div>
+    ${P.voiceover.trim()?'':voiceSec()}   ${''/* fork: after the short picks */}
     <div class="sec"><div class="h">What it shows</div><div style="display:flex;flex-direction:column;gap:8px">
       ${tick('youtube','Footage found on YouTube','A few seconds each from other people\'s videos, listed in your publishing kit. Publishing them is your call.')}
       ${tick('photos','Free pictures','From Wikimedia Commons and Openverse: free to reuse, credited in the kit.')}
@@ -1678,18 +1678,18 @@ function promptSide(){
     <div class="sec"><div class="between"><span class="h">Create from a prompt</span><button class="hlink" style="font-size:13px" onclick="nv.prompt=null;render()">Close</button></div>
       <div class="sub">Say what the video is about. Claude writes a script in scenes, animates every scene and puts it in the editor.</div>
       <textarea id="sprompt" class="input" style="min-height:110px;padding:10px;font-family:inherit;resize:vertical" placeholder="For example: a 30 second explainer on how a black hole forms, for curious teenagers" oninput="nv.prompt.text=this.value;promptReady()">${esc(P.text)}</textarea></div>
-    ${P.voice?voiceSec():''/* fork: the voice actor is the second thing on the form, not the last */}
     <div class="sec"><div class="h">Style</div><div class="row">${[['3d','3D'],['2d','Flat 2D'],['auto','Let Claude pick']].map(([a,t])=>`<button class="pill ${(P.style||'3d')===a?'on':''}" onclick="nv.prompt.style='${a}';render()">${t}</button>`).join('')}</div>
       <div class="muted faint" style="line-height:18px">${(P.style||'3d')==='3d'?'Lit 3D scenes built from the Library\'s worlds, characters and props. Takes longer to make.':(P.style||'3d')==='2d'?'Flat drawn graphics and charts. Quicker.':'Claude picks what suits the topic.'}</div></div>
-    <div class="sec"><div class="h">A video to copy the look of <span class="muted">(optional)</span></div>
-      <textarea class="input" style="min-height:54px;padding:10px;font-family:inherit;resize:vertical" placeholder="Paste links, one a line. Only their style is measured, never their footage." oninput="nv.prompt.refs=this.value">${esc(P.refs)}</textarea></div>
     <div class="sec"><div class="h">Shape</div><div class="row">${[['9:16','Tall · 9:16'],['16:9','Wide · 16:9']].map(([a,t])=>`<button class="pill ${aspectOf()===a?'on':''}" onclick="nv.aspect='${a}';nv.aspectSet=1;render()">${t}</button>`).join('')}</div></div>
     <div class="sec"><div class="h">Length</div><div class="row">${[15,30,60,90,180,300].map(n=>`<button class="pill ${P.length===n?'on':''}" onclick="nv.prompt.length=${n};render()">${n} s</button>`).join('')}</div></div>
+    ${P.voice?voiceSec():''/* fork: the voice actor is the on the form's first screen, after the three short picks */}
     <div class="sec"><div class="h">Include</div><div style="display:flex;flex-direction:column;gap:8px">
       ${tick('voice','AI voiceover','The voice actor you pick above.')}
       ${tick('caption','On-screen text','Word-timed captions of what is said.')}
       ${tick('music','Music','Made for this video, so nothing to licence. It dips under the voice.')}
       ${(S.keys.elevenlabs||{}).set?tick('gensfx','Sounds made by ElevenLabs','Each scene\'s sounds are made for it, on your ElevenLabs account. Off: free recordings are used.'):''/* fork */}</div></div>
+    <div class="sec"><div class="h">A video to copy the look of <span class="muted">(optional)</span></div>
+      <textarea class="input" style="min-height:54px;padding:10px;font-family:inherit;resize:vertical" placeholder="Paste links, one a line. Only their style is measured, never their footage." oninput="nv.prompt.refs=this.value">${esc(P.refs)}</textarea></div>
     ${P.msg?`<div class="sec"><div class="msg bad">${CROSS}<span>${esc(P.msg)}</span></div></div>`:''}
     <div class="sec stick" style="margin-top:auto;padding:18px 24px 22px"><div class="between"><span class="sub" style="font-size:13px">${aspectOf()==='9:16'?'Tall':'Wide'} ${aspectOf()} · ${P.length} s · ${['voice','caption','music'].filter(k=>P[k]).map(k=>({voice:'Voice',caption:'Text',music:'Music'})[k]).join(', ')||'Pick at least one'}</span></div>
       <button class="go" id="make" ${ok?'':'disabled'} onclick="makeAnimated()">Make my video</button>
