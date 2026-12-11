@@ -2090,6 +2090,7 @@ function vSkills(){
   const more=hid.length||ols.length?`<div class="ssec">${tail('skHid','Hidden',hid)}${tail('skOth','Not for editing',ols)}</div>`:'';
   const body=(ui.skills==null&&!ls.length?'<div class="none">Looking for skills...</div>':ls.length?`<div class="skl">${grp(ls)}</div>`
     :ui.skNew?'':`<div class="ssec"><div class="t1" style="white-space:normal;line-height:22px">You have no skills that edit videos yet. Claude can make one with you: say what it should do, and it writes and tests it.</div><button class="b1" style="align-self:flex-start" onclick="newSkill()">${ic('plus',16,2.2)}Make a new skill</button></div>`)+more;
+  if(window.studioSkillsPage)return studioSkillsPage(mk,body,ls.length);   // fork: the studio's own page; your skills' rows and actions are the ones above
   return `<div class="pgc"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:16px"><div class="ph"><h1>Skills</h1><p>A skill is a set of steps Claude follows. A style can use one to make your edit.</p></div>
       <div class="row hact">${ls.length?`<button class="b1" onclick="newSkill()">${ic('plus',16,2.2)}Make a new skill</button>`:''}</div></div>${mk}${njl}${window.studioSkillsView?window.studioSkillsView(ls.length):''/* fork: the app's own skills and the craft library, above the user's */}${body}</div>`;
 }

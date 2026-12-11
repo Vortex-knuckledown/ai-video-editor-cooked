@@ -224,6 +224,83 @@
       '<div class="sk-yours-h"><b>Yours</b><i>' + (yours || 0) + '</i></div>';
   };
 
+  // ---- the Skills page itself (home.html vSkills hands it your skills' rows): three tabs, one list each.
+  // Yours: the skills you made, with their actions. Built in: what this app runs, by what it is for, in plain words.
+  // Craft library: the open-source skills kept for reference, by project.
+  var PLAIN = {
+    'start': ['Edit my video', 'The whole edit in order: a few questions, the cut, then the styled video.', 0],
+    'animated-video': ['Animated video', 'Makes a fully animated video from a prompt, or one like a video you paste.', 0],
+    'long-video': ['Long video', 'Makes a 2 to 10 minute documentary-style video from one prompt.', 0],
+    'ugc-ad': ['UGC ad', 'Makes UGC-style ads that open on different hooks, so you can test them.', 0],
+    'stream-clips': ['Clip a stream', 'Finds the best moments of a stream and makes shorts of them.', 0],
+    'clips': ['Clip a long video', 'Turns a podcast or long video into short vertical clips.', 0],
+    'product-video': ['Product video', 'Makes a launch, demo or ad video from a website.', 0],
+    'broll-reel': ['Copy a reel', 'Rebuilds a reel you like, cut for cut, from your own b-roll.', 0],
+    'trial-reels': ['Trial reels', 'Makes Instagram Trial Reel versions of a reel you already made.', 0],
+    'cut': ['Cut', 'Removes retakes, false starts and dead air from your footage.', 1],
+    'style-edit': ['Styled edit', 'Turns an approved cut into the finished video in the style you picked.', 1],
+    'research': ['Research', 'Researches a topic, with sources, before anything is written.', 1],
+    'creator-teardown': ['Creator breakdown', 'Studies a creator\'s videos and measures how they are made.', 1],
+    'motion': ['Motion graphics', 'Builds an animated clip for each beat of an edit.', 1],
+    'motion-design': ['Motion design rules', 'The animation principles every motion clip follows.', 1],
+    'overlays': ['Overlays', 'Changes one visual of a finished edit without redoing the rest.', 1],
+    'logo-pack': ['Logos', 'Fetches a clean logo for every company, app or tool you name.', 1],
+    'brand': ['Brand kit', 'Applies your colours, fonts and logo to every video.', 1],
+    'subtitles': ['Subtitles', 'Makes subtitle files for a finished video in other languages.', 1],
+    'post': ['Post', 'Posts a finished video to your social accounts, now or at a set time.', 2],
+    'viewer-test': ['Viewer test', 'Tests which thumbnail and title would be clicked.', 2],
+    'taste': ['Taste', 'Remembers how you like your videos edited.', 3],
+    'skill-improver': ['Learn from feedback', 'Turns your notes on a finished video into lasting rules for its style.', 3],
+    'skill-maker': ['Make a skill', 'Helps you write your own editing skill.', 3],
+    'setup': ['Setup', 'Installs and checks everything the editor needs.', 4],
+    'update': ['Update', 'Updates the editor to its newest version.', 4],
+    'improve': ['Improve the editor', 'Turns corrections into lasting fixes for the editor itself.', 4]
+  };
+  var GROUPS = ['Make a video', 'Editing steps', 'Publish', 'Learn your taste', 'Upkeep'];
+  var skp = { tab: null, open: {} };
+  function first(s) { s = String(s || '').replace(/\s+/g, ' ').trim(); var i = s.search(/\. /); s = i > 20 ? s.slice(0, i + 1) : s; return s.length > 150 ? s.slice(0, 147).replace(/\s+\S*$/, '') + '…' : s; }
+  function whole(s) { s = String(s || '').trim(); return /[.!?…]$/.test(s) ? s : s.replace(/\s+\S*$/, '') + '…'; }
+  function craftList() { var seen = {}; return ((sk.d || {}).craft || []).filter(function (x) { var k = x.repo + '|' + x.name; if (seen[k]) return false; seen[k] = 1; return true; }); }
+  function title(n) { n = String(n).replace(/[-_:]+/g, ' '); return n.charAt(0).toUpperCase() + n.slice(1); }
+  function skpRow(key, name, desc, full, cmd, path) {
+    var open = !!skp.open[key];
+    return '<div class="skp-row' + (open ? ' open' : '') + '"><button type="button" class="skp-main" aria-expanded="' + open + '" onclick="studioSkpOpen(' + J(key) + ')"><b>' + esc(name) + '</b><span>' + esc(desc) + '</span></button>' +
+      '<code>/' + esc(cmd) + '</code><button type="button" class="skp-btn" onclick="studioSkillShow(' + J(path) + ')">Show file</button>' +
+      (open ? '<p class="skp-full">' + esc(whole(full || desc)) + '</p>' : '') + '</div>';
+  }
+  function skpBuilt(q) {
+    var d = sk.d || { own: [] }, hit = function (x, p) { return !q || (x.name + ' ' + x.desc + ' ' + p[0] + ' ' + p[1]).toLowerCase().indexOf(q) >= 0; };
+    var by = GROUPS.map(function () { return []; });
+    d.own.forEach(function (x) { var p = PLAIN[x.name] || [title(x.name), first(x.desc), 1]; if (hit(x, p)) by[p[2]].push([x, p]); });
+    var ord = Object.keys(PLAIN), at = function (r) { var i = ord.indexOf(r[0].name); return i < 0 ? 999 : i; }; by.forEach(function (xs) { xs.sort(function (a, b) { return at(a) - at(b); }); });
+    var out = by.map(function (xs, i) { return xs.length ? '<section class="skp-grp"><h2>' + GROUPS[i] + '<span>' + xs.length + '</span></h2><div class="skp-list">' + xs.map(function (r) { return skpRow('b:' + r[0].name, r[1][0], r[1][1], r[0].desc, r[0].name, r[0].path); }).join('') + '</div></section>' : ''; }).join('');
+    return out || '<p class="skp-none">' + (sk.d ? 'No built-in skill matches.' : 'Loading…') + '</p>';
+  }
+  function skpCraft(q) {
+    var d = { craft: craftList() }, by = {}, order = [];
+    d.craft.forEach(function (x) { if (q && (x.name + ' ' + x.desc + ' ' + x.repo).toLowerCase().indexOf(q) < 0) return; if (!by[x.repo]) { by[x.repo] = []; order.push(x.repo); } by[x.repo].push(x); });
+    if (!order.length) return '<p class="skp-none">' + (!sk.d ? 'Loading…' : d.craft.length ? 'No craft skill matches.' : 'The craft library is not installed yet. It downloads from Settings.') + '</p>';
+    return '<p class="skp-lede">Open-source video skills kept on this Mac for reference. Each scene of a video is given the ones that fit it. Nothing in them is run.</p><div class="skp-list">' + order.map(function (r) {
+      var xs = by[r], open = !!skp.open['p:' + r] || (q && order.length <= 6), lic = xs[0].license && !/^(none|noassertion|other)$/i.test(xs[0].license) ? xs[0].license : 'No licence stated';
+      return '<div class="skp-proj' + (open ? ' open' : '') + '"><button type="button" class="skp-main" aria-expanded="' + open + '" onclick="studioSkpOpen(' + J('p:' + r) + ')"><b>' + esc(r) + '</b><span>' + xs.length + ' skill' + (xs.length > 1 ? 's' : '') + ' · ' + esc(lic) + '</span></button>' +
+        (open ? '<div class="skp-in">' + xs.map(function (x) { return skpRow('c:' + x.path, title(x.name), first(x.desc), x.desc, x.name, x.path); }).join('') + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function skpBody() { var q = sk.q.trim().toLowerCase(); return skp.tab === 'built' ? skpBuilt(q) : skpCraft(q); }
+  window.studioSkpOpen = function (k) { skp.open[k] = !skp.open[k]; var e = document.getElementById('skp-body'); if (e) e.innerHTML = skpBody(); };
+  window.studioSkpTab = function (t) { skp.tab = t; render(); };
+  window.studioSkpFind = function (v) { sk.q = v; var e = document.getElementById('skp-body'); if (e) e.innerHTML = skpBody(); };
+  window.studioSkillsPage = function (make, yours, n) {
+    if (!sk.d || Date.now() - sk.at > 60000) skLoad();
+    if (!skp.tab) skp.tab = n ? 'yours' : 'built';
+    var d = sk.d || { own: [], craft: [] }, tabs = [['yours', 'Yours', n], ['built', 'Built in', d.own.length], ['craft', 'Craft library', craftList().length]];
+    var body = skp.tab === 'yours' ? '<div class="skp-yours">' + make + yours + '</div>'
+      : '<input class="skp-find" id="skp-find" type="search" placeholder="' + (skp.tab === 'built' ? 'Search built-in skills' : 'Search the craft library') + '" aria-label="Search skills" value="' + esc(sk.q) + '" oninput="studioSkpFind(this.value)"><div id="skp-body">' + skpBody() + '</div>';
+    return '<div class="pgc skp"><div class="skp-head"><div><h1>Skills</h1><p>A skill is a set of steps Claude follows to make or change a video. A style can use one of yours for its edit.</p></div>' +
+      '<button type="button" class="skp-new" onclick="studioSkpTab(\'yours\');newSkill()">New skill</button></div>' +
+      '<div class="skp-tabs" role="tablist">' + tabs.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (skp.tab === x[0]) + '" class="' + (skp.tab === x[0] ? 'on' : '') + '" onclick="studioSkpTab(' + J(x[0]) + ')">' + x[1] + '<span>' + (sk.d || x[0] === 'yours' ? x[2] : '') + '</span></button>'; }).join('') + '</div>' + body + '</div>';
+  };
+
   // ---- the Claude account that does the editing (Settings)
   var acct = { d: null, at: 0, busy: false };
   function acctLoad() { acct.at = Date.now(); get('/studio/claude').then(function (d) { var was = JSON.stringify(acct.d); acct.d = d; if (was !== JSON.stringify(d)) redraw(); if (d.signing_in && !d.loggedIn) setTimeout(acctLoad, 2500); }).catch(function () {}); }

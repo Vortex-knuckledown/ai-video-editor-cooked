@@ -23,6 +23,9 @@ What changed for every user, newest first.
   overlaps or clips from 800 to 1470 px wide. Edit my clips is in the same screen: its clip picker, script,
   attachments, b-roll and notes as sections, and Next: pick a style in the rail. Pick a style, the step after it, is the
   same screen too: the styles as a grid, the clips and the chosen style in the rail.
+- Skills is three tabs, one list each: Yours, Built in and Craft library. Built-in skills have a plain name and one
+  line on what they do, grouped by what they are for; the full text opens on a click. The craft library is listed by
+  project, each skill once.
 - The slim sidebar no longer squeezes its rows together in a short window.
 - Home: the format list is no longer numbered 01 to 06. Videos: a finished video no longer carries a full progress bar.
 
