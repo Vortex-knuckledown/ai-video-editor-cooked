@@ -21,6 +21,17 @@ you cannot write a title and thumbnail someone would tap, do not make the video.
 and asking" lines are the evidence. With no research yet, run the research skill first when the video is made from a
 prompt. For the user's own footage, read the transcript instead: the idea is found in what was said, not invented.
 
+Then the channel this video belongs to:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/../channel/scripts/channel.py" for EDIT
+```
+
+It prints who the channel is for, what every video promises, the lessons learned, what has already been made, and,
+when the video was started from the Channel page, its topic with the angle and evidence already found. Keep the
+channel's viewer and promise unless the brief plainly says otherwise, start from the topic's angle when there is
+one, and never repeat an angle under "Already made". With no profile yet it says so: decide from the brief alone.
+
 ## 2. Write `EDIT/idea.json`
 
 ```json
@@ -47,6 +58,9 @@ prompt. For the user's own footage, read the transcript instead: the idea is fou
 ```bash
 python3 "$P" check EDIT --stage idea      # FIX lines until it prints PACKAGE ok
 ```
+
+Run `channel.py for EDIT` once more: a `FIX  [idea] this repeats` line means the idea is one the channel already
+made. Take another angle or name what this one adds in `different`.
 
 Then say the idea as a working title in your head. If no title of under 60 characters carries it, the idea is two
 ideas: cut one. Do not ask the user to approve the idea on its own; it is shown with the titles (the title skill).

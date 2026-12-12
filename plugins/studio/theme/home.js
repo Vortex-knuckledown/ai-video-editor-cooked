@@ -141,7 +141,9 @@
     library: '<path d="M12 2.8 20.2 7v10L12 21.2 3.8 17V7z"/><path d="M3.8 7 12 11.2 20.2 7M12 11.2v10"/>',
     term: '<path d="M3 12h3.8l2.4-6.6 4.8 13.2 2.4-6.6H21"/>',
     gear: '<path d="M4 7.5h9.2M17.6 7.5H20M4 16.5h2.4M10.8 16.5H20"/><circle cx="15.4" cy="7.5" r="2.2"/><circle cx="8.6" cy="16.5" r="2.2"/>',
-    bell: '<path d="M6.2 16.4V11a5.8 5.8 0 1 1 11.6 0v5.4l1.6 2.1H4.6z"/><path d="M10 20.6a2.1 2.1 0 0 0 4 0"/>'
+    bell: '<path d="M6.2 16.4V11a5.8 5.8 0 1 1 11.6 0v5.4l1.6 2.1H4.6z"/><path d="M10 20.6a2.1 2.1 0 0 0 4 0"/>',
+    x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    channel: '<circle cx="12" cy="12" r="2.2"/><path d="M7.6 16.4a6.2 6.2 0 0 1 0-8.8M16.4 7.6a6.2 6.2 0 0 1 0 8.8M4.8 19.2a10.2 10.2 0 0 1 0-14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4"/>'
   };
   document.addEventListener('DOMContentLoaded', function () {
     try { for (var k in ICONS) IC[k] = ICONS[k]; } catch (e) {}
@@ -283,6 +285,7 @@
     'title': ['Titles', 'Writes three titles that are three different promises.', 2],
     'thumbnail': ['Thumbnails', 'Designs three different thumbnails from the video and makes them.', 2],
     'publish': ['Publishing package', 'Titles, thumbnails, description, chapters and tags for every video.', 2],
+    'channel': ['Channel', 'Remembers who your videos are for and what you have made, and finds topics to make next.', 2],
     'taste': ['Taste', 'Remembers how you like your videos edited.', 3],
     'skill-improver': ['Learn from feedback', 'Turns your notes on a finished video into lasting rules for its style.', 3],
     'skill-maker': ['Make a skill', 'Helps you write your own editing skill.', 3],
@@ -995,3 +998,118 @@
       (d.pinned ? sec('First comment', copyBtn('pinned'), '<p class="pb-p">' + E(d.pinned) + '</p>') : '') + idea + '</div>';
   };
 })();
+
+// ---- Channel: who the videos are for, the topics to make next, what has been made and the lessons learned, as a page
+// (home.html routes rv 'channel' here). The profile is the user's own words, saved as each field is left. A topic's
+// Make video puts it in the New video screen. Find topics has Claude look at what people are watching (/job type
+// channel, the studio plugin's channel skill). Read from /studio/channel.
+(function () {
+  var ch = { d: null, at: 0, timer: null, starting: false, msg: '', all: false };
+  var get = function (u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); };
+  var send = function (u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); };
+  var E = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function on() { return typeof rv !== 'undefined' && rv === 'channel'; }
+  // a redraw must not take a field out from under someone typing in it
+  function typing() { var a = document.activeElement; return !!(a && a.closest && a.closest('.chn') && /^(INPUT|TEXTAREA)$/.test(a.tagName)); }
+  function redraw(force) { if (on() && typeof render === 'function' && (force || !typing())) { try { ui.forceR = true; } catch (e) {} render(); } }
+  function take(d, force) {
+    var was = JSON.stringify(ch.d); ch.d = d; ch.at = Date.now();
+    if (was !== JSON.stringify(d)) redraw(force);
+    clearTimeout(ch.timer);
+    if (d && d.running && on()) ch.timer = setTimeout(load, 3000);
+  }
+  function load() { get('/studio/channel').then(function (d) { take(d); }).catch(function () { take({ ok: false }); }); }
+  window.studioChannelLoad = load;
+  function change(body, force) { return send('/studio/channel', body).then(function (d) { ch.msg = d.msg || ''; take(d, force); return d; }).catch(function () { toast('That was not saved.'); }); }
+  window.studioChannelSet = function (el) {
+    var f = el.getAttribute('data-f'), v = el.value.replace(/\s+/g, ' ').trim();
+    if (!ch.d || (ch.d.profile[f] || '') === v) return;
+    var s = {}; s[f] = v; ch.d.profile[f] = v;
+    change({ set: s });
+  };
+  window.studioChannelAdd = function () {
+    var t = document.getElementById('chn-new'), title = t ? t.value.trim() : '';
+    if (!title) { if (t) t.focus(); return; }
+    change({ add: { title: title } }, true).then(function (d) { if (d && !d.msg) { var n = document.getElementById('chn-new'); if (n) { n.value = ''; n.focus(); } } });
+  };
+  window.studioChannelDrop = function (id) { change({ drop: id }, true); };
+  window.studioChannelNote = function () {
+    var t = document.getElementById('chn-note'), text = t ? t.value.trim() : '';
+    if (!text) { if (t) t.focus(); return; }
+    change({ note: text }, true).then(function (d) { if (d && !d.msg) { var n = document.getElementById('chn-note'); if (n) n.value = ''; } });
+  };
+  window.studioChannelUnnote = function (i) { change({ unnote: i }, true); };
+  window.studioChannelAll = function () { ch.all = !ch.all; redraw(true); };
+  window.studioChannelFind = function () {
+    if (ch.starting || (ch.d && ch.d.running)) return;
+    ch.starting = true; redraw(true);
+    send('/job', { type: 'channel' }).then(function (r) {
+      ch.starting = false;
+      if (r && r.ok === false && r.msg) { toast(r.msg); redraw(true); return; }
+      ch.d = Object.assign({}, ch.d || {}, { running: true, step: 'Starting', failed: null }); redraw(true);
+      ch.timer = setTimeout(load, 2500);
+    }).catch(function () { ch.starting = false; toast('That did not start.'); redraw(true); });
+  };
+  // Make video: the topic goes into the New video screen (a long video, or an animated one for a channel of shorts),
+  // where the length, voice and look are still the user's to set. Its title stays the first words, so the channel
+  // knows which video came from which topic.
+  window.studioChannelMake = function (id) {
+    var t = ((ch.d || {}).topics || []).filter(function (x) { return x.id === id; })[0]; if (!t) return;
+    var text = t.title + (t.angle ? '. ' + t.angle.charAt(0).toUpperCase() + t.angle.slice(1) : '');
+    var short = /\b(short|shorts|reel|reels|seconds|60 ?s)\b/i.test((ch.d.profile || {}).length || '');
+    rgo('new');
+    if (short) { setKind('prompt'); nv.prompt.text = text; } else { setKind('long'); nv.long.text = text; }
+    render();
+  };
+  var ago = function (t) { var d = Math.max(0, Date.now() / 1000 - (t || 0)), n = Math.floor(d / 86400); return n < 1 ? 'today' : n < 2 ? 'yesterday' : n < 30 ? n + ' days ago' : new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }); };
+  function sec(title, aside, body) { return '<section class="pb-sec"><div class="pb-h"><h2>' + title + '</h2>' + (aside || '') + '</div>' + body + '</section>'; }
+  var FIELDS = [['name', 'Name', 'What the channel is called', 0], ['about', 'About', 'What it is about, in one line', 0],
+    ['viewer', 'Who it is for', 'One person you could describe to a friend', 1], ['promise', 'What every video gives', 'What a viewer has at the end that they did not have at the start', 1],
+    ['voice', 'How it talks', 'Plain and dry, warm, fast, like a teacher…', 0], ['avoid', 'Never', 'Topics, words or claims to stay away from', 0], ['length', 'Usual length', '8 minutes, wide. Or 45 second shorts', 0]];
+  window.studioChannelView = function () {
+    if (!ch.d && Date.now() - ch.at > 4000) { ch.at = Date.now(); load(); }
+    var d = ch.d, head = '<div class="pb-top"><div class="ph"><h1>Channel</h1><p>Who your videos are for, what to make next and what you have made.</p></div></div>';
+    if (!d) return '<div class="pgc pb chn">' + head + '<p class="pb-none">Loading…</p></div>';
+    if (d.ok === false) return '<div class="pgc pb chn">' + head + '<p class="pb-none">The channel tools are not installed with this copy of Framewise.</p></div>';
+    var busy = d.running || ch.starting, p = d.profile, drafted = d.drafted || [];
+    var prof = '<div class="chn-form">' + FIELDS.map(function (f) {
+      var id = 'chn-' + f[0], dr = drafted.indexOf(f[0]) >= 0;
+      return '<label class="chn-f" for="' + id + '"><span>' + f[1] + (dr ? '<em>Drafted by Claude from your videos</em>' : '') + '</span>' +
+        (f[3] ? '<textarea id="' + id + '" class="input" rows="2" data-f="' + f[0] + '" placeholder="' + E(f[2]) + '" maxlength="300" onblur="studioChannelSet(this)">' + E(p[f[0]]) + '</textarea>'
+          : '<input id="' + id + '" class="input" data-f="' + f[0] + '" placeholder="' + E(f[2]) + '" maxlength="300" value="' + E(p[f[0]]) + '" onblur="studioChannelSet(this)" onkeydown="if(event.key===\'Enter\')this.blur()">') + '</label>';
+    }).join('') + '</div>';
+    var wait = busy ? '<div class="pb-wait" role="status"><i></i><div><b>' + E(d.step || 'Starting') + '</b><span>Claude is looking at what people are watching and at what you have made. A few minutes; you can leave this page.</span></div></div>' : '';
+    var topics = d.topics || [], ideas = topics.filter(function (t) { return t.state !== 'made'; });
+    var row = function (t) {
+      var st = t.state === 'making' ? '<span class="chn-st">Being made</span>' : '';
+      var act = t.state === 'idea' ? '<button type="button" class="b2" onclick="studioChannelMake(' + J(t.id) + ')">Make video</button>' +
+        '<button type="button" class="chn-x" aria-label="Remove this topic" title="Remove" onclick="studioChannelDrop(' + J(t.id) + ')">' + ic('x', 14, 2) + '</button>' : '';
+      return '<li class="chn-t"><div class="chn-tx"><b>' + E(t.title) + '</b>' + st + (t.angle ? '<p>' + E(t.angle.charAt(0).toUpperCase() + t.angle.slice(1)) + '</p>' : '') +
+        ((t.seen || []).length ? '<span class="chn-ev">People watched: ' + E(t.seen.join(' · ')) + '</span>' : t.from === 'you' ? '<span class="chn-ev">Your own topic</span>' : '') + '</div><div class="chn-ta">' + act + '</div></li>';
+    };
+    var find = '<button type="button" class="b1" onclick="studioChannelFind()"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Finding…' : 'Find topics') + '</button>';
+    var add = '<div class="chn-add"><input id="chn-new" class="input" placeholder="Add your own topic: a working title" maxlength="70" aria-label="A topic of your own" onkeydown="if(event.key===\'Enter\')studioChannelAdd()">' +
+      '<button type="button" class="b2" onclick="studioChannelAdd()">Add</button></div>' + (ch.msg ? '<p class="pb-err chn-msg" role="alert">' + E(ch.msg) + '</p>' : '');
+    var back = wait + (d.failed && !busy ? '<p class="pb-err chn-msg" role="alert">' + E(d.failed) + '</p>' : '') +
+      (ideas.length ? '<ul class="chn-list">' + ideas.map(row).join('') + '</ul>' : busy ? '' : '<p class="pb-none chn-none">Nothing in the backlog yet. Find topics has Claude look at what people are watching in your subject and suggest eight, each with its angle and a video people watched. It uses a few minutes of your Claude plan.</p>') + add;
+    var vids = d.videos || [], show = ch.all ? vids : vids.slice(0, 6);
+    var made = vids.length ? '<ul class="chn-list">' + show.map(function (v) {
+      return '<li class="chn-t"><div class="chn-tx"><b>' + E(v.title) + '</b>' + (v.done ? '' : '<span class="chn-st">Not finished</span>') + (v.angle ? '<p>' + E(v.angle.charAt(0).toUpperCase() + v.angle.slice(1)) + '</p>' : '') +
+        '<span class="chn-ev">' + E(ago(v.at)) + (v.tested ? ' · best title tested at ' + v.tested.share + '%' : '') + '</span></div><div class="chn-ta">' +
+        (window.studioPublish && (v.done || v.pack) ? '<button type="button" class="b2" onclick="studioPublish(' + J(v.dir) + ')">Publish page</button>' : '') + '</div></li>';
+    }).join('') + '</ul>' + (vids.length > 6 ? '<button type="button" class="chn-more" onclick="studioChannelAll()">' + (ch.all ? 'Show fewer' : 'Show all ' + vids.length) + '</button>' : '')
+      : '<p class="pb-none chn-none">No videos yet. Each one you make is remembered here with its angle, so the next one does not repeat it.</p>';
+    var notes = d.notes || [];
+    var less = (notes.length ? '<ul class="chn-notes">' + notes.map(function (n, i) {
+      return '<li><span>' + E(n) + '</span><button type="button" class="chn-x" aria-label="Remove this lesson" title="Remove" onclick="studioChannelUnnote(' + i + ')">' + ic('x', 14, 2) + '</button></li>';
+    }).join('') + '</ul>' : '<p class="pb-none chn-none">What worked and what did not, one sentence each. Claude reads these before it decides a new video.</p>') +
+      '<div class="chn-add"><input id="chn-note" class="input" placeholder="Titles with a number did better than questions" maxlength="240" aria-label="A lesson learned" onkeydown="if(event.key===\'Enter\')studioChannelNote()">' +
+      '<button type="button" class="b2" onclick="studioChannelNote()">Add</button></div>';
+    return '<div class="pgc pb chn">' + head +
+      sec('Profile', '<span class="pb-aside">Saved as you type. Every new video is decided against it.</span>', prof) +
+      sec('Topics to make', find, back) +
+      sec('What you have made', vids.length ? '<span class="pb-aside">' + vids.length + ' video' + (vids.length > 1 ? 's' : '') + '</span>' : '', made) +
+      sec('Lessons learned', '', less) + '</div>';
+  };
+})();
+
