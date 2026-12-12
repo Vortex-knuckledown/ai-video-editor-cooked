@@ -39,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "long-video" / "scripts"))
 
 STAGES = ("idea", "titles", "thumb", "hook", "copy", "kit")
+THUMBS_TOOL = 3      # raised when thumbnails made by the older tool should be made again (a better cut-out, a new measure)
 LAYOUTS = ("right", "left", "frame", "band", "type", "split")
 TITLE_MAX, TITLE_SEEN = 100, 60          # YouTube's limit; about what a phone shows before it cuts the line
 STOP = set("a an and are as at be but by for from has have how in into is it its not of on or so than that the "
@@ -280,9 +281,11 @@ def made_gaps(edit):
     not be drawn, type too small for a phone, a blurred or black frame, two that are one picture, one not looked at."""
     ex = Path(edit) / "exports"
     made = jload(ex / "thumbnails.json") or {}
-    if made.get("v") != 2:           # made before the measures existed, or not made yet
+    if not any((ex / n).is_file() for n in made if n != "v"):      # not made yet
         return []
-    out, ts = [], [(n, m) for n, m in sorted(made.items()) if isinstance(m, dict) and (ex / n).is_file()]
+    if made.get("tool") != THUMBS_TOOL:
+        return ["the thumbnails were made by an older version of the tool: run `thumbs` again (it is free), then look at the new sheet"]
+    out, ts = [], [(n, m) for n, m in sorted(made.items()) if isinstance(m, dict) and (ex / n).is_file()]      # "v" and "tool" are not pictures
     for i, (n, m) in enumerate(ts, 1):
         if m.get("fell"):
             out.append(f"thumbnail {i}: asked for {m.get('asked')}, drawn as {m.get('layout')} ({m['fell']}): move its `at` to a moment where one thing "
@@ -696,7 +699,7 @@ def cmd_thumbs(edit, title=""):
     out.mkdir(exist_ok=True)
     for old in out.glob("thumbnail-*.jpg"):
         old.unlink()
-    meta, used = {"v": 2}, []
+    meta, used = {"v": 2, "tool": THUMBS_TOOL}, []
     for i, c in enumerate(cs, 1):
         note, base = {}, None
         if c.get("make"):
@@ -719,7 +722,7 @@ def cmd_thumbs(edit, title=""):
                                       "fell": last.get("fell") if lay == c.get("layout") else "", "type": last.get("type") or 0,
                                       "type_min": int(thumbs.TYPE_MIN * (1.5 if tall else 1)), "cut": last.get("cut"),
                                       "hash": str(thumbs.dhash(out / f"thumbnail-{i}.jpg")), **note}
-    names = [n for n in meta if n != "v"]
+    names = [n for n in meta if n.startswith("thumbnail-")]
     (out / "thumbnails.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     ln = length_of(edit)
     thumbs.sheet([out / n for n in names], title or "The video's title", out / "thumbnails-sheet.jpg", mmss(ln) if ln else "8:42")
@@ -804,7 +807,7 @@ def demo():
             (e / "exports" / f"thumbnail-{n}.jpg").write_bytes(b"x" * n)
         ok = {"layout": "band", "asked": "band", "words": "TWO WORDS", "type": 150, "type_min": 84, "sharp": 300, "light": 90, "fell": ""}
         def put(**m):
-            (e / "exports" / "thumbnails.json").write_text(json.dumps({"v": 2, **{f"thumbnail-{n}.jpg": {**ok, "hash": str(7 << (n * 12)), **m.get(str(n), {})} for n in (1, 2, 3)}}), encoding="utf-8")
+            (e / "exports" / "thumbnails.json").write_text(json.dumps({"v": 2, "tool": THUMBS_TOOL, **{f"thumbnail-{n}.jpg": {**ok, "hash": str(7 << (n * 12)), **m.get(str(n), {})} for n in (1, 2, 3)}}), encoding="utf-8")
         put()
         g = made_gaps(e)
         assert len(g) == 3 and all("not been looked at" in x for x in g), g
@@ -824,7 +827,7 @@ def demo():
         put(**{"2": {"hash": str(7 << 12)}})
         assert any("nearly the same picture" in x for x in made_gaps(e))
         (e / "exports" / "thumbnails.json").write_text(json.dumps({"thumbnail-1.jpg": {"layout": "band"}}), encoding="utf-8")
-        assert made_gaps(e) == []                                                        # made before the measures: left alone
+        assert len(made_gaps(e)) == 1 and "older version" in made_gaps(e)[0]             # made by the older tool: made again
         try:
             import cv2
             import numpy as np
