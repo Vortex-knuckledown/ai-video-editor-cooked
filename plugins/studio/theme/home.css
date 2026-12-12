@@ -1016,7 +1016,7 @@ em .hlink, .hlink { font-size: 12px !important; }
 .pb-thumbs img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--tile); }
 .pb-thumbs.tall img { aspect-ratio: 9 / 16; }
 .pb-thumbs figcaption { display: flex; gap: 8px; margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--t3); }
-.pb-thumbs figcaption b { color: var(--ink); font-weight: 600; }
+.pb-thumbs figcaption b { flex: none; white-space: nowrap; color: var(--ink); font-weight: 600; }
 .pb-pre { margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; line-height: 20px; color: var(--t2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow-y: auto; }
 .pb-ch { list-style: none; margin: 0; padding: 0; }
 .pb-ch li { display: flex; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
