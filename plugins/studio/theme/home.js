@@ -144,6 +144,7 @@
     bell: '<path d="M6.2 16.4V11a5.8 5.8 0 1 1 11.6 0v5.4l1.6 2.1H4.6z"/><path d="M10 20.6a2.1 2.1 0 0 0 4 0"/>',
     x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
     trends: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4"/>',
     channel: '<circle cx="12" cy="12" r="2.2"/><path d="M7.6 16.4a6.2 6.2 0 0 1 0-8.8M16.4 7.6a6.2 6.2 0 0 1 0 8.8M4.8 19.2a10.2 10.2 0 0 1 0-14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4"/>'
   };
   document.addEventListener('DOMContentLoaded', function () {
@@ -287,6 +288,7 @@
     'thumbnail': ['Thumbnails', 'Designs three different thumbnails from the video and makes them.', 2],
     'publish': ['Publishing package', 'Titles, thumbnails, description, chapters and tags for every video.', 2],
     'trends': ['Trends', 'Finds the videos in your subject that did far better than their channel usually does.', 2],
+    'radar': ['Radar', 'Lists this month\'s new projects, models and talk about making videos with AI.', 2],
     'channel': ['Channel', 'Remembers who your videos are for and what you have made, and finds topics to make next.', 2],
     'taste': ['Taste', 'Remembers how you like your videos edited.', 3],
     'skill-improver': ['Learn from feedback', 'Turns your notes on a finished video into lasting rules for its style.', 3],
@@ -1192,6 +1194,71 @@
       list = '<p class="pb-none chn-none">Type a subject and press Find. Each video is compared with what its own channel usually gets, so a small channel\'s hit ranks above a big channel\'s ordinary day.</p>';
     }
     return '<div class="pgc pb trd">' + head + form + wait + err + list + '</div>';
+  };
+})();
+
+// ---- Radar: what is new this month for making videos with Claude: new projects on GitHub, the models trending on
+// Hugging Face and the tools launched on Hacker News, from three public lists with no key (the studio plugin's radar
+// skill). A refresh runs in the background; an item can be kept for later. Read from /studio/radar.
+(function () {
+  var rd = { d: null, at: 0, timer: null, tab: 'repo', only: false };
+  var get = function (u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); };
+  var send = function (u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); };
+  var E = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function on() { return typeof rv !== 'undefined' && rv === 'radar'; }
+  function redraw() { if (on() && typeof render === 'function') { try { ui.forceR = true; } catch (e) {} render(); } }
+  function take(d) {
+    var was = JSON.stringify(rd.d); rd.d = d; rd.at = Date.now();
+    if (was !== JSON.stringify(d)) redraw();
+    clearTimeout(rd.timer);
+    if (d && d.running && on()) rd.timer = setTimeout(load, 1200);
+  }
+  function load() { get('/studio/radar').then(take).catch(function () { take({ ok: false }); }); }
+  window.studioRadarLoad = load;
+  window.studioRadarTab = function (k) { rd.tab = k; redraw(); };
+  window.studioRadarOnly = function () { rd.only = !rd.only; redraw(); };
+  window.studioRadarRefresh = function () {
+    if (rd.d && rd.d.running) return;
+    send('/studio/radar', { refresh: true }).then(take).catch(function () { toast('That did not start.'); });
+  };
+  window.studioRadarKeep = function (id, keep) {
+    send('/studio/radar', keep ? { keep: id } : { drop: id }).then(function (d) { if (d.msg) toast(d.msg); take(d); }).catch(function () { toast('That was not saved.'); });
+  };
+  var num = function (v) { return v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(v || 0); };
+  function ago(at) { var m = Math.round((Date.now() / 1000 - at) / 60); return m < 2 ? 'just now' : m < 90 ? m + ' minutes ago' : m < 2880 ? Math.round(m / 60) + ' hours ago' : Math.round(m / 1440) + ' days ago'; }
+  var TABS = [['repo', 'Projects'], ['model', 'Models'], ['talk', 'Launched']];
+  var NOTE = { repo: 'Projects created on GitHub in the last 30 days about video skills, motion graphics, thumbnails and YouTube tools, most starred first.',
+    model: 'The models trending on Hugging Face now for video, pictures, voice and music. Each needs its own download to try.',
+    talk: 'Tools people launched on Hacker News in the last 30 days about video, animation, thumbnails or YouTube, most points first.' };
+  window.studioRadarView = function () {
+    if (!rd.d && Date.now() - rd.at > 4000) { rd.at = Date.now(); load(); }
+    var d = rd.d, busy = d && d.running;
+    var head = '<div class="pb-top"><div class="ph"><h1>Radar</h1><p>New projects, models and launches for making videos with AI. Nothing here is installed or run.</p></div>' +
+      (d && d.ok ? '<div class="rdr-act">' + (d.at ? '<span class="pb-aside">Checked ' + ago(d.at) + '</span>' : '') + '<button type="button" class="' + (d.at ? 'b2' : 'b1') + '" onclick="studioRadarRefresh()"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Checking…' : d.at ? 'Check again' : 'Check now') + '</button></div>' : '') + '</div>';
+    if (!d) return '<div class="pgc pb rdr">' + head + '<p class="pb-none">Loading…</p></div>';
+    if (d.ok === false) return '<div class="pgc pb rdr">' + head + '<p class="pb-none">The radar is not installed with this copy of Framewise.</p></div>';
+    var wait = busy ? '<div class="pb-wait" role="status"><i></i><div><b>' + E(d.step || 'Starting') + '</b><span>Reading three public lists. Under a minute.</span></div></div>' : '';
+    var err = d.error && !busy ? '<p class="pb-err chn-msg" role="alert">' + E(d.error) + '</p>' : '';
+    var miss = !busy && d.missed && d.missed.length ? '<p class="trd-note rdr-miss">Not refreshed this time: ' + E(d.missed.join('; ')) + '. Its last list is shown.</p>' : '';
+    if (!d.at && !d.rows.length) return '<div class="pgc pb rdr">' + head + wait + err + (busy ? '' : '<p class="pb-none chn-none">Nothing checked yet. Press Check now: it asks GitHub, Hugging Face and Hacker News what is new, with no account and no key.</p>') + '</div>';
+    var count = function (k) { return d.rows.filter(function (r) { return r.kind === k && (!rd.only || r.kept); }).length; };
+    var tabs = '<div class="rdr-bar"><div class="trd-pills" role="tablist">' + TABS.map(function (t) {
+      var fresh = d.rows.filter(function (r) { return r.kind === t[0] && r.new; }).length;
+      return '<button type="button" role="tab" class="pill' + (rd.tab === t[0] ? ' on' : '') + '" aria-selected="' + (rd.tab === t[0]) + '" onclick="studioRadarTab(\'' + t[0] + '\')">' + t[1] + ' <span class="rdr-n">' + count(t[0]) + '</span>' + (fresh ? '<i class="rdr-dot" title="' + fresh + ' new"></i>' : '') + '</button>';
+    }).join('') + '</div><button type="button" class="pill' + (rd.only ? ' on' : '') + '" aria-pressed="' + rd.only + '" onclick="studioRadarOnly()">Kept ' + d.kept + '</button></div>';
+    var rows = d.rows.filter(function (r) { return r.kind === rd.tab && (!rd.only || r.kept); });
+    var list = rows.length ? '<ul class="chn-list">' + rows.map(function (r) {
+      var bits = [num(r.n) + ' ' + r.unit];
+      if (r.kind === 'model') bits.unshift(E(r.topic));
+      if (r.born) bits.push((r.kind === 'talk' ? 'posted ' : 'created ') + E(r.born));
+      if (r.gone) bits.push('no longer on the list');
+      return '<li class="chn-t rdr-row"><div class="chn-tx"><b><a href="' + E(r.url) + '" target="_blank" rel="noopener">' + E(r.name) + '</a>' + (r.new ? '<span class="rdr-new">New</span>' : '') + '</b>' +
+        (r.what && r.kind === 'repo' ? '<span class="chn-ev rdr-what">' + E(r.what) + '</span>' : '') +
+        '<span class="chn-ev">' + bits.join(' · ') + '</span>' +
+        (r.use ? '<span class="trd-x' + (r.use === 'Free to use' ? '' : ' none') + '" title="Licence: ' + E(r.licence) + '">' + E(r.use) + (r.licence && r.licence !== 'none' ? ' · ' + E(r.licence) : '') + '</span>' : '') + '</div>' +
+        '<div class="chn-ta"><button type="button" class="b2" aria-pressed="' + !!r.kept + '" onclick="studioRadarKeep(' + J(r.id) + ', ' + !r.kept + ')">' + (r.kept ? 'Kept' : 'Keep') + '</button></div></li>';
+    }).join('') + '</ul>' : '<p class="pb-none chn-none">' + (rd.only ? 'Nothing kept here yet.' : 'Nothing on this list this time.') + '</p>';
+    return '<div class="pgc pb rdr">' + head + wait + err + tabs + list + '<p class="trd-note">' + NOTE[rd.tab] + ' To use one, keep it and ask Claude to study it: it is read for ideas, never run.</p>' + miss + '</div>';
   };
 })();
 

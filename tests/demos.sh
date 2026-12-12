@@ -34,6 +34,8 @@ echo "== studio channel/scripts/channel.py demo"   # studio: the channel's profi
 "$PY" plugins/studio/skills/channel/scripts/channel.py demo || failed+=("channel.py demo")
 echo "== studio trends/scripts/trends.py demo"   # studio: outliers from a pretend YouTube Data API, no network
 "$PY" plugins/studio/skills/trends/scripts/trends.py demo || failed+=("trends.py demo")
+echo "== studio radar/scripts/radar.py demo"   # studio: new projects, models and talk from pretend public lists, no network
+"$PY" plugins/studio/skills/radar/scripts/radar.py demo || failed+=("radar.py demo")
 echo "== logo-pack/scripts/logos.mjs demo"
 node "$A/logo-pack/scripts/logos.mjs" demo || failed+=("logos.mjs demo")
 echo "== motion/scripts/verify.mjs demo"

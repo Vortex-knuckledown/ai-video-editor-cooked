@@ -20,11 +20,11 @@
       "name": "studio",
       "source": "./plugins/studio",
       "description": "New videos with no footage of your own: a fully animated video from a text prompt (a script in scenes, an animation per scene, and any of an AI voiceover, on-screen text and music), and the best moments of long streams and gameplay videos as short clips with a facecam layout, captions, a cover image and a post caption; a long researched video from one prompt with found footage, pictures and graphics; UGC-style ads cut from filmed clips with different hooks; subtitle files in other languages for any finished video; and a publishing package for every video (idea, titles, thumbnails, description, chapters, tags) from shared idea, story, copywriting, hook, title and thumbnail skills. Uses the ai-editor plugin's animation, sound, transcription and renderer.",
-      "version": "0.30.0",
+      "version": "0.31.0",
       "category": "media",
       "tags": ["video", "animation", "clips"],
       "keywords": ["animated-video", "explainer", "text-to-video", "voiceover", "motion-graphics", "stream-clips", "gaming", "twitch"],
-      "skills": ["./skills/animated-video", "./skills/stream-clips", "./skills/subtitles", "./skills/long-video", "./skills/ugc-ad", "./skills/viewer-test", "./skills/channel", "./skills/trends", "./skills/research", "./skills/brand", "./skills/idea", "./skills/story", "./skills/copywriting", "./skills/hook", "./skills/title", "./skills/thumbnail", "./skills/publish"]
+      "skills": ["./skills/animated-video", "./skills/stream-clips", "./skills/subtitles", "./skills/long-video", "./skills/ugc-ad", "./skills/viewer-test", "./skills/channel", "./skills/trends", "./skills/radar", "./skills/research", "./skills/brand", "./skills/idea", "./skills/story", "./skills/copywriting", "./skills/hook", "./skills/title", "./skills/thumbnail", "./skills/publish"]
     },
     {
       "name": "ai-editor",

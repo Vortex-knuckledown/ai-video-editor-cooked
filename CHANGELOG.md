@@ -2,6 +2,33 @@
 
 What changed for every user, newest first.
 
+## studio 0.31.0 (this fork, 2026-12-12)
+
+- **Thumbnails are designed, not captured.** A thumbnail can now be a picture made for the purpose: Claude writes it
+  as a page from one of eleven recipes (a scene with a tilted label, one object in empty space, a serif line with
+  one word underlined, two halves set against each other, a circle that enlarges a detail and others), using a real
+  cut-out from the video or a scene drawn in the video's own look. Framewise draws it and measures it: the words
+  large enough for a phone, inside the picture, not cut off, clear of the corner where the length sits, and no small
+  type anywhere. A frame of the video with words on it is now only the fallback.
+- **Your thumbnails among the ones people watched.** With a YouTube key saved, a sheet shows your three mixed in
+  with the thumbnails of the most-watched videos on the subject, so one that disappears beside them is redesigned
+  before you publish.
+- **Scripts are written to the videos that beat their channel's usual**, are read by the critic for where a viewer
+  would leave and for lines any channel could have said, and get three passes after the draft (cut, clear, kept).
+  A short's opening is now three things at once: the picture, one sentence of 12 words or fewer, and words on
+  screen that say what the voice does not.
+- **A pilot before a long animated video.** For a video of more than six scenes, two scenes are built first and the
+  opening one is shown to you, so a look you do not like costs about six minutes instead of an hour. Your notes on
+  it change the whole film's design, not one scene.
+- **More to learn from.** Twelve more open projects found in this month's research (shot recipe cards, whole
+  explainer pipelines, scriptwriting and thumbnail methods) are in the list the builders read for ideas. They are
+  fetched onto your Mac as text and never run.
+- **A Radar page: what is new this month.** Press Check now and Framewise asks GitHub, Hugging Face and Hacker
+  News, with no account and no key, for the new projects about video skills, motion graphics, thumbnails and
+  YouTube tools, the models trending for video, pictures, voice and music, and the video tools people launched this month.
+  Each shows what its licence lets you do. New ones since your last look are marked, and you can keep any for
+  later and ask Claude to study it. Nothing on the page is installed or run.
+
 ## studio 0.30.0 (this fork, 2026-12-12)
 
 - **A Trends page: what people are watching in your subject, with real numbers.** Type a subject and Framewise asks
@@ -16,19 +43,6 @@ What changed for every user, newest first.
 - **Find topics and research now use those numbers.** With a key saved, Claude builds the channel's topics and a
   video's research on counted outliers instead of what a web search happens to show, and can read a strong video's
   captions to see how its opening works. Without a key they work as before.
-- **Thumbnails are designed, not captured.** A thumbnail can now be a picture made for the purpose: Claude writes it
-  as a page from one of eleven recipes (a scene with a tilted label, one object in empty space, a serif line with
-  one word underlined, two halves set against each other, a circle that enlarges a detail and others), using a real
-  cut-out from the video or a scene drawn in the video's own look. Framewise draws it and measures it: the words
-  large enough for a phone, inside the picture, not cut off, clear of the corner where the length sits, and no small
-  type anywhere. A frame of the video with words on it is now only the fallback.
-- **Your thumbnails among the ones people watched.** With a YouTube key saved, a sheet shows your three mixed in
-  with the thumbnails of the most-watched videos on the subject, so one that disappears beside them is redesigned
-  before you publish.
-- **Scripts are written to the videos that beat their channel's usual**, are read by the critic for where a viewer
-  would leave and for lines any channel could have said, and get three passes after the draft (cut, clear, kept).
-  A short's opening is now three things at once: the picture, one sentence of 12 words or fewer, and words on
-  screen that say what the voice does not.
 - Not covered: Instagram Reels and TikTok. Neither offers a way to search what is trending that an app like this is
   allowed to use, so those still come from links you paste.
 

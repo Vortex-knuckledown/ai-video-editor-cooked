@@ -501,6 +501,47 @@ def studio_trends_find(opts, run=None):
     threading.Thread(target=work, daemon=True).start()
 
 
+def studio_radar_mod():
+    """studio: the radar skill's radar.py, loaded once: what is new this month for making videos with Claude."""
+    if "r" not in _PKG:
+        f = studio_script("radar", "radar.py")
+        m = None
+        if f:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("studio_radar", f)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+        _PKG["r"] = m
+    return _PKG["r"]
+
+
+_RADAR = {"state": None, "step": "", "error": ""}   # studio: the Radar page's one refresh at a time
+
+
+def studio_radar():
+    """studio: the Radar page: the saved list, and whether a refresh is running."""
+    rm = studio_radar_mod()
+    if not rm:
+        return {"ok": False}
+    return {"ok": True, "running": _RADAR["state"] == "running", "step": _RADAR["step"], "error": _RADAR["error"], **rm.view()}
+
+
+def studio_radar_refresh(force=False, run=None):
+    """studio: one refresh in the background, from three public lists, with no key. `run` stands in for them in the self-check."""
+    rm = studio_radar_mod()
+    if _RADAR["state"] == "running":
+        return
+    _RADAR.update(state="running", step="Starting", error="")
+
+    def work():
+        try:
+            (run or rm.refresh)(force=force, say=lambda t: _RADAR.update(step=t))
+            _RADAR.update(state="done", step="")
+        except Exception as e:
+            _RADAR.update(state="failed", step="", error=str(e) if isinstance(e, rm.Refused) else f"The refresh stopped: {e}")
+    threading.Thread(target=work, daemon=True).start()
+
+
 _AUTOPUB_AT = [0.0]
 
 
@@ -2979,6 +3020,8 @@ def make_handler(token):
                 return self.send(200, studio_channel())
             if path == "/studio/trends":   # studio: the Trends page
                 return self.send(200, studio_trends())
+            if path == "/studio/radar":    # studio: the Radar page
+                return self.send(200, studio_radar())
             if path == "/studio/youtube":   # studio: the YouTube connection, and for a video what an upload would send
                 dq = q.get("dir", [""])[0]
                 d = Path(dq).resolve() if dq else None
@@ -3225,6 +3268,19 @@ def make_handler(token):
                 return self.send(200, studio_pocket("install"))
             if path == "/studio/claude":   # studio: sign in to Claude (the browser opens) or sign out
                 return self.send(200, studio_claude_do((body or {}).get("do") if isinstance(body, dict) else None))
+            if path == "/studio/radar":    # studio: the Radar page: refresh the list, or keep one for later
+                b_, rm = body if isinstance(body, dict) else {}, studio_radar_mod()
+                if not rm:
+                    return self.send(400, {"ok": False})
+                msg = ""
+                if b_.get("refresh"):
+                    studio_radar_refresh(force=True)
+                elif b_.get("keep") or b_.get("drop"):
+                    if not rm.keep(str(b_.get("keep") or b_.get("drop")), bool(b_.get("keep"))):
+                        msg = "That is no longer on the list."
+                st = studio_radar()
+                st["msg"] = msg
+                return self.send(200, st)
             if path == "/studio/trends":   # studio: the Trends page: a search with the user's YouTube key, or a found video kept as a topic
                 b_, tm = body if isinstance(body, dict) else {}, studio_trends_mod()
                 if not tm:
@@ -5706,6 +5762,21 @@ def demo():
     assert ran and ran[0][0] == "unlisted" and get("/studio/youtube?dir=" + quote(str(pe)))["up"]["state"] == "done"
     assert post("/studio/youtube", {"clear": str(pe)})["ok"] and get("/studio/youtube?dir=" + quote(str(pe)))["up"] is None
     assert not post("/studio/youtube", {"disconnect": True, "forget": True})["client"]
+    # studio: the Radar page. Empty until refreshed; a refresh runs in the background; one item is kept and let go
+    r0 = get("/studio/radar")
+    assert r0["ok"] and not r0["running"] and r0["rows"] == [] and r0["at"] == 0, r0
+    rmod = studio_radar_mod()
+    rrow = {"id": "gh:maker/shot-cards", "kind": "repo", "topic": "motion", "name": "maker/shot-cards", "what": "Shot recipes for video", "url": "https://github.com/maker/shot-cards",
+            "n": 90, "unit": "stars", "licence": "MIT", "use": "Free to use", "born": "2026-12-01", "new": False}
+    studio_radar_refresh(run=lambda force=False, say=None: (say("Asking GitHub"), rmod.save({**rmod.load(), "at": 5, "rows": [rrow]})))
+    for _ in range(50):
+        if _RADAR["state"] == "done":
+            break
+        time.sleep(0.05)
+    r1 = get("/studio/radar")
+    assert r1["at"] == 5 and r1["rows"][0]["name"] == "maker/shot-cards" and not r1["rows"][0]["kept"] and not r1["running"], r1
+    assert post("/studio/radar", {"keep": "gh:maker/shot-cards"})["rows"][0]["kept"] and "no longer" in post("/studio/radar", {"keep": "gh:no/one"})["msg"]
+    assert not post("/studio/radar", {"drop": "gh:maker/shot-cards"})["rows"][0]["kept"]
     # studio: the Trends page. No key, no search; with one, a search runs in the background and a found video becomes a topic
     t0 = get("/studio/trends")
     assert t0["ok"] and not t0["key"] and not t0["running"] and t0["result"] is None and t0["regions"]["US"], t0
