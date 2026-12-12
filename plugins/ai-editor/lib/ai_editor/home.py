@@ -399,6 +399,59 @@ def studio_channel(jobs=None):
     return st
 
 
+def studio_youtube_mod():
+    """studio: the publish skill's youtube.py, loaded once: the user's own YouTube connection and the upload."""
+    if "y" not in _PKG:
+        f = studio_script("publish", "youtube.py")
+        m = None
+        if f:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("studio_youtube", f)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+        _PKG["y"] = m
+    return _PKG["y"]
+
+
+_YT_UP = {}   # studio: uploads to YouTube, video folder -> {"state": running|done|failed, "sent", "total", "step", "error"}
+
+
+def studio_youtube(d=None, opts=None):
+    """studio: the YouTube connection for Settings, and for a video's Publish page what an upload would send, how far
+    one has got, and where the last one went."""
+    ym = studio_youtube_mod()
+    if not ym:
+        return {"ok": False}
+    out = dict(ym.status(), ok=True, categories=ym.CATEGORIES)
+    if d is not None:
+        o = opts or {}
+        try:
+            out["plan"] = {k: v for k, v in ym.plan(d, o.get("privacy") or "private", o.get("thumb"), o.get("category"), bool(o.get("kids")), bool(o.get("synthetic"))).items()
+                           if k not in ("description", "file", "edit")}
+        except Exception as e:   # a folder with nothing to read yet
+            out["plan"] = {"stop": [str(e) or "This video cannot be read yet."], "note": [], "thumbs": [], "tags": []}
+        out["up"] = _YT_UP.get(str(d))
+        out["record"] = ym.record(d)
+    return out
+
+
+def studio_youtube_upload(d, opts, run=None):
+    """studio: one upload in the background, started by the user's own press on the video's Publish page."""
+    ym, key = studio_youtube_mod(), str(d)
+    if (_YT_UP.get(key) or {}).get("state") == "running":
+        return
+    _YT_UP[key] = {"state": "running", "sent": 0, "total": 0, "step": "Starting", "error": ""}
+
+    def work():
+        try:
+            (run or ym.upload)(d, opts.get("privacy") or "private", opts.get("thumb"), opts.get("category"), bool(opts.get("kids")), bool(opts.get("synthetic")),
+                               progress=lambda **k: _YT_UP[key].update(k))
+            _YT_UP[key].update(state="done", step="Done")
+        except Exception as e:
+            _YT_UP[key].update(state="failed", error=str(e) if isinstance(e, ym.Refused) else f"The upload stopped: {e}")
+    threading.Thread(target=work, daemon=True).start()
+
+
 _AUTOPUB_AT = [0.0]
 
 
@@ -2718,6 +2771,8 @@ def make_handler(token):
             self.wfile.write(body)
 
         def do_GET(self):
+            if urlsplit(self.path).path == "/studio/youtube/callback":   # studio: Google's answer to the sign-in, in the user's own browser (no cookie there): let in by the one-time state it carries
+                return self.youtube_back()
             if not self.authorized():
                 return self.send(403, {"error": "open the page with the URL home.py printed"})
             path = unquote(urlsplit(self.path).path)
@@ -2873,6 +2928,12 @@ def make_handler(token):
                 return self.send(200, studio_publish(d))
             if path == "/studio/channel":   # studio: the Channel page
                 return self.send(200, studio_channel())
+            if path == "/studio/youtube":   # studio: the YouTube connection, and for a video what an upload would send
+                dq = q.get("dir", [""])[0]
+                d = Path(dq).resolve() if dq else None
+                if d is not None and d not in library.edit_dirs():
+                    return self.send(404, {})
+                return self.send(200, studio_youtube(d, {k: v[0] for k, v in q.items()}))
             if path == "/studio/pocket":   # studio: is the Studio voice installed
                 return self.send(200, studio_pocket())
             if path == "/studio/claude":   # studio: whose Claude account does the editing (claude auth status), for Settings
@@ -3140,6 +3201,37 @@ def make_handler(token):
                 st = studio_channel()
                 st["msg"] = msg[:1].upper() + msg[1:]
                 return self.send(200, st)
+            if path == "/studio/youtube":   # studio: the user's own YouTube: the client they made, sign in, sign out, and an upload they pressed
+                b_, ym = body if isinstance(body, dict) else {}, studio_youtube_mod()
+                if not ym:
+                    return self.send(400, {"ok": False})
+                try:
+                    if isinstance(b_.get("client"), dict):
+                        ym.set_client(b_["client"].get("id"), b_["client"].get("secret"))
+                    elif b_.get("connect"):
+                        url = ym.connect(f"http://127.0.0.1:{self.server.server_address[1]}/studio/youtube/callback")
+                        if not b_.get("quiet"):   # the self-check asks for the address only
+                            webbrowser.open(url)
+                        return self.send(200, dict(studio_youtube(), started=True, **({"url": url} if b_.get("quiet") else {})))
+                    elif b_.get("disconnect"):
+                        ym.disconnect(forget=bool(b_.get("forget")))
+                    elif isinstance(b_.get("upload"), dict):
+                        u = b_["upload"]
+                        d = Path(str(u.get("dir") or "")).resolve()
+                        if d not in library.edit_dirs():
+                            return self.send(404, {})
+                        if not ym.status()["connected"]:
+                            raise ym.Refused("YouTube is not connected. Connect it in Settings, Publishing.")
+                        stop = ym.plan(d, u.get("privacy") or "private", u.get("thumb"), u.get("category"))["stop"]
+                        if stop:
+                            raise ym.Refused(stop[0])
+                        studio_youtube_upload(d, u)
+                        return self.send(200, studio_youtube(d, u))
+                    elif b_.get("clear"):   # a finished or failed upload's line is put away
+                        _YT_UP.pop(str(Path(str(b_["clear"])).resolve()), None)
+                except ym.Refused as e:
+                    return self.send(200, dict(studio_youtube(), ok=False, msg=str(e)))
+                return self.send(200, studio_youtube())
             if path == "/studio/publish":   # studio: the Publish page's own two changes: the title to use, and the switch
                 b_ = body if isinstance(body, dict) else {}
                 if "auto" in b_:
@@ -3880,6 +3972,25 @@ def make_handler(token):
             j = update(lambda d: queue(d, "publish", {"edit": str(edit)}))
             claude_for(j["id"])
             return self.send(200, {"id": j["id"], "ids": [j["id"]], "edits": [str(edit)]})
+
+        def youtube_back(self):   # studio: Google's answer to the YouTube sign-in
+            """The browser comes back from Google with a code. Only a sign-in this app started (its one-time state) is
+            let in; the code becomes the connection, and the tab says to go back to the app."""
+            import html
+            q = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+            ym = studio_youtube_mod()
+            host = (self.headers.get("Host") or "").split(":")[0]
+            if not ym or host not in ("127.0.0.1", "localhost") or not ym.pending(q.get("state")):
+                return self.send(403, b"<!doctype html><meta charset=utf-8><title>Framewise</title><body style='font:16px/24px -apple-system,system-ui,sans-serif;padding:48px;max-width:480px'>"
+                                      b"<h1 style='font-size:20px'>This sign-in is no longer open</h1><p>Go back to Framewise and press Connect again.</p>", "text/html; charset=utf-8")
+            try:
+                st = ym.finish(q.get("state"), q.get("code"), q.get("error"))
+                head_, text = "YouTube is connected", f"Framewise can now upload to {html.escape(st['channel'])} when you press Upload. You can close this tab and go back to Framewise."
+            except ym.Refused as e:
+                head_, text = "YouTube was not connected", html.escape(str(e))
+            page = ("<!doctype html><meta charset=utf-8><title>Framewise</title><body style='font:16px/24px -apple-system,system-ui,sans-serif;padding:48px;max-width:480px;"
+                    f"color:#0A0A0A;background:#FAFAFA'><h1 style='font-size:20px;line-height:28px'>{head_}</h1><p>{text}</p>")
+            return self.send(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
         def channel(self, b, d):   # studio: the channel's topics
             """Topics for the backlog, and a first profile when there is none: one JOB channel for its own Claude. Read back by /studio/channel."""
@@ -5489,6 +5600,35 @@ def demo():
     assert post("/job", {"type": "publish", "dir": str(pe)}).get("running") and len(pubs) == n0 + 1      # not twice
     assert job_line(next(j for j in read()["jobs"] if j["id"] == r["id"]), read()["root"]).startswith(f"JOB publish edit={pe.resolve()} root=")
     update(lambda d: [j.update(state="done", finished=time.time()) for j in d["jobs"] if j["type"] == "publish"])
+    # studio: YouTube. The user's own client, a sign-in that only its one-time state lets back in, an upload only when connected
+    y0 = get("/studio/youtube")
+    assert y0["ok"] and not y0["client"] and not y0["connected"] and y0["categories"][0] == ["27", "Education"], y0
+    assert post("/studio/youtube", {"client": {"id": "nope", "secret": "x"}})["msg"].startswith("That is not a client ID")
+    assert post("/studio/youtube", {"client": {"id": "123456-abcdef.apps.googleusercontent.com", "secret": "GOCSPX-" + "a" * 28}})["client"]
+    yc = post("/studio/youtube", {"connect": True, "quiet": True})
+    assert yc["started"] and "accounts.google.com" in yc["url"] and "%2Fstudio%2Fyoutube%2Fcallback" in yc["url"], yc
+    for bad in ("/studio/youtube/callback?state=nope&code=x", "/studio/youtube/callback"):
+        try:
+            urllib.request.urlopen(base + bad, timeout=10)   # no cookie, no token: only a known state gets in
+            raise AssertionError(bad)
+        except urllib.error.HTTPError as e:
+            assert e.code == 403 and b"no longer open" in e.read(), bad
+    yst = parse_qs(urlsplit(yc["url"]).query)["state"][0]
+    back = urllib.request.urlopen(base + f"/studio/youtube/callback?state={yst}&error=access_denied", timeout=10).read()
+    assert b"YouTube was not connected" in back and b"access_denied" in back and not get("/studio/youtube")["connected"]
+    yp = get("/studio/youtube?dir=" + quote(str(pe)))
+    assert yp["plan"]["name"] and yp["up"] is None and yp["record"] is None, yp
+    yu = post("/studio/youtube", {"upload": {"dir": str(pe)}})
+    assert yu["ok"] is False and "not connected" in yu["msg"], yu
+    ran = []
+    studio_youtube_upload(pe.resolve(), {"privacy": "unlisted"}, run=lambda d, *a, progress=None: (progress(sent=5, total=5, step="Uploading the video"), ran.append(a)))
+    for _ in range(50):
+        if (_YT_UP.get(str(pe.resolve())) or {}).get("state") == "done":
+            break
+        time.sleep(0.05)
+    assert ran and ran[0][0] == "unlisted" and get("/studio/youtube?dir=" + quote(str(pe)))["up"]["state"] == "done"
+    assert post("/studio/youtube", {"clear": str(pe)})["ok"] and get("/studio/youtube?dir=" + quote(str(pe)))["up"] is None
+    assert not post("/studio/youtube", {"disconnect": True, "forget": True})["client"]
     # studio: the Channel page. A profile field, a topic of the user's own, a lesson; Find topics is one JOB channel
     c0 = get("/studio/channel")
     assert c0["ok"] and not c0["has"] and not c0["running"] and c0["gaps"] and c0["topics"] == [], c0

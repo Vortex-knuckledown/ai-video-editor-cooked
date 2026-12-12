@@ -558,7 +558,7 @@
       publishing: function () {
         if (set.autopub == null) { set.autopub = true; get('/studio/publish?auto=1').then(function (d) { set.autopub = d.auto !== false; redraw(); }).catch(function () {}); }
         return '<div class="fw-sec-h"><h2>Publishing</h2><p>What every finished video comes with, and where it can be posted.</p></div>' +
-          '<div class="scd"><label class="srow" style="cursor:pointer"><div><div>Publishing package for every video</div><div class="t2" style="white-space:normal">When an edit of your own footage is finished, Claude writes its titles, thumbnails, description and tags. Videos made from a prompt always get theirs. Uses your Claude plan for a few minutes a video.</div></div><input type="checkbox" class="st-check" ' + (set.autopub ? 'checked' : '') + ' onchange="studioSetAuto(this.checked)"></label></div>' + stPost();
+          '<div class="scd"><label class="srow" style="cursor:pointer"><div><div>Publishing package for every video</div><div class="t2" style="white-space:normal">When an edit of your own footage is finished, Claude writes its titles, thumbnails, description and tags. Videos made from a prompt always get theirs. Uses your Claude plan for a few minutes a video.</div></div><input type="checkbox" class="st-check" ' + (set.autopub ? 'checked' : '') + ' onchange="studioSetAuto(this.checked)"></label></div>' + (window.studioYouTubeCard ? studioYouTubeCard() : '') + stPost();
       },
       storage: function () {
         return '<div class="fw-sec-h"><h2>Storage</h2><p>Where your videos live, what Framewise downloaded, and what it may look through.</p></div>' + stFolder() + resCard() +
@@ -991,6 +991,7 @@
     return '<div class="pgc pb">' + head(acts) + wait + left +
       sec('Title', '<span class="pb-aside">The one marked is used in the kit</span>', titles) +
       sec(d.vertical ? 'Covers' : 'Thumbnails', d.test ? '<span class="pb-aside">Share of ' + ((d.test || {}).viewers || 50) + ' simulated viewers</span>' : '', thumbs) +
+      (window.studioYouTubeSection ? studioYouTubeSection(pb.dir, img) : '') +
       (d.description ? sec('Description', copyBtn('description'), '<pre class="pb-pre">' + E(d.description) + '</pre>') : '') +
       (d.chapters.length ? sec('Chapters', copyBtn('chapters'), '<ol class="pb-ch">' + d.chapters.map(function (c) { return '<li><em>' + E(c[0]) + '</em><span>' + E(c[1]) + '</span></li>'; }).join('') + '</ol>') : '') +
       (d.tags.length ? sec('Tags', copyBtn('tags'), '<div class="pb-tags">' + d.tags.map(function (t) { return '<span>' + E(t) + '</span>'; }).join('') + '</div>') : '') +
@@ -1110,6 +1111,145 @@
       sec('Topics to make', find, back) +
       sec('What you have made', vids.length ? '<span class="pb-aside">' + vids.length + ' video' + (vids.length > 1 ? 's' : '') + '</span>' : '', made) +
       sec('Lessons learned', '', less) + '</div>';
+  };
+})();
+
+// ---- YouTube: the user's own channel. Settings, Publishing holds the connection (their own Google client, then
+// Google's sign-in in the browser); a video's Publish page holds the upload: what will be sent, who can see it, and
+// one button that asks once more before anything leaves this computer. Read from /studio/youtube.
+(function () {
+  var yt = { s: null, at: 0, dir: null, v: null, vat: 0, timer: null, wait: 0, msg: '', ask: false, again: false, edit: false,
+    o: { privacy: 'private', category: '27', kids: false, synthetic: false, thumb: null } };
+  var get = function (u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); };
+  var send = function (u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); };
+  var E = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function typing() { var a = document.activeElement; return !!(a && a.closest && a.closest('.yt-card') && a.tagName === 'INPUT'); }
+  function redraw(force) { try { if ((rv === 'publish' || rv === 'settings') && (force || !typing())) { ui.forceR = true; render(); } } catch (e) {} }
+  function loadS() {
+    yt.at = Date.now();
+    get('/studio/youtube').then(function (d) {
+      var was = JSON.stringify(yt.s); yt.s = d;
+      if (d.connected) yt.wait = 0;
+      if (was !== JSON.stringify(d)) redraw();
+      if (yt.wait > Date.now() && !d.connected) setTimeout(loadS, 2500);      // back from Google's page: the card follows by itself
+    }).catch(function () {});
+  }
+  function q() { var o = yt.o; return '&privacy=' + o.privacy + '&category=' + o.category + (o.thumb ? '&thumb=' + encodeURIComponent(o.thumb) : ''); }
+  function loadV() {
+    if (!yt.dir) return;
+    var dir = yt.dir; yt.vat = Date.now();
+    get('/studio/youtube?dir=' + encodeURIComponent(dir) + q()).then(function (d) {
+      if (yt.dir !== dir) return;
+      var was = JSON.stringify(yt.v); yt.v = d; yt.s = d;
+      if (was !== JSON.stringify(d)) redraw();
+      clearTimeout(yt.timer);
+      if (d.up && d.up.state === 'running') yt.timer = setTimeout(loadV, 1500);
+    }).catch(function () {});
+  }
+  addEventListener('focus', function () { try { if (rv === 'settings') loadS(); if (rv === 'publish') loadV(); } catch (e) {} });
+
+  // ---- Settings, Publishing
+  window.studioYouTubeSave = function () {
+    var i = document.getElementById('yt-id'), k = document.getElementById('yt-secret');
+    send('/studio/youtube', { client: { id: i ? i.value : '', secret: k ? k.value : '' } }).then(function (d) { yt.msg = d.ok === false ? d.msg : ''; yt.s = d; yt.edit = d.ok === false; redraw(true); });
+  };
+  window.studioYouTubeConnect = function () {
+    send('/studio/youtube', { connect: true }).then(function (d) {
+      yt.msg = d.ok === false ? d.msg : ''; yt.s = d;
+      if (d.started) { yt.wait = Date.now() + 300000; setTimeout(loadS, 2500); }
+      redraw(true);
+    });
+  };
+  window.studioYouTubeOff = function (forget) { yt.wait = 0; send('/studio/youtube', { disconnect: true, forget: !!forget }).then(function (d) { yt.msg = ''; yt.s = d; yt.v = null; yt.edit = false; redraw(true); }); };
+  window.studioYouTubeEdit = function (on) { yt.edit = on; yt.msg = ''; redraw(true); };
+  window.studioYouTubeCard = function () {
+    if (!yt.s || Date.now() - yt.at > 20000) loadS();
+    var s = yt.s || {};
+    if (s.ok === false) return '';
+    var waiting = yt.wait > Date.now() && !s.connected;
+    var pill = s.connected ? '<span class="fw-pill ok">Connected</span>' : waiting ? '<span class="fw-pill">Waiting for Google…</span>' : '<span class="fw-pill">Not connected</span>';
+    var err = yt.msg ? '<p class="pb-err yt-msg" role="alert">' + E(yt.msg) + '</p>' : '';
+    var body;
+    if (s.connected) {
+      body = '<div class="srow"><div><div>' + E(s.channel || 'Your channel') + '</div><div class="t2" style="white-space:normal">Uploads go to this channel, only when you press Upload on a video\'s Publish page.</div></div>' +
+        '<button class="b2 s" onclick="studioYouTubeOff(false)">Disconnect</button></div>';
+    } else if (s.client && !yt.edit) {
+      body = '<div class="srow"><div><div>Sign in with Google</div><div class="t2" style="white-space:normal">Your browser opens on Google\'s own page. Pick the account that owns the channel and allow uploads. ' +
+        (waiting ? 'This card updates when you are back.' : 'Framewise never sees your password.') + '</div></div>' +
+        '<button class="b1 s" onclick="studioYouTubeConnect()">' + (waiting ? 'Open again' : 'Connect YouTube') + '</button></div>' +
+        '<div class="yt-foot"><button type="button" class="ul q" onclick="studioYouTubeEdit(true)">Use a different client</button></div>';
+    } else {
+      body = '<ol class="yt-steps"><li>In <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud</a>, make a project and turn on YouTube Data API v3.</li>' +
+        '<li>Set up the consent screen as External, and add your own Google account under Test users.</li>' +
+        '<li>Under <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a>, create an OAuth client ID of type Desktop app.</li>' +
+        '<li>Paste its client ID and client secret here.</li></ol>' +
+        '<div class="yt-form"><label for="yt-id"><span>Client ID</span><input id="yt-id" class="input" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></label>' +
+        '<label for="yt-secret"><span>Client secret</span><input id="yt-secret" class="input" type="password" autocomplete="off" spellcheck="false" placeholder="GOCSPX-…" onkeydown="if(event.key===\'Enter\')studioYouTubeSave()"></label></div>' +
+        '<div class="yt-foot"><button class="b1 s" onclick="studioYouTubeSave()">Save</button>' + (s.client ? '<button class="b2 s" onclick="studioYouTubeEdit(false)">Cancel</button>' : '') +
+        '<span class="t2">Kept on this computer only.</span></div>' +
+        '<p class="yt-note">While your Google project is in testing, Google asks you to sign in again every 7 days, and YouTube keeps every upload private until the project has passed Google\'s review. You can make a video public in YouTube Studio.</p>';
+    }
+    return '<div class="scd yt-card"><div class="srow"><div><div>YouTube</div><div class="t2" style="white-space:normal">Upload a finished video to your own channel with its title, description, tags and thumbnail. It uses your own Google project, so nothing passes through anyone else.</div></div>' + pill + '</div>' + body + err + '</div>';
+  };
+
+  // ---- a video's Publish page
+  window.studioYouTubeOpt = function (k, v) { yt.o[k] = v; yt.ask = false; if (k === 'privacy' || k === 'category' || k === 'thumb') loadV(); redraw(true); };
+  window.studioYouTubeAsk = function (on) { yt.ask = on; redraw(true); };
+  window.studioYouTubeAgain = function () { yt.again = true; yt.ask = false; send('/studio/youtube', { clear: yt.dir }).then(loadV); redraw(true); };
+  window.studioYouTubeGo = function () {
+    var o = yt.o; yt.ask = false; yt.again = false;
+    send('/studio/youtube', { upload: { dir: yt.dir, privacy: o.privacy, category: o.category, kids: o.kids, synthetic: o.synthetic, thumb: o.thumb } }).then(function (d) {
+      if (d.ok === false) { toast(d.msg || 'The upload did not start.'); loadS(); redraw(true); return; }
+      yt.v = d; redraw(true); yt.timer = setTimeout(loadV, 1200);
+    }).catch(function () { toast('The upload did not start.'); });
+  };
+  var mb = function (b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB'; };
+  var when = function (t) { var n = Math.floor((Date.now() / 1000 - t) / 86400); return n < 1 ? 'today' : n < 2 ? 'yesterday' : n + ' days ago'; };
+  var WHO = { 'private': ['Private', 'Only you can see it'], unlisted: ['Unlisted', 'Anyone with the link'], 'public': ['Public', 'Everyone, at once'] };
+  window.studioYouTubeSection = function (dir, img) {
+    if (dir !== yt.dir) { clearTimeout(yt.timer); yt.dir = dir; yt.v = null; yt.ask = false; yt.again = false; yt.o.thumb = null; loadV(); }
+    else if (!yt.v && Date.now() - yt.vat > 4000) loadV();
+    var v = yt.v, wrap = function (aside, body) { return '<section class="pb-sec yt" id="pb-yt"><div class="pb-h"><h2>YouTube</h2>' + (aside || '') + '</div>' + body + '</section>'; };
+    if (!v) return wrap('', '<p class="pb-none yt-none">Loading…</p>');
+    if (v.ok === false) return '';
+    if (!v.connected) {
+      return wrap('', '<div class="yt-row"><p class="pb-none yt-none">' + (v.client ? 'Sign in with Google to upload this video to your channel.' : 'Connect your YouTube channel once, and every video can be uploaded from here with its title, description, tags and thumbnail.') +
+        '</p><button type="button" class="b2" onclick="rgo(\'settings\');studioSet(\'publishing\')">Connect in Settings</button></div>');
+    }
+    var p = v.plan || { stop: [], note: [], thumbs: [], tags: [] }, up = v.up, rec = v.record, o = yt.o;
+    var aside = '<span class="pb-aside">To ' + E(v.channel || 'your channel') + '</span>';
+    if (up && up.state === 'running') {
+      var pc = up.total ? Math.min(100, Math.round(100 * up.sent / up.total)) : 0;
+      return wrap(aside, '<div class="yt-prog" role="status"><div class="yt-prog-h"><b>' + E(up.step || 'Uploading') + '</b><span>' + (up.total ? pc + '% of ' + mb(up.total) : '') + '</span></div>' +
+        '<div class="yt-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><i style="width:' + pc + '%"></i></div><p>Keep Framewise open until it finishes. You can use other pages.</p></div>');
+    }
+    var failed = up && up.state === 'failed' ? '<p class="pb-err yt-msg" role="alert">' + E(up.error || 'The upload stopped.') + '</p>' : '';
+    if (rec && !yt.again) {
+      return wrap(aside, '<div class="yt-done"><div><b>' + E(rec.title) + '</b><span>Uploaded ' + when(rec.at) + ' as ' + E((WHO[rec.privacy] || [rec.privacy])[0].toLowerCase()) + (rec.thumb ? ', with its thumbnail' : '') + '</span>' +
+        (rec.thumb_note ? '<span>' + E(rec.thumb_note) + '</span>' : '') + '</div><div class="yt-acts"><a class="b2" href="' + E(rec.studio) + '" target="_blank" rel="noopener">Open in YouTube Studio</a>' +
+        '<a class="b2" href="' + E(rec.url) + '" target="_blank" rel="noopener">Watch</a></div></div>' + failed +
+        '<button type="button" class="chn-more" onclick="studioYouTubeAgain()">Upload again as a new video</button>');
+    }
+    var pick = o.thumb || p.thumb;
+    var who = '<div class="yt-f"><span>Who can see it</span><div class="yt-pills" role="radiogroup" aria-label="Who can see it">' + ['private', 'unlisted', 'public'].map(function (k) {
+      return '<button type="button" role="radio" aria-checked="' + (o.privacy === k) + '" class="pill ' + (o.privacy === k ? 'on' : '') + '" onclick="studioYouTubeOpt(\'privacy\',\'' + k + '\')">' + WHO[k][0] + '</button>';
+    }).join('') + '</div><em>' + WHO[o.privacy][1] + '</em></div>';
+    var cat = '<div class="yt-f"><label for="yt-cat">Category</label><select id="yt-cat" onchange="studioYouTubeOpt(\'category\',this.value)">' + (v.categories || []).map(function (c) {
+      return '<option value="' + c[0] + '"' + (o.category === c[0] ? ' selected' : '') + '>' + E(c[1]) + '</option>';
+    }).join('') + '</select></div>';
+    var th = p.thumbs && p.thumbs.length ? '<div class="yt-f yt-wide"><span>Thumbnail</span><div class="yt-thumbs" role="radiogroup" aria-label="Thumbnail">' + p.thumbs.map(function (n, i) {
+      return '<button type="button" role="radio" aria-checked="' + (pick === n) + '" aria-label="Thumbnail ' + (i + 1) + '" class="' + (pick === n ? 'on' : '') + '" onclick="studioYouTubeOpt(\'thumb\',' + J(n) + ')"><img src="' + img(n) + '" alt=""></button>';
+    }).join('') + '</div></div>' : '';
+    var checks = '<label class="yt-check"><input type="checkbox" class="st-check"' + (o.kids ? ' checked' : '') + ' onchange="studioYouTubeOpt(\'kids\',this.checked)"><span>Made for kids<em>YouTube asks this of every upload. Leave it off unless children are the audience.</em></span></label>' +
+      '<label class="yt-check"><input type="checkbox" class="st-check"' + (o.synthetic ? ' checked' : '') + ' onchange="studioYouTubeOpt(\'synthetic\',this.checked)"><span>Shows altered or AI-made scenes that look real<em>YouTube asks you to say so. Animation and graphics that are plainly not real do not count.</em></span></label>';
+    var sends = '<dl class="pb-idea yt-sends"><dt>Video</dt><dd>' + E(p.name || 'None') + (p.bytes ? ' · ' + mb(p.bytes) : '') + '</dd><dt>Title</dt><dd>' + E(p.title || 'None yet') + '</dd>' +
+      '<dt>Also</dt><dd>The description, ' + (p.tags || []).length + ' tag' + ((p.tags || []).length === 1 ? '' : 's') + (pick ? ' and the thumbnail' : '') + '</dd></dl>';
+    var stop = (p.stop || []).map(function (x) { return '<p class="pb-err yt-msg" role="alert">' + E(x) + '</p>'; }).join('');
+    var note = (p.note || []).concat(p.left ? [p.left + ' thing' + (p.left > 1 ? 's' : '') + ' the checks still flag, listed at the top of this page.'] : []).map(function (x) { return '<p class="yt-note">' + E(x) + '</p>'; }).join('');
+    var go = yt.ask ? '<div class="yt-ask" role="group" aria-label="Confirm the upload"><span>Upload “' + E(p.title) + '” to ' + E(v.channel || 'your channel') + ' as ' + WHO[o.privacy][0].toLowerCase() + '?</span>' +
+      '<div class="yt-acts"><button type="button" class="b2" onclick="studioYouTubeAsk(false)">Cancel</button><button type="button" class="b1" onclick="studioYouTubeGo()">Upload now</button></div></div>'
+      : '<div class="yt-go"><button type="button" class="b1" onclick="studioYouTubeAsk(true)"' + ((p.stop || []).length ? ' disabled' : '') + '>Upload to YouTube</button></div>';
+    return wrap(aside, '<div class="yt-grid">' + who + cat + th + '</div>' + checks + sends + stop + note + failed + go);
   };
 })();
 

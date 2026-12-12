@@ -2,6 +2,21 @@
 
 What changed for every user, newest first.
 
+## studio 0.29.0 (this fork, 2026-12-12)
+
+- **Upload to YouTube from a video's Publish page.** The video goes to your own channel with its chosen title, its
+  description (chapters, sources and credits included), its tags and the thumbnail you pick. You choose who can see
+  it (private by default), the category, and answer YouTube's two questions (made for kids, altered or AI-made
+  scenes). The page shows exactly what will be sent and asks once more before anything leaves this computer. The
+  upload runs in the background with its progress, picks up where it stopped after a dropped connection, and leaves
+  links to the video and to YouTube Studio.
+- **Connect YouTube in Settings, Publishing.** It uses your own Google project (an OAuth client of type Desktop app,
+  four steps listed on the card), so nothing passes through anyone else. Sign-in is Google's own page in your
+  browser; Framewise keeps one token in the editor's folder, readable only by you, and Disconnect takes it back at
+  Google.
+- Nothing is ever uploaded by Claude or by itself: only by your press on Upload now.
+- `publish/scripts/youtube.py` (plain Python, self-check against a pretend Google in `tests/demos.sh`).
+
 ## studio 0.28.0 (this fork, 2026-12-12)
 
 - **A Channel page.** One place for who your videos are for, what every video gives, how the channel talks and what

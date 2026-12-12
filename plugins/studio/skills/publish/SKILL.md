@@ -92,7 +92,8 @@ does confirm, or leave the line and say it in the hand-over ("the video starts o
 ### 4. Hand over
 
 One line: the chosen title, that three thumbnails and the kit are on the video's Publish page, and anything `check`
-still names. Do not paste the description into the chat.
+still names. When `python3 "${CLAUDE_SKILL_DIR}/scripts/youtube.py" status` says YouTube is connected, add that
+the video can be uploaded from that page. Do not paste the description into the chat.
 
 ## Rules
 
@@ -100,4 +101,6 @@ still names. Do not paste the description into the chat.
 - Sources and credits are never dropped to save space: shorten "what it covers" instead.
 - Other people's footage in the video is listed in the credits, and the hand-over says publishing it is the user's
   call.
-- Nothing is uploaded or posted by this skill.
+- Nothing is uploaded or posted by this skill. Uploading to YouTube is the user's own press on the video's Publish
+  page (`scripts/youtube.py`, their own Google sign-in); never start an upload for them, and never ask for their
+  Google client secret in chat: it is typed into Settings, Publishing.

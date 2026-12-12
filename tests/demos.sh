@@ -28,6 +28,8 @@ for s in "$T/fetch.py demo" "$T/editplan.py demo" "$T/visual.py demo" "$T/graphi
 done
 echo "== studio publish/scripts/package.py demo"   # studio: the publishing package's checks, plain Python
 "$PY" plugins/studio/skills/publish/scripts/package.py demo || failed+=("package.py demo")
+echo "== studio publish/scripts/youtube.py demo"   # studio: the YouTube connection and upload against a pretend Google, no network
+"$PY" plugins/studio/skills/publish/scripts/youtube.py demo || failed+=("youtube.py demo")
 echo "== studio channel/scripts/channel.py demo"   # studio: the channel's profile, memory and topic backlog, plain Python
 "$PY" plugins/studio/skills/channel/scripts/channel.py demo || failed+=("channel.py demo")
 echo "== logo-pack/scripts/logos.mjs demo"
