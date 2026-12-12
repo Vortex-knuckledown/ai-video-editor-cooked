@@ -135,6 +135,9 @@ clip is a style-edit note on its styled folder (the style-edit skill's notes), t
 
 ## 4c. A caption for every clip
 
+Each clip's hook title follows the `../title` skill's rules (the words that matter first, concrete, true to the
+clip) and its cover the `../thumbnail` skill's (one subject, few words). Each clip keeps its own caption and cover,
+so the app's Publish page is not used for a set of clips.
 For every clip, write `EDIT/clips/clipN/post.json`: `{"caption": "...", "hashtags": ["...", ...]}`. The caption is
 what the user pastes when posting the clip: one or two short lines, 150 characters at most, about what happens in
 that clip and true to it, in the streamer's own tone, no "you won't believe". 3 to 5 hashtags: the game or topic,

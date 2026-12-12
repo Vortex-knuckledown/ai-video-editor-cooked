@@ -7,8 +7,8 @@ every few seconds (found footage, pictures, motion graphics), captions on every 
     python3 longvideo.py sheet EDIT                     EDIT/sheets/sheet-N.jpg: every fetched shot, to look at
     python3 longvideo.py sound EDIT [--mood linear]     audio/mix.wav: the voice, music under it, a sound on the cuts
     python3 longvideo.py build EDIT                     studio.scene.json: shots, graphics, captions, sound
-    python3 longvideo.py thumbs EDIT --title "..."      exports/thumbnail-1..3.jpg (1280x720)
-    python3 longvideo.py kit EDIT                       exports/publish.md from kit.json, with chapters and credits
+    python3 longvideo.py thumbs EDIT                    exports/thumbnail-1..3.jpg (the publish skill's package.py)
+    python3 longvideo.py kit EDIT                       exports/publish.md and publish.json (the same)
     python3 longvideo.py demo
 
 Run through the editor's run.py. The voice, the words and the render are the animated-video skill's own steps
@@ -46,7 +46,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-for d in ("animated-video", "stream-clips"):
+for d in ("animated-video", "stream-clips", "publish"):
     sys.path.insert(0, str(HERE.parents[1] / d / "scripts"))
 import studio  # noqa: E402  (the voice, the words, the render; finding the editor)
 from studio import jload, jsave, duration  # noqa: E402
@@ -55,6 +55,7 @@ import motionkit  # noqa: E402  (graphics with depth, glass and light, rendered 
 import motionkit3d  # noqa: E402  (the same graphics in real 3D: chrome, glass, a mirror floor)
 import genshot  # noqa: E402  (AI-generated shots through Muapi: the model for a quality, its price, the generation)
 import storytools  # noqa: E402  (the subjects' real material, the watched videos measured)
+import package  # noqa: E402  (the publishing package every video shares: idea, titles, thumbnails, opening, kit)
 
 MEDIA = ("clip", "stock", "photo", "own", "ai", "bite")
 MAX_AI = 6                # AI-generated shots a video: each one is paid for on the user's own account
@@ -210,9 +211,9 @@ def story_gaps(edit):
         short = [str(x.get("id")) for x in sc_ if len(str(x.get("say") or "").split()) < 9]
         if len(short) > len(sc_) // 4:
             out.append("lines too short to be told (under 9 words): " + " ".join(short[:8]) + ". A line is one or two sentences that lead into the next")
-    tj = jload(edit / "thumb.json", None)
-    if r and not (isinstance(tj, dict) and 1 <= len(str(tj.get("words") or "").split()) <= 5):
-        out.append('no thumb.json: fix the title and the thumbnail before the script: {"words": "1 to 5 words that add to the title", "mark": "the one word in the accent"}')
+    if r:      # the package comes first: the idea, the titles and the thumbnail concepts are fixed before the script
+        stages = ("idea", "titles", "thumb") + (("hook", "copy") if sc_ else ())
+        out += [f"[{st}] {g}" for st, gs in package.gaps(edit, stages).items() for g in gs]
     return out
 
 
@@ -2804,136 +2805,18 @@ def cmd_build(edit):
 
 
 # ---------------------------------------------------------------- thumbnails and the publishing kit
-def cmd_thumbs(edit, title):
-    """Three thumbnail options, 1280x720, composed by thumbs.py: one subject cut out on a dark ground, 1 to 5 words in
-    heavy capitals, one word in the accent. The words come from EDIT/thumb.json ({"words", "mark", "frame"}: written with
-    the title, before the script), else the title's first words. `frame` names a shot file to use first."""
-    import cv2
-    from PIL import Image
-    import thumbs
-    edit = Path(edit)
-    tj = jload(edit / "thumb.json", {}) or {}
-    words = " ".join(str(tj.get("words") or title).split()[:5])
-    db = jload(edit / "shots.json", {}) or {}
-    files = [edit / g["file"] for g in db.values() if g.get("file") and (edit / g["file"]).exists()]
-    if not files:
-        files = [edit / "render.mp4"] if (edit / "render.mp4").exists() else []
-    scored = []
-    for f in files:
-        fr = cv2.imread(str(f)) if f.suffix == ".jpg" else streamclips.best_frame(f, 3)
-        if fr is not None:
-            g = cv2.cvtColor(cv2.resize(fr, (320, 180)), cv2.COLOR_BGR2GRAY)
-            first = 2.0 if tj.get("frame") and Path(str(tj["frame"])).name == f.name else 0.0
-            scored.append((first + min(1.0, cv2.Laplacian(g, cv2.CV_64F).var() / 600.0) + 0.5 * (1 - abs(float(g.mean()) - 125) / 125), fr))
-    out = edit / "exports"
-    out.mkdir(exist_ok=True)
-    # of the eight sharpest, the ones a thumbnail can be built on come first: a face, or one thing that stands clear of its ground
-    faces = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml") if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data") else None
-    cand = []
-    for sc_, fr in sorted(scored, key=lambda x: -x[0])[:8]:
-        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))
-        cut = thumbs.cutout(im)
-        _, fill = thumbs.subject_box(cut) if cut is not None else (None, 0.0)
-        g = cv2.cvtColor(cv2.resize(fr, (480, int(480 * fr.shape[0] / fr.shape[1]))), cv2.COLOR_BGR2GRAY)
-        face = faces is not None and len(faces.detectMultiScale(g, 1.2, 5, minSize=(60, 60))) > 0
-        cand.append((sc_ + (1.0 if 0.06 <= fill <= 0.55 else 0.0) + (0.8 if face else 0.0), fr))
-    made, used = [], []
-    for i, (_, fr) in enumerate(sorted(cand, key=lambda x: -x[0])[:3], 1):
-        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))
-        used.append(thumbs.make(im, words, out / f"thumbnail-{i}.jpg", layout=thumbs.LAYOUTS[(i - 1) % 3], accent=LOOK["accent"], mark=tj.get("mark")))
-        made.append(f"thumbnail-{i}.jpg")
-    print(f"THUMBS {len(made)} in {out}: " + " ".join(made) + f"   words: {words.upper()}   layouts: {' '.join(used)}")
-    if len(words.split()) > 5 or not tj.get("words"):
-        print("  no thumb.json words: used the title's first words. Write 1 to 5 words that add to the title, not repeat it.")
-    return 0 if made else 1
+def cmd_thumbs(edit, title=""):
+    """Three thumbnails from EDIT/thumb.json's concepts: the publish skill's package.py makes them for every kind of video."""
+    return package.cmd_thumbs(edit, title)
 
 
 def mmss(t):
     return f"{int(t) // 60}:{int(t) % 60:02d}"
 
 
-def kit_text(kit, sc, tm, db):
-    """publish.md: the title options, the description with chapters, sources and credits, the tags."""
-    rows = {r["id"]: r for r in tm["scenes"]}
-    chapters, seen = [], None
-    for s in sc["scenes"]:
-        if s.get("section") and s["section"] != seen and s["id"] in rows:
-            seen = s["section"]
-            chapters.append(f"{mmss(0 if not chapters else rows[s['id']]['start'])} {seen}")
-    sources, credits = [], []
-    for s in sc["scenes"]:
-        if s.get("source") and s["source"] not in sources:
-            sources.append(s["source"])
-    for g in db.values():
-        if g.get("from") and g.get("file"):
-            line = f"{g.get('title') or ''}" + (f" by {g['by']}" if g.get("by") else "") + (f" ({g['license']})" if g.get("license") else "") + f": {g['from']}"
-            if line not in credits:
-                credits.append(line)
-    titles = [t for t in kit.get("titles") or [sc.get("title") or ""] if t]
-    out = ["# Publishing kit", "", "## Title options", *[f"- {t}" for t in titles], "", "## Description", "", str(kit.get("description") or "").strip(), ""]
-    if len(chapters) >= 3:
-        out += ["Chapters", *chapters, ""]
-    if sources:
-        out += ["Sources", *[f"- {u}" for u in sources], ""]
-    if credits:
-        out += ["Footage and pictures", *[f"- {c}" for c in credits], ""]
-    if kit.get("music_credit"):
-        out += ["Music", str(kit["music_credit"]), ""]
-    if kit.get("voice_credit"):
-        out += ["Voice", str(kit["voice_credit"]), ""]
-    if kit.get("tags"):
-        out += ["## Tags", ", ".join(str(t) for t in kit["tags"]), ""]
-    return "\n".join(out)
-
-
-def kit_gaps(kit, chapters):
-    """What a publishing kit still lacks, by YouTube's own limits and how the page shows it. chapters: ["0:00 Name", ...]."""
-    out = []
-    titles = [str(t) for t in kit.get("titles") or []]
-    if len(titles) != 3:
-        out.append("3 titles: one for search (the words people type), one for browse (curiosity), one between")
-    out += [f'title over 60 characters ({len(t)}), it is cut off on a phone: "{t[:40]}..."' for t in titles if len(t) > 60]
-    if len(set(t.lower() for t in titles)) < len(titles):
-        out.append("two titles are the same")
-    lines = [x for x in str(kit.get("description") or "").splitlines() if x.strip()]
-    if len(lines) < 3:
-        out.append("description: two opening lines that stand alone (they show above 'more'), then what the video covers")
-    elif any(len(x) > 150 for x in lines[:2]):
-        out.append("description: each of the first two lines under 150 characters (the page shows only those)")
-    tags = [str(t) for t in kit.get("tags") or []]
-    if not 10 <= len(tags) <= 15:
-        out.append(f"{len(tags)} tags: 10 to 15, the exact topic first")
-    if len(", ".join(tags)) > 500:
-        out.append("tags are over 500 characters together: YouTube drops the rest")
-    if chapters:
-        ts = [int(c.split()[0].split(":")[0]) * 60 + int(c.split()[0].split(":")[1]) for c in chapters]
-        if len(ts) < 3 or ts[0] != 0 or any(z - a < 10 for a, z in zip(ts, ts[1:])):
-            out.append("chapters: YouTube needs 3 or more, the first at 0:00, each 10 s or longer (merge the short sections)")
-    return out
-
-
 def cmd_kit(edit):
-    edit = Path(edit)
-    kit, sc, tm = jload(edit / "kit.json"), jload(edit / "scenes.json"), jload(edit / "timing.json")
-    if not isinstance(kit, dict) or not kit.get("description"):
-        sys.exit('ERROR: write EDIT/kit.json first: {"titles": [3 options], "description": "...", "tags": [...]}')
-    rows_, ch, seen_ = {r["id"]: r for r in tm["scenes"]}, [], None
-    for s_ in sc["scenes"]:
-        if s_.get("section") and s_["section"] != seen_ and s_["id"] in rows_:
-            seen_ = s_["section"]
-            ch.append(f"{mmss(0 if not ch else rows_[s_['id']]['start'])} {seen_}")
-    gaps = kit_gaps(kit, ch)
-    if gaps:
-        print("\n".join("FIX  " + g for g in gaps))
-    (edit / "exports").mkdir(exist_ok=True)
-    credit = (jload(edit / "audio" / "music.json") or {}).get("credit")     # a real track's licence asks for this line
-    if credit and (edit / "audio" / "music.mp3").exists():
-        kit = {**kit, "music_credit": credit}
-    if (tm or {}).get("engine") == "pocket":        # the voice model's licence asks for a credit
-        kit = {**kit, "voice_credit": studio.POCKET_CREDIT}
-    (edit / "exports" / "publish.md").write_text(kit_text(kit, sc, tm, jload(edit / "shots.json", {}) or {}), encoding="utf-8")
-    print(f"KIT {edit / 'exports' / 'publish.md'}")
-    return 1 if gaps else 0
+    """exports/publish.md and publish.json: the publish skill's package.py writes them for every kind of video."""
+    return package.cmd_kit(edit)
 
 
 # ---------------------------------------------------------------- the render, checked at every cut
@@ -3131,12 +3014,8 @@ def demo():
         scj = jload(e / studio.SCENE_FILE)
         kinds = [i["type"] for t in scj["tracks"] for i in t["items"]]
         assert "shape" in kinds and "text" in kinds and "captions" in kinds and abs(scj["duration"] - tm["length"]) < 0.01
-        text = kit_text({"titles": ["A", "B"], "description": "About it.", "tags": ["x", "y"]}, good, tm,
-                        {"hook-2": {"file": "shots/hook-2.mp4", "from": "https://www.youtube.com/watch?v=abc", "title": "City", "by": "Chan"}})
-        assert "0:00 Intro" in text and "- https://www.example.org/a" in text and "City by Chan: https://www.youtube.com/watch?v=abc" in text, text
         assert domain("https://www.nature.com/articles/x") == "nature.com" and mmss(125) == "2:05"
-        kg = kit_gaps({"titles": ["A", "B", "C" * 61], "description": "One.\nTwo.\nThree.", "tags": ["x"] * 12}, ["0:00 a", "0:05 b", "0:40 c"])
-        assert len(kg) == 2 and "60 characters" in kg[0] and "chapters" in kg[1], kg
+        assert package.chapters_of(e)[0] == (0.0, "Intro")      # the kit's chapters are this script's sections
         kw = key_words([{"w": "The"}, {"w": "satellite"}, {"w": "gains"}, {"w": "38"}, {"w": "microseconds"}])
         assert [bool(x.get("emph")) for x in kw] == [False, True, False, True, False], kw
         assert hook_word("Why time slows down", []) == "SLOWS"
@@ -3224,7 +3103,7 @@ def main(argv):
     p = sub.add_parser("voiceover"); p.add_argument("edit"); p.add_argument("file")
     p = sub.add_parser("shorts"); p.add_argument("edit"); p.add_argument("--count", type=int, default=3); p.add_argument("--reveal", action="store_true")
     p = sub.add_parser("sound"); p.add_argument("edit"); p.add_argument("--mood", default="linear")
-    p = sub.add_parser("thumbs"); p.add_argument("edit"); p.add_argument("--title", required=True)
+    p = sub.add_parser("thumbs"); p.add_argument("edit"); p.add_argument("--title", default="")
     sub.add_parser("demo")
     a = ap.parse_args(argv)
     return {"check": lambda: cmd_check(a.edit), "find": lambda: cmd_find(a.edit, a.only), "sheet": lambda: cmd_sheet(a.edit),

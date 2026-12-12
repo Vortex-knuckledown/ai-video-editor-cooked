@@ -26,6 +26,8 @@ for s in "$T/fetch.py demo" "$T/editplan.py demo" "$T/visual.py demo" "$T/graphi
   # shellcheck disable=SC2086
   "$PY" $s || failed+=("$s")   # keep going: one CI run lists every failing check, not just the first
 done
+echo "== studio publish/scripts/package.py demo"   # studio: the publishing package's checks, plain Python
+"$PY" plugins/studio/skills/publish/scripts/package.py demo || failed+=("package.py demo")
 echo "== logo-pack/scripts/logos.mjs demo"
 node "$A/logo-pack/scripts/logos.mjs" demo || failed+=("logos.mjs demo")
 echo "== motion/scripts/verify.mjs demo"

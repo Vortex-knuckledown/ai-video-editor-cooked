@@ -2,6 +2,33 @@
 
 What changed for every user, newest first.
 
+## studio 0.26.0 (this fork, 2026-12-12)
+
+- **Every video ends with a publishing package.** Three titles that are three different promises, three thumbnails
+  that differ in layout, subject or words, a description with chapters, sources and credits, tags, hashtags and a
+  first comment, each checked against YouTube's own limits (title 100 characters, description 5000 bytes, tags 500
+  characters, chapters from 0:00 and 10 s or longer). One tool makes it for every kind of video:
+  `plugins/studio/skills/publish/scripts/package.py`.
+- **A Publish page for each video** (the video's menu, or More in the editor): pick the title to use, see the
+  thumbnails, copy the description, tags, chapters and first comment, and see what the checks still flag. A video
+  with no package has one button that makes it.
+- **Seven new skills, shared by every kind of video** instead of paragraphs inside the long-video skill: `idea`
+  (the viewer, the angle, the promise), `story` (beats joined by but, so, because), `copywriting` (lines for the
+  ear, the phrases to cut), `hook` (the first 30 seconds against the title), `title`, `thumbnail` and `publish`.
+  Each has a check that refuses weak work: three rewordings of one title, a thumbnail that repeats the title, an
+  opening that starts on a greeting or never says a word of the title, a script that lists instead of telling.
+- **Long and animated videos decide the idea, titles and thumbnail before the script**, and make the package as
+  their last step. UGC ads write hooks by the hook skill and get a package for the ad. An edit of your own footage
+  gets its package by itself when it is finished (Settings, Publishing has the switch).
+- **Thumbnails: six layouts instead of three** (subject left or right, whole frame, a band along the foot, type
+  alone, a split of two moments), tall covers for vertical videos, frames taken from the video before its captions
+  were drawn on, and the corner where YouTube shows the length kept clear.
+- Found by making a test video: a long video's thumbnails and kit are made as soon as its preview is in the
+  editor, not left for the final render; a thumbnail with no words keeps its whole picture; the kit's file names
+  the video's full folder.
+- Not in this version: uploading and scheduling, generated thumbnail images, a channel page. Stream clips keep
+  their own cover and caption for each clip and do not use the Publish page.
+
 ## studio 0.25.0 (this fork, 2026-12-11)
 
 - **One design system on every screen.** Measured before: 16 type sizes, 10 weights and 9 corner sizes across eight

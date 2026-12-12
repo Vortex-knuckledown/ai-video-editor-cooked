@@ -276,6 +276,13 @@
     'subtitles': ['Subtitles', 'Makes subtitle files for a finished video in other languages.', 1],
     'post': ['Post', 'Posts a finished video to your social accounts, now or at a set time.', 2],
     'viewer-test': ['Viewer test', 'Tests which thumbnail and title would be clicked.', 2],
+    'idea': ['Idea', 'Decides the one viewer, angle and promise before anything is written.', 1],
+    'story': ['Story', 'Orders a script so each part leads to the next and people watch to the end.', 1],
+    'copywriting': ['Copywriting', 'Writes each line the way a person talks and cuts what sounds generated.', 1],
+    'hook': ['Hook', 'Writes and checks the first 30 seconds against the title.', 1],
+    'title': ['Titles', 'Writes three titles that are three different promises.', 2],
+    'thumbnail': ['Thumbnails', 'Designs three different thumbnails from the video and makes them.', 2],
+    'publish': ['Publishing package', 'Titles, thumbnails, description, chapters and tags for every video.', 2],
     'taste': ['Taste', 'Remembers how you like your videos edited.', 3],
     'skill-improver': ['Learn from feedback', 'Turns your notes on a finished video into lasting rules for its style.', 3],
     'skill-maker': ['Make a skill', 'Helps you write your own editing skill.', 3],
@@ -527,6 +534,7 @@
       esc(d.folder || '') + '. What came from where is in SOURCES.md there.</div></div>' +
       (d.ready || d.busy ? '' : '<button class="b1 s" onclick="studioSetup()">Launch setup</button>') + '</div>' + rows + '</div>';
   }
+  window.studioSetAuto = function (on) { set.autopub = !!on; send('/studio/publish', { auto: !!on }); };
   window.studioSettingsView = function () {
     var by = {}; KEYS.concat(STUDIO_KEYS).forEach(function (k) { by[k.id] = k; });
     var pick = function (ids) { return ids.filter(function (i) { return by[i]; }).map(function (i) { return conn(by[i]); }).join(''); };
@@ -544,7 +552,11 @@
           group('Rendering', 'Where the video is made', modalConn()) +
           group('Craft', 'What the builders learn from', craftxConn());
       },
-      publishing: function () { return '<div class="fw-sec-h"><h2>Publishing</h2><p>Post finished videos to your social accounts.</p></div>' + stPost(); },
+      publishing: function () {
+        if (set.autopub == null) { set.autopub = true; get('/studio/publish?auto=1').then(function (d) { set.autopub = d.auto !== false; redraw(); }).catch(function () {}); }
+        return '<div class="fw-sec-h"><h2>Publishing</h2><p>What every finished video comes with, and where it can be posted.</p></div>' +
+          '<div class="scd"><label class="srow" style="cursor:pointer"><div><div>Publishing package for every video</div><div class="t2" style="white-space:normal">When an edit of your own footage is finished, Claude writes its titles, thumbnails, description and tags. Videos made from a prompt always get theirs. Uses your Claude plan for a few minutes a video.</div></div><input type="checkbox" class="st-check" ' + (set.autopub ? 'checked' : '') + ' onchange="studioSetAuto(this.checked)"></label></div>' + stPost();
+      },
       storage: function () {
         return '<div class="fw-sec-h"><h2>Storage</h2><p>Where your videos live, what Framewise downloaded, and what it may look through.</p></div>' + stFolder() + resCard() +
           '<div class="scd"><label class="srow" style="cursor:pointer"><div><div>Recent clips</div><div class="t2">Show clips from Movies, Desktop and Downloads when you start a video</div></div><input type="checkbox" class="st-check" ' + (R && R.scan_home ? 'checked' : '') + ' onchange="scanHome(this.checked)"></label></div>';
@@ -871,4 +883,110 @@
   window.studioAccessDraw = draw;
   window.studioAccessAgain = function () { tick(true); };
   tick();
+})();
+
+// ---- Publish: a video's publishing package as a page (home.html routes rv 'publish' here, the address is
+// #publish/<folder>). The title options with the one in use, the thumbnails, the description, tags, chapters and first
+// comment, each with Copy; what the checks still flag; and the one action that has Claude make or remake it
+// (/job type publish, the studio plugin's publish skill). Read from /studio/publish.
+(function () {
+  var pb = { dir: null, d: null, at: 0, timer: null, starting: false, open: false };
+  var get = function (u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); };
+  var send = function (u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); };
+  var E = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var STAGE = { idea: 'The idea', titles: 'Titles', thumb: 'Thumbnails', hook: 'The first 30 seconds', copy: 'The script', kit: 'Description and tags' };
+  function redrawPb() { if (typeof rv !== 'undefined' && rv === 'publish' && typeof render === 'function') render(); }
+  function load() {
+    if (!pb.dir) return;
+    var dir = pb.dir;
+    pb.at = Date.now();
+    get('/studio/publish?dir=' + encodeURIComponent(dir)).then(function (d) {
+      if (pb.dir !== dir) return;
+      var was = JSON.stringify(pb.d); pb.d = d;
+      if (was !== JSON.stringify(d)) redrawPb();
+      clearTimeout(pb.timer);
+      if (d.running) pb.timer = setTimeout(load, 3000);
+    }).catch(function () { if (pb.dir === dir) { pb.d = { ok: false, missing: true }; redrawPb(); } });
+  }
+  window.studioPublish = function (dir) {
+    clearTimeout(pb.timer);
+    pb.dir = dir; pb.d = null; pb.starting = false; pb.open = false;
+    try { ui.pub = dir; ui.cmenu = null; } catch (e) {}
+    rgo('publish');
+    load();
+  };
+  window.studioPublishMake = function () {
+    if (!pb.dir || pb.starting) return;
+    pb.starting = true; redrawPb();
+    send('/job', { type: 'publish', dir: pb.dir }).then(function (r) {
+      pb.starting = false;
+      if (r && r.ok === false && r.msg) { toast(r.msg); redrawPb(); return; }
+      pb.d = Object.assign({}, pb.d || {}, { running: true, step: 'Starting' }); redrawPb();
+      pb.timer = setTimeout(load, 2500);
+    }).catch(function () { pb.starting = false; toast('The package did not start.'); redrawPb(); });
+  };
+  window.studioPublishTitle = function (i) {
+    var t = ((pb.d || {}).titles || [])[i];
+    if (!t || t === pb.d.title) return;
+    pb.d.title = t; redrawPb();
+    send('/studio/publish', { dir: pb.dir, title: t }).then(function (d) { if (d && d.ok) { pb.d = d; redrawPb(); } });
+  };
+  window.studioPublishCopy = function (what, i) {
+    var d = pb.d || {}, text = what === 'title' ? d.titles[i] : what === 'description' ? d.description : what === 'tags' ? (d.tags || []).join(', ') :
+      what === 'hashtags' ? (d.hashtags || []).map(function (h) { return h.charAt(0) === '#' ? h : '#' + h; }).join(' ') :
+        what === 'chapters' ? (d.chapters || []).map(function (c) { return c[0] + ' ' + c[1]; }).join('\n') : what === 'pinned' ? d.pinned : '';
+    var done = function () { toast('Copied'); };
+    var old = function () { var a = document.createElement('textarea'); a.value = text; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Could not copy'); } a.remove(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
+  };
+  window.studioPublishAuto = function (on) { send('/studio/publish', { auto: !!on }).then(function () { if (pb.d) pb.d.auto = !!on; }); };
+  window.studioPublishToggle = function () { pb.open = !pb.open; redrawPb(); };
+  function copyBtn(what, i) { return '<button type="button" class="pb-copy" onclick="studioPublishCopy(\'' + what + '\'' + (i == null ? '' : ',' + i) + ')">Copy</button>'; }
+  function sec(title, aside, body) { return '<section class="pb-sec"><div class="pb-h"><h2>' + title + '</h2>' + (aside || '') + '</div>' + body + '</section>'; }
+  window.studioPublishView = function () {
+    var dir = (typeof ui !== 'undefined' && ui.pub) || pb.dir;
+    if (dir && dir !== pb.dir) { pb.dir = dir; pb.d = null; load(); }
+    else if (pb.dir && !pb.d && Date.now() - pb.at > 4000) load();
+    var v = ((typeof L !== 'undefined' && L && L.videos) || []).filter(function (x) { return x.dir === pb.dir; })[0] || {};
+    var d = pb.d, name = v.name || 'This video';
+    var back = '<button type="button" class="pb-back" onclick="rgo(\'videos\')">' + ic('chev', 14, 2) + 'Videos</button>';
+    var head = function (acts) { return back + '<div class="pb-top"><div class="ph"><h1>Publish</h1><p>' + E(name) + '</p></div><div class="row hact">' + (acts || '') + '</div></div>'; };
+    if (!pb.dir) return '<div class="pgc pb">' + head() + '<p class="pb-none">Pick a video from Videos, then choose Publish.</p></div>';
+    if (!d) return '<div class="pgc pb">' + head() + '<p class="pb-none">Loading…</p></div>';
+    if (d.ok === false) return '<div class="pgc pb">' + head() + '<p class="pb-none">' + (d.missing ? 'This video is no longer in your library.' : 'The publishing tools are not installed with this copy of Framewise.') + '</p></div>';
+    var busy = d.running || pb.starting;
+    var make = '<button type="button" class="' + (d.has ? 'b2' : 'b1') + '" onclick="studioPublishMake()"' + (busy || !d.video ? ' disabled' : '') + '>' + (busy ? 'Making…' : d.has ? 'Make again' : 'Make the package') + '</button>';
+    var acts = (d.has && d.thumbnails.length > 1 && window.studioTest ? '<button type="button" class="b2" onclick="studioTest(' + J(pb.dir) + ',' + J(name) + ')">Test with viewers</button>' : '') +
+      (d.has ? '<button type="button" class="b2" onclick="post(\'/reveal\',{export:' + J(pb.dir) + '})">Show files</button>' : '') + make;
+    var wait = busy ? '<div class="pb-wait" role="status"><i></i><div><b>' + E(d.step || 'Starting') + '</b><span>Claude is writing the titles, making the thumbnails and the description. A few minutes; you can leave this page.</span></div></div>' : '';
+    if (!d.has) {
+      return '<div class="pgc pb">' + head(make) + wait + (busy ? '' : '<div class="pb-empty"><b>No publishing package yet</b><p>' +
+        (d.video ? 'Three titles, three thumbnails, a description with chapters, tags and a first comment, made from this video and checked against YouTube\'s limits.' : 'This video is not finished yet. The package is made from the finished video.') +
+        '</p>' + (d.failed ? '<p class="pb-err" role="alert">' + E(d.failed) + '</p>' : '') + '</div>') + '</div>';
+    }
+    var img = function (n) { return '/studio/test/img?dir=' + encodeURIComponent(pb.dir) + '&name=' + encodeURIComponent(n) + '&v=' + (d.thumbnails.length + '-' + (d.length || 0)); };
+    var share = {}; ((d.test || {}).thumbs || []).forEach(function (t) { share[t.name] = t.share; });
+    var cap1 = function (x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); };   // a caption starts with a capital (the theme's own rule is overridden further down)
+    var tshare = {}; ((d.test || {}).titles || []).forEach(function (t) { tshare[t.text || t.title] = t.share; });
+    var titles = d.titles.length ? '<div class="pb-titles" role="radiogroup" aria-label="Title">' + d.titles.map(function (t, i) {
+      var on = t === d.title || (!d.title && i === 0);
+      return '<div class="pb-title' + (on ? ' on' : '') + '"><button type="button" role="radio" aria-checked="' + on + '" onclick="studioPublishTitle(' + i + ')"><i></i><span>' + E(t) + '</span></button>' +
+        '<em>' + (tshare[t] != null ? tshare[t] + '% · ' : '') + t.length + ' characters</em>' + copyBtn('title', i) + '</div>';
+    }).join('') + '</div>' : '<p class="pb-none">No titles yet.</p>';
+    var thumbs = d.thumbnails.length ? '<div class="pb-thumbs' + (d.vertical ? ' tall' : '') + '">' + d.thumbnails.map(function (t) {
+      return '<figure><img src="' + img(t.name) + '" alt="' + E(t.words || 'Thumbnail') + '" loading="lazy"><figcaption>' + (share[t.name] != null ? '<b>' + share[t.name] + '%</b>' : '') +
+        '<span>' + E(cap1(t.why || t.words || t.name)) + '</span></figcaption></figure>';
+    }).join('') + '</div>' : '<p class="pb-none">No thumbnails yet.</p>';
+    var left = d.left ? '<section class="pb-fix"><button type="button" class="pb-fix-h" aria-expanded="' + pb.open + '" onclick="studioPublishToggle()"><b>' + d.left + ' thing' + (d.left > 1 ? 's' : '') + ' the checks still flag</b><span>' + (pb.open ? 'Hide' : 'Show') + '</span></button>' +
+      (pb.open ? Object.keys(d.gaps).filter(function (k) { return d.gaps[k].length; }).map(function (k) { return '<div class="pb-fix-g"><em>' + STAGE[k] + '</em><ul>' + d.gaps[k].map(function (g) { return '<li>' + E(g) + '</li>'; }).join('') + '</ul></div>'; }).join('') : '') + '</section>' : '';
+    var idea = d.idea && d.idea.promise ? sec('What this video is', '', '<dl class="pb-idea">' + [['For', d.idea.viewer], ['Angle', d.idea.angle], ['Promise', d.idea.promise]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + E(r[1]) + '</dd>'; }).join('') + '</dl>') : '';
+    return '<div class="pgc pb">' + head(acts) + wait + left +
+      sec('Title', '<span class="pb-aside">The one marked is used in the kit</span>', titles) +
+      sec(d.vertical ? 'Covers' : 'Thumbnails', d.test ? '<span class="pb-aside">Share of ' + ((d.test || {}).viewers || 50) + ' simulated viewers</span>' : '', thumbs) +
+      (d.description ? sec('Description', copyBtn('description'), '<pre class="pb-pre">' + E(d.description) + '</pre>') : '') +
+      (d.chapters.length ? sec('Chapters', copyBtn('chapters'), '<ol class="pb-ch">' + d.chapters.map(function (c) { return '<li><em>' + E(c[0]) + '</em><span>' + E(c[1]) + '</span></li>'; }).join('') + '</ol>') : '') +
+      (d.tags.length ? sec('Tags', copyBtn('tags'), '<div class="pb-tags">' + d.tags.map(function (t) { return '<span>' + E(t) + '</span>'; }).join('') + '</div>') : '') +
+      (d.hashtags.length ? sec('Hashtags', copyBtn('hashtags'), '<div class="pb-tags">' + d.hashtags.map(function (t) { return '<span>' + E(t.charAt(0) === '#' ? t : '#' + t) + '</span>'; }).join('') + '</div>') : '') +
+      (d.pinned ? sec('First comment', copyBtn('pinned'), '<p class="pb-p">' + E(d.pinned) + '</p>') : '') + idea + '</div>';
+  };
 })();

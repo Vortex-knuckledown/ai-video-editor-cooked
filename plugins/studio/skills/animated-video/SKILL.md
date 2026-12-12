@@ -101,7 +101,9 @@ and type the look notes name (scenes.json `look`). Say in one line what you took
   `${CLAUDE_SKILL_DIR}/../research/SKILL.md`): it writes `EDIT/research.md` with numbered sources, and after the
   script `research.py claims EDIT` lists every number the script says that the research does not hold. Then
   `python3 "${CLAUDE_SKILL_DIR}/../brand/scripts/brand.py" show`: when a brand kit is in use the script follows its
-  voice and words, and its colours and font are put on every scene (leave `look` to a preset).
+  voice and words, and its colours and font are put on every scene (leave `look` to a preset). Then, before the
+  script, the skills beside this one: `../idea`, `../title`, `../thumbnail` step 1; while writing, `../story`,
+  `../copywriting`, `../hook`. `python3 "${CLAUDE_SKILL_DIR}/../publish/scripts/package.py" check EDIT` until no FIX.
 - `sounds`: what is heard where something on screen makes a sound, at most 3 a scene: `what` in 2 to 4 plain words
   (the thing and what it does: "rain on window", "coins dropping", "paper tearing"), `level` `hit` (one event) or
   `under` (an air under the whole scene), and for a hit `on`: the word of `say` it lands on (or `at`: seconds into
@@ -226,7 +228,7 @@ python3 "$R" EDIT round --video EDIT/render.mp4 --stage edit
 python3 "$R" EDIT wait                  # in the background: the user's notes or approval
 ```
 
-Then `status animated --result ... --done` (above) and say in one line that it is in the editor.
+Then the `../publish` skill from its step 2, `status animated ... --done`, and one line: it is in the editor, its titles, thumbnails and kit on its Publish page.
 
 On notes (`SEND`): each note has a time; the scene it falls in is the row of `EDIT/timing.json` whose start and
 length hold it. A note on the picture: write it to `EDIT/motion/<id>/notes.md` and send that scene's agent the note
