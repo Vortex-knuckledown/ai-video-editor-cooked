@@ -1063,9 +1063,9 @@
   };
   var ago = function (t) { var d = Math.max(0, Date.now() / 1000 - (t || 0)), n = Math.floor(d / 86400); return n < 1 ? 'today' : n < 2 ? 'yesterday' : n < 30 ? n + ' days ago' : new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }); };
   function sec(title, aside, body) { return '<section class="pb-sec"><div class="pb-h"><h2>' + title + '</h2>' + (aside || '') + '</div>' + body + '</section>'; }
-  var FIELDS = [['name', 'Name', 'What the channel is called', 0], ['about', 'About', 'What it is about, in one line', 0],
+  var FIELDS = [['name', 'Name', 'What the channel is called', 0], ['length', 'Usual length', '8 minutes, wide. Or 45 second shorts', 0], ['about', 'About', 'What it is about, in one line', 1],
     ['viewer', 'Who it is for', 'One person you could describe to a friend', 1], ['promise', 'What every video gives', 'What a viewer has at the end that they did not have at the start', 1],
-    ['voice', 'How it talks', 'Plain and dry, warm, fast, like a teacher…', 0], ['avoid', 'Never', 'Topics, words or claims to stay away from', 0], ['length', 'Usual length', '8 minutes, wide. Or 45 second shorts', 0]];
+    ['voice', 'How it talks', 'Plain and dry, warm, fast, like a teacher…', 0], ['avoid', 'Never', 'Topics, words or claims to stay away from', 0]];
   window.studioChannelView = function () {
     if (!ch.d && Date.now() - ch.at > 4000) { ch.at = Date.now(); load(); }
     var d = ch.d, head = '<div class="pb-top"><div class="ph"><h1>Channel</h1><p>Who your videos are for, what to make next and what you have made.</p></div></div>';

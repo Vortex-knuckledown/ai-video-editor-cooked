@@ -73,6 +73,15 @@ def short(text, n=80):
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + "…"
 
 
+KIND = re.compile(r"^(a question people (actually )?ask|a contradiction|one case that stands for the whole|a single case that stands for the whole|"
+                  r"a number that surprises|a comparison)\s*[:,]\s*", re.I)
+
+
+def angle_of(text):
+    """The angle itself: the name of its kind ("a contradiction: ...") is taken off the front."""
+    return KIND.sub("", re.sub(r"\s+", " ", str(text or "")).strip())[:300]
+
+
 def file_of(root):
     return Path(root) / "channel.json"
 
@@ -83,6 +92,8 @@ def load(root):
     out = {"v": 1, "drafted": [f for f in d.get("drafted") or [] if f in FIELDS],
            "notes": [str(n).strip() for n in d.get("notes") or [] if str(n).strip()][:30],
            "topics": [t for t in d.get("topics") or [] if isinstance(t, dict) and t.get("id") and t.get("title")]}
+    for t in out["topics"]:
+        t["angle"] = angle_of(t.get("angle"))
     for f in FIELDS:
         out[f] = str(d.get(f) or "").strip()
     return out
@@ -287,7 +298,7 @@ def add(root, rows):
             n += 1
         t = {"id": "t" + format(n, "x"),
              "title": re.sub(r"\s+", " ", str(r.get("title") or "")).strip(),
-             "angle": re.sub(r"\s+", " ", str(r.get("angle") or "")).strip()[:300],
+             "angle": angle_of(r.get("angle")),
              "why": re.sub(r"\s+", " ", str(r.get("why") or "")).strip()[:300],
              "seen": [str(s).strip()[:140] for s in (r.get("seen") or [])[:4] if str(s).strip()],
              "from": "you" if r.get("from") == "you" else "claude", "added": round(time.time())}
@@ -387,6 +398,7 @@ def demo():
         assert [t["title"] for t in kept] == [good["title"]], kept
         assert any("already made" in g for g in refused) and any("3 words" in g for g in refused)
         assert any("no evidence" in g for g in refused) and any("backlog already has" in g for g in refused)
+        assert angle_of("A contradiction:  everyone says X, the data says Y") == "everyone says X, the data says Y"
         kept, refused = add(root, [{"title": "How the Thames froze solid", "from": "you"}])   # the user's own topic needs only a title
         assert len(kept) == 1 and not refused
 

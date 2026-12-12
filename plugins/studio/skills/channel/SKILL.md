@@ -73,6 +73,7 @@ A topic is refused when it repeats a video already made or a topic already in th
 no video people watched with its views. Replace a refused topic with a different one; do not reword it to slip
 past the check. Two rounds at most, then stop with what was added.
 
+- `angle` is the angle itself ("a vat burst and..."), never the name of its kind ("a contradiction: ...").
 - `title` is a working title, 70 characters or fewer, written as a person would say the video to a friend.
 - `seen` is real: a video you found in this run, with the channel's name and its views as the page showed them.
   No evidence found for a topic means the topic is dropped, not that a number is made up.
