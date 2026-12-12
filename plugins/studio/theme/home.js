@@ -964,8 +964,9 @@
         (d.video ? 'Three titles, three thumbnails, a description with chapters, tags and a first comment, made from this video and checked against YouTube\'s limits.' : 'This video is not finished yet. The package is made from the finished video.') +
         '</p>' + (d.failed ? '<p class="pb-err" role="alert">' + E(d.failed) + '</p>' : '') + '</div>') + '</div>';
     }
-    var img = function (n) { return '/studio/test/img?dir=' + encodeURIComponent(pb.dir) + '&name=' + encodeURIComponent(n) + '&v=' + (d.thumbnails.length + '-' + (d.length || 0)); };
+    var img = function (n) { return '/studio/test/img?dir=' + encodeURIComponent(pb.dir) + '&name=' + encodeURIComponent(n) + '&v=' + (d.stamp || (d.thumbnails.length + '-' + (d.length || 0))); };
     var share = {}; ((d.test || {}).thumbs || []).forEach(function (t) { share[t.name] = t.share; });
+    var mmss = function (s) { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); };
     var cap1 = function (x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); };   // a caption starts with a capital (the theme's own rule is overridden further down)
     var tshare = {}; ((d.test || {}).titles || []).forEach(function (t) { tshare[t.text || t.title] = t.share; });
     var titles = d.titles.length ? '<div class="pb-titles" role="radiogroup" aria-label="Title">' + d.titles.map(function (t, i) {
@@ -975,8 +976,12 @@
     }).join('') + '</div>' : '<p class="pb-none">No titles yet.</p>';
     var thumbs = d.thumbnails.length ? '<div class="pb-thumbs' + (d.vertical ? ' tall' : '') + '">' + d.thumbnails.map(function (t) {
       return '<figure><img src="' + img(t.name) + '" alt="' + E(t.words || 'Thumbnail') + '" loading="lazy"><figcaption>' + (share[t.name] != null ? '<b>' + share[t.name] + '%</b>' : '') +
-        '<span>' + E(cap1(t.why || t.words || t.name)) + '</span></figcaption></figure>';
-    }).join('') + '</div>' : '<p class="pb-none">No thumbnails yet.</p>';
+        '<span>' + E(cap1(t.why || t.words || t.name)) + (t.ai ? ' <em>Generated picture</em>' : '') + '</span></figcaption></figure>';
+    }).join('') + '</div>' +
+      // the same three at the size of a phone's "up next" list, beside the chosen title: what cannot be read here is not read
+      (d.vertical ? '' : '<p class="pb-sub">In a phone\'s list</p><div class="pb-feed">' + d.thumbnails.map(function (t) {
+        return '<div class="pb-feed-i"><img src="' + img(t.name) + '" alt="" loading="lazy"><div><b>' + E(d.title || d.titles[0] || name) + '</b><span>' + E(mmss(d.length)) + '</span></div></div>';
+      }).join('') + '</div>') : '<p class="pb-none">No thumbnails yet.</p>';
     var left = d.left ? '<section class="pb-fix"><button type="button" class="pb-fix-h" aria-expanded="' + pb.open + '" onclick="studioPublishToggle()"><b>' + d.left + ' thing' + (d.left > 1 ? 's' : '') + ' the checks still flag</b><span>' + (pb.open ? 'Hide' : 'Show') + '</span></button>' +
       (pb.open ? Object.keys(d.gaps).filter(function (k) { return d.gaps[k].length; }).map(function (k) { return '<div class="pb-fix-g"><em>' + STAGE[k] + '</em><ul>' + d.gaps[k].map(function (g) { return '<li>' + E(g) + '</li>'; }).join('') + '</ul></div>'; }).join('') : '') + '</section>' : '';
     var idea = d.idea && d.idea.promise ? sec('What this video is', '', '<dl class="pb-idea">' + [['For', d.idea.viewer], ['Angle', d.idea.angle], ['Promise', d.idea.promise]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + E(r[1]) + '</dd>'; }).join('') + '</dl>') : '';

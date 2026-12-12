@@ -4,7 +4,9 @@ thumbnails, its opening, its description with chapters, tags and hashtags. One s
 for every kind of video: a long video, an animated one, a UGC ad, a stream clip, the user's own edited footage.
 
     python3 package.py check EDIT [--stage idea|titles|thumb|hook|copy|kit]   FIX lines; exit 1 while any is left
-    python3 package.py thumbs EDIT                       exports/thumbnail-1..3.jpg from thumb.json's three concepts
+    python3 package.py thumbs EDIT                       exports/thumbnail-1..3.jpg from thumb.json's three concepts, and
+                                                         exports/thumbnails-sheet.jpg: all three at a phone's sizes
+    python3 package.py seen EDIT N "what you see"        thumbnail N was looked at on the sheet (check asks for each)
     python3 package.py kit EDIT                          exports/publish.md and exports/publish.json
     python3 package.py state EDIT                        what the package holds and lacks, as JSON (the app reads it)
     python3 package.py demo
@@ -15,7 +17,10 @@ What it reads in EDIT (the video's folder), all written by the skills, none by t
                   "pinned": "the first comment", "chapters": [[seconds, "Name"], ...] (only when the script has no sections)}
     thumb.json   {"concepts": [{"layout", "words", "mark", "at", "second_at", "why"} x3]}  (or the older {"words", "mark", "frame"})
                  "at": the second of the video the picture is taken from ("frame": a picture file instead); "second_at"
-                 ("second") the other half of a split. Frames come from the video before its captions were drawn on.
+                 ("second") the other half of a split. Frames come from the video before its captions were drawn on:
+                 the sharpest still one within a second of `at`. "make": "a picture to generate" builds the concept on
+                 a generated picture instead (the user's OpenAI key, paid): only with "paid": true in thumb.json, set
+                 after the user said yes, or when the video's brief has AI pictures on.
     scenes.json, timing.json, words.json, shots.json, research.md   when the video has them
 
 The limits are YouTube's own where it publishes one (title 100 characters, description 5000 bytes, tags 500
@@ -34,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "long-video" / "scripts"))
 
 STAGES = ("idea", "titles", "thumb", "hook", "copy", "kit")
+THUMBS_TOOL = 3      # raised when thumbnails made by the older tool should be made again (a better cut-out, a new measure)
 LAYOUTS = ("right", "left", "frame", "band", "type", "split")
 TITLE_MAX, TITLE_SEEN = 100, 60          # YouTube's limit; about what a phone shows before it cuts the line
 STOP = set("a an and are as at be but by for from has have how in into is it its not of on or so than that the "
@@ -262,7 +268,61 @@ def thumb_gaps(thumb, edit=None):
             out.append("two concepts are the same layout with the same words")
         if all(c.get("words") for c in cs) and len({s[1] for s in sig}) == 1 and len({s[0] for s in sig}) < 3:
             out.append("same words on every concept and a repeated layout: vary one more thing so the test can tell them apart")
+    return out + (made_gaps(edit) if edit else [])
+
+
+def sig_of(f):
+    f = Path(f)
+    return f"{f.stat().st_size}:{f.stat().st_mtime_ns}" if f.is_file() else ""
+
+
+def made_gaps(edit):
+    """What is wrong with the thumbnails as made (exports/thumbnails.json, written by `thumbs`): a layout that could
+    not be drawn, type too small for a phone, a blurred or black frame, two that are one picture, one not looked at."""
+    ex = Path(edit) / "exports"
+    made = jload(ex / "thumbnails.json") or {}
+    if not any((ex / n).is_file() for n in made if n != "v"):      # not made yet
+        return []
+    if made.get("tool") != THUMBS_TOOL:
+        return ["the thumbnails were made by an older version of the tool: run `thumbs` again (it is free), then look at the new sheet"]
+    out, ts = [], [(n, m) for n, m in sorted(made.items()) if isinstance(m, dict) and (ex / n).is_file()]      # "v" and "tool" are not pictures
+    for i, (n, m) in enumerate(ts, 1):
+        if m.get("fell"):
+            out.append(f"thumbnail {i}: asked for {m.get('asked')}, drawn as {m.get('layout')} ({m['fell']}): move its `at` to a moment where one thing "
+                       "stands clear, or choose a layout that keeps the whole frame (frame, band, type)")
+        if m.get("words") and 0 < (m.get("type") or 0) < m.get("type_min", 84):
+            out.append(f"thumbnail {i}: its words are too small to read in a phone's feed ({m['type']} px, {m.get('type_min', 84)} at least): fewer or shorter words, or the type layout")
+        if m.get("sharp") is not None and m["sharp"] < 12:
+            out.append(f"thumbnail {i}: the frame at {m.get('at')} s is blurred or nearly empty: choose another moment")
+        if m.get("light") is not None and m["light"] < 14:
+            out.append(f"thumbnail {i}: the frame at {m.get('at')} s is almost black: choose another moment")
+        if m.get("make_skipped"):
+            out.append(f"thumbnail {i}: its generated picture was not made ({m['make_skipped']}); it is built on the video's frame. Ask the user, or drop \"make\" from the concept")
+    for i in range(len(ts)):
+        for j in range(i + 1, len(ts)):
+            a, b = ts[i][1].get("hash"), ts[j][1].get("hash")
+            if a is not None and b is not None and bin(int(a) ^ int(b)).count("1") <= 5:
+                out.append(f"thumbnails {i + 1} and {j + 1} are nearly the same picture: change one's moment or layout")
+    if not out:                      # looking comes last: nobody is asked to look at a picture that is about to be remade
+        for i, (n, m) in enumerate(ts, 1):
+            if not m.get("seen") or m.get("seen_sig") != sig_of(ex / n):
+                out.append(f"thumbnail {i} has not been looked at: Read exports/thumbnails-sheet.jpg, then `package.py seen EDIT {i} \"what a viewer sees at phone size\"` "
+                           "(or change the concept and run thumbs again)")
     return out
+
+
+def cmd_seen(edit, n, note):
+    ex = Path(edit) / "exports"
+    made = jload(ex / "thumbnails.json") or {}
+    name = f"thumbnail-{int(n)}.jpg"
+    if not isinstance(made.get(name), dict) or not (ex / name).is_file():
+        sys.exit(f"ERROR: no {name}: run thumbs first")
+    if len(str(note).split()) < 4:
+        sys.exit("ERROR: say what a viewer sees at phone size, in a few words (the subject, whether the words read)")
+    made[name].update({"seen": " ".join(str(note).split())[:200], "seen_sig": sig_of(ex / name)})
+    (ex / "thumbnails.json").write_text(json.dumps(made, indent=1), encoding="utf-8")
+    print(f"SEEN {name}")
+    return 0
 
 
 def hook_gaps(edit, kit=None, idea=None):
@@ -442,7 +502,9 @@ def state(edit):
     ch = chapters_of(edit, kit)
     return {"edit": str(edit), "has": bool(kit.get("description") or kit.get("titles") or thumbs),
             "idea": idea, "titles": [str(t) for t in kit.get("titles") or []], "title": str(kit.get("title") or ""),
-            "thumbnails": [{"name": n, **(made.get(n) or {})} for n in thumbs], "vertical": vertical(edit),
+            "thumbnails": [{"name": n, **{k: v for k, v in (made.get(n) or {}).items() if k not in ("hash", "seen_sig", "cut")}} for n in thumbs],
+            "sheet": (ex / "thumbnails-sheet.jpg").is_file(), "vertical": vertical(edit),
+            "stamp": max([int((ex / n).stat().st_mtime) for n in thumbs] or [0]),      # the page shows a remade thumbnail, not the one it kept
             "description": full_description(kit, edit) if kit.get("description") else "",
             "tags": [str(t) for t in kit.get("tags") or []], "hashtags": [str(h) for h in kit.get("hashtags") or []],
             "chapters": [[mmss(t), n] for t, n in ch] if len(ch) >= 3 else [], "pinned": str(kit.get("pinned") or ""),
@@ -471,7 +533,7 @@ def cmd_kit(edit):
     if st["pinned"]:
         md += ["## First comment (pin it)", st["pinned"], ""]
     if st["thumbnails"]:
-        md += ["## Thumbnails", *[f"- {t['name']}" + (f": {t['why']}" if t.get("why") else "") for t in st["thumbnails"]], ""]
+        md += ["## Thumbnails", *[f"- {t['name']}" + (f": {t['why']}" if t.get("why") else "") + (" (generated picture)" if t.get("ai") else "") for t in st["thumbnails"]], ""]
     (edit / "exports" / "publish.md").write_text("\n".join(md), encoding="utf-8")
     (edit / "exports" / "publish.json").write_text(json.dumps({**st, "made": int(time.time())}, indent=1), encoding="utf-8")
     print(f"KIT {edit / 'exports' / 'publish.md'}")
@@ -495,6 +557,72 @@ def frame_at(edit, sec):
     ok, fr = cap.read()
     cap.release()
     return fr if ok else None
+
+
+def best_frame(edit, sec, reach=1.0):
+    """The frame to build on near second `sec`: of nine within `reach` seconds, the sharpest that is not mid-move (a
+    cut, a wipe, a blur) and not dark, a little in favour of the asked second. Returns (frame, second, {"sharp", "light"})."""
+    import cv2
+    v = clean_video(edit)
+    if v is None:
+        return None, None, {}
+    cap = cv2.VideoCapture(str(v))
+    total = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / (cap.get(cv2.CAP_PROP_FPS) or 30)
+    got, prev = [], None
+    for k in range(-4, 5):
+        t = float(sec) + k * reach / 4
+        if t < 0 or (total and t > total - 0.05):
+            continue
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+        ok, fr = cap.read()
+        if not ok:
+            continue
+        g = cv2.cvtColor(cv2.resize(fr, (480, max(1, int(480 * fr.shape[0] / fr.shape[1])))), cv2.COLOR_BGR2GRAY)
+        sharp, light = float(cv2.Laplacian(g, cv2.CV_64F).var()), float(g.mean())
+        move = float(cv2.absdiff(g, prev).mean()) if prev is not None and prev.shape == g.shape else 0.0
+        prev = g
+        got.append({"t": round(t, 2), "fr": fr, "sharp": sharp, "light": light, "move": move})
+    cap.release()
+    if not got:
+        return None, None, {}
+    for i, c in enumerate(got):      # a frame is mid-move when it differs much from the one before or the one after
+        c["move"] = max(c["move"], got[i + 1]["move"] if i + 1 < len(got) else 0.0)
+    top = max(c["sharp"] for c in got) or 1.0
+    best = max(got, key=lambda c: c["sharp"] / top - min(1.0, c["move"] / 18.0) - (0.6 if c["light"] < 20 else 0) - 0.12 * abs(c["t"] - float(sec)) / reach)
+    return best["fr"], best["t"], {"sharp": round(best["sharp"], 1), "light": round(best["light"], 1)}
+
+
+def gen_picture(edit, prompt, tall=False, post=None):
+    """A generated picture for a thumbnail (the user's OpenAI key, paid), kept in exports/gen/ under its prompt so
+    it is never paid for twice. Returns (frame, "") or (None, why). `post` stands in for the request in the self-test."""
+    import base64
+    import hashlib
+    import cv2
+    edit = Path(edit)
+    tj, brief = jload(edit / "thumb.json") or {}, jload(edit / "brief.json") or {}
+    f = edit / "exports" / "gen" / (hashlib.sha1(f"{prompt}|{tall}".encode()).hexdigest()[:12] + ".png")
+    if f.is_file():
+        fr = cv2.imread(str(f))
+        if fr is not None:
+            return fr, ""
+    if tj.get("paid") is not True and not brief.get("ai"):
+        return None, "a generated picture costs money and the user has not said yes"
+    try:
+        if post is None:
+            import longvideo
+            k = longvideo.openai_key()
+            if not k:
+                return None, "no OpenAI key in Settings, Connections"
+            post = lambda body: longvideo.http_json("https://api.openai.com/v1/images/generations",   # noqa: E731
+                                                    {"Authorization": f"Bearer {k}", "Content-Type": "application/json"}, body, timeout=240)
+        d = post({"model": "gpt-image-1", "n": 1, "size": "1024x1536" if tall else "1536x1024",
+                  "prompt": str(prompt) + " One clear subject, strong contrast, a calm dark area for a headline. No text, no letters, no logos, no watermark, no real person's face."})
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(base64.b64decode(d["data"][0]["b64_json"]))
+        fr = cv2.imread(str(f))
+        return (fr, "") if fr is not None else (None, "the picture that came back could not be read")
+    except Exception as e:   # noqa: BLE001  (refused, out of credit, a changed API)
+        return None, f"the request failed: {type(e).__name__}"
 
 
 def frames_of(edit, want=8):
@@ -554,10 +682,12 @@ def cmd_thumbs(edit, title=""):
     accent = look.get("accent") if isinstance(look, dict) and look.get("accent") else "#4D8DFF"
     tall = vertical(edit)
 
-    def pic(ref, i, at=None):
+    def pic(ref, i, at=None, note=None):
         if at is not None:
-            fr = frame_at(edit, at)
+            fr, t, m = best_frame(edit, at)
             if fr is not None:
+                if note is not None:
+                    note.update({"at": t, **m})
                 return fr
         if ref:
             p = edit / str(ref) if (edit / str(ref)).is_file() else Path(str(ref))
@@ -569,9 +699,17 @@ def cmd_thumbs(edit, title=""):
     out.mkdir(exist_ok=True)
     for old in out.glob("thumbnail-*.jpg"):
         old.unlink()
-    meta, used = {}, []
+    meta, used = {"v": 2, "tool": THUMBS_TOOL}, []
     for i, c in enumerate(cs, 1):
-        im = Image.fromarray(cv2.cvtColor(pic(c.get("frame"), i - 1, c.get("at")), cv2.COLOR_BGR2RGB))
+        note, base = {}, None
+        if c.get("make"):
+            base, why = gen_picture(edit, c["make"], tall)
+            note.update({"ai": "openai"} if base is not None else {"make_skipped": why})
+            if base is None:
+                print(f"PAID thumbnail {i}: {why}; built on the video's frame instead")
+        if base is None:
+            base = pic(c.get("frame"), i - 1, c.get("at"), note)
+        im = Image.fromarray(cv2.cvtColor(base, cv2.COLOR_BGR2RGB))
         two = Image.fromarray(cv2.cvtColor(pic(c.get("second"), i, c.get("second_at")), cv2.COLOR_BGR2RGB)) if c.get("layout") == "split" else None
         lay = c.get("layout") if c.get("layout") in LAYOUTS else "frame"
         if tall and lay in ("right", "left", "split"):      # a tall cover has no room beside the subject
@@ -579,9 +717,20 @@ def cmd_thumbs(edit, title=""):
         got = thumbs.make(im, c.get("words") or "", out / f"thumbnail-{i}.jpg", layout=lay, accent=accent, mark=c.get("mark"),
                           second=two, size=(1080, 1920) if tall else None)
         used.append(got)
-        meta[f"thumbnail-{i}.jpg"] = {"layout": got, "asked": c.get("layout"), "words": str(c.get("words") or ""), "why": str(c.get("why") or "")}
+        last = dict(thumbs.LAST)
+        meta[f"thumbnail-{i}.jpg"] = {"layout": got, "asked": c.get("layout"), "words": str(c.get("words") or ""), "why": str(c.get("why") or ""),
+                                      "fell": last.get("fell") if lay == c.get("layout") else "", "type": last.get("type") or 0,
+                                      "type_min": int(thumbs.TYPE_MIN * (1.5 if tall else 1)), "cut": last.get("cut"),
+                                      "hash": str(thumbs.dhash(out / f"thumbnail-{i}.jpg")), **note}
+    names = [n for n in meta if n.startswith("thumbnail-")]
     (out / "thumbnails.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
-    print(f"THUMBS {len(meta)} in {out}: " + " ".join(meta) + "   layouts: " + " ".join(used))
+    ln = length_of(edit)
+    thumbs.sheet([out / n for n in names], title or "The video's title", out / "thumbnails-sheet.jpg", mmss(ln) if ln else "8:42")
+    print(f"THUMBS {len(names)} in {out}: " + " ".join(names) + "   layouts: " + " ".join(used))
+    print(f"LOOK  {out / 'thumbnails-sheet.jpg'}: all three at a phone's sizes. Read it, then `seen EDIT N \"what a viewer sees\"` for each, or change a concept and run thumbs again")
+    for f in made_gaps(edit):
+        if "not been looked at" not in f:
+            print(f"FIX  [thumb] {f}")
     if len(set(used)) < min(2, len(used)):
         print("FIX  every thumbnail came out as the same layout (no clear subject to cut out, or no second picture): change a concept's layout or name its frame")
         return 1
@@ -651,6 +800,52 @@ def demo():
         assert any("chapters" in x for x in kit_gaps(k2, e)) and not any("chapters" in x for x in kit_gaps({**kit, "chapters": [[0, "A"], [30, "B"], [60, "C"]]}, e))
         assert any("5000 bytes" in x for x in kit_gaps({**kit, "description": "a\nb\n" + "x" * 5100}, e))
         assert any("hashtag" in x for x in kit_gaps({**kit, "hashtags": ["two words"]}, e)) and any("pinned" in x for x in kit_gaps({**kit, "pinned": ""}, e))
+    with tempfile.TemporaryDirectory() as t:      # the thumbnails as made: measured, then looked at
+        e = Path(t)
+        (e / "exports").mkdir()
+        for n in (1, 2, 3):
+            (e / "exports" / f"thumbnail-{n}.jpg").write_bytes(b"x" * n)
+        ok = {"layout": "band", "asked": "band", "words": "TWO WORDS", "type": 150, "type_min": 84, "sharp": 300, "light": 90, "fell": ""}
+        def put(**m):
+            (e / "exports" / "thumbnails.json").write_text(json.dumps({"v": 2, "tool": THUMBS_TOOL, **{f"thumbnail-{n}.jpg": {**ok, "hash": str(7 << (n * 12)), **m.get(str(n), {})} for n in (1, 2, 3)}}), encoding="utf-8")
+        put()
+        g = made_gaps(e)
+        assert len(g) == 3 and all("not been looked at" in x for x in g), g
+        try:
+            cmd_seen(e, 1, "ok")
+            raise AssertionError("a one-word look is refused")
+        except SystemExit:
+            pass
+        for n in (1, 2, 3):
+            assert cmd_seen(e, n, "the ship is clear and the words read") == 0
+        assert made_gaps(e) == []
+        (e / "exports" / "thumbnail-2.jpg").write_bytes(b"remade")
+        assert len(made_gaps(e)) == 1 and "thumbnail 2" in made_gaps(e)[0]           # a remade picture is looked at again
+        put(**{"1": {"fell": "the subject's edge comes out torn", "asked": "right", "layout": "frame"}, "2": {"type": 50}, "3": {"light": 5, "at": 9}})
+        g = made_gaps(e)
+        assert len(g) == 3 and "torn" in g[0] and "too small" in g[1] and "almost black" in g[2], g      # faults first, looking after
+        put(**{"2": {"hash": str(7 << 12)}})
+        assert any("nearly the same picture" in x for x in made_gaps(e))
+        (e / "exports" / "thumbnails.json").write_text(json.dumps({"thumbnail-1.jpg": {"layout": "band"}}), encoding="utf-8")
+        assert len(made_gaps(e)) == 1 and "older version" in made_gaps(e)[0]             # made by the older tool: made again
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            cv2 = None
+        if cv2 is not None:
+            import base64
+            png = base64.b64encode(cv2.imencode(".png", np.full((64, 96, 3), 120, np.uint8))[1].tobytes()).decode()
+            calls = []
+            def post(body):
+                calls.append(body)
+                return {"data": [{"b64_json": png}]}
+            assert gen_picture(e, "a burning city", post=post)[0] is None and not calls      # no yes from the user: nothing is spent
+            (e / "thumb.json").write_text(json.dumps({"paid": True}), encoding="utf-8")
+            fr, why = gen_picture(e, "a burning city", post=post)
+            assert fr is not None and len(calls) == 1 and "No text" in calls[0]["prompt"], why
+            assert gen_picture(e, "a burning city", post=post)[0] is not None and len(calls) == 1     # kept: not paid for twice
+            assert gen_picture(e, "another", post=lambda b: 1 / 0)[1].startswith("the request failed")
     print("package demo ok")
     return 0
 
@@ -660,6 +855,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("check"); p.add_argument("edit"); p.add_argument("--stage", choices=STAGES)
     p = sub.add_parser("thumbs"); p.add_argument("edit"); p.add_argument("--title", default="")
+    p = sub.add_parser("seen"); p.add_argument("edit"); p.add_argument("n", type=int); p.add_argument("note")
     sub.add_parser("kit").add_argument("edit")
     sub.add_parser("state").add_argument("edit")
     sub.add_parser("demo")
@@ -667,7 +863,7 @@ def main():
     if a.cmd == "state":
         print(json.dumps(state(a.edit)))
         return 0
-    return {"check": lambda: cmd_check(a.edit, a.stage), "thumbs": lambda: cmd_thumbs(a.edit, a.title),
+    return {"check": lambda: cmd_check(a.edit, a.stage), "thumbs": lambda: cmd_thumbs(a.edit, a.title), "seen": lambda: cmd_seen(a.edit, a.n, a.note),
             "kit": lambda: cmd_kit(a.edit), "demo": demo}[a.cmd]()
 
 

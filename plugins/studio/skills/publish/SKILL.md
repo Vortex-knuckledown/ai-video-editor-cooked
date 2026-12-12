@@ -58,8 +58,11 @@ in what was said, never invented, and nothing in the video is changed.
 
 ### 2. The thumbnails
 
+Always run `thumbs`, also when the thumbnails are already there (asked to make the package again, or the check says
+they came from an older tool): it is free and each is then looked at as it now is.
+
 ```bash
-python3 "$PY" "$P" thumbs EDIT          # exports/thumbnail-1..3.jpg; then Read each and judge it (thumbnail skill, step 2)
+python3 "$PY" "$P" thumbs EDIT          # the three, and thumbnails-sheet.jpg: fix its FIX lines, Read the sheet, `seen` each (thumbnail skill, step 2)
 ```
 
 ### 3. The kit: finish `EDIT/kit.json`
