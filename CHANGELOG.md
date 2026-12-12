@@ -2,6 +2,23 @@
 
 What changed for every user, newest first.
 
+## studio 0.30.0 (this fork, 2026-12-12)
+
+- **A Trends page: what people are watching in your subject, with real numbers.** Type a subject and Framewise asks
+  YouTube itself, through its official service, which videos of the last 7, 30, 90 or 365 days were watched most,
+  long videos or Shorts, in the country you pick. Each is compared with what its own channel usually gets, so a
+  small channel's hit ranks above a big channel's ordinary day: "8× its usual" is the sign an idea worked. A found
+  video can be added to your topics on the Channel page with that evidence attached. It can also show YouTube's
+  own most-popular chart for a country.
+- **It needs a free YouTube key, added once in Settings, Connections, Research.** The card lists the three steps.
+  The key stays on this computer and is sent only to Google. The same search is free for a day; results are deleted
+  after 30 days, as YouTube asks.
+- **Find topics and research now use those numbers.** With a key saved, Claude builds the channel's topics and a
+  video's research on counted outliers instead of what a web search happens to show, and can read a strong video's
+  captions to see how its opening works. Without a key they work as before.
+- Not covered: Instagram Reels and TikTok. Neither offers a way to search what is trending that an app like this is
+  allowed to use, so those still come from links you paste.
+
 ## studio 0.29.0 (this fork, 2026-12-12)
 
 - **Upload to YouTube from a video's Publish page.** The video goes to your own channel with its chosen title, its

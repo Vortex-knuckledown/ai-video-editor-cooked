@@ -32,6 +32,8 @@ echo "== studio publish/scripts/youtube.py demo"   # studio: the YouTube connect
 "$PY" plugins/studio/skills/publish/scripts/youtube.py demo || failed+=("youtube.py demo")
 echo "== studio channel/scripts/channel.py demo"   # studio: the channel's profile, memory and topic backlog, plain Python
 "$PY" plugins/studio/skills/channel/scripts/channel.py demo || failed+=("channel.py demo")
+echo "== studio trends/scripts/trends.py demo"   # studio: outliers from a pretend YouTube Data API, no network
+"$PY" plugins/studio/skills/trends/scripts/trends.py demo || failed+=("trends.py demo")
 echo "== logo-pack/scripts/logos.mjs demo"
 node "$A/logo-pack/scripts/logos.mjs" demo || failed+=("logos.mjs demo")
 echo "== motion/scripts/verify.mjs demo"

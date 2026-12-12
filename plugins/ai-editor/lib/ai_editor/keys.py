@@ -39,11 +39,12 @@ VARS = {"gemini": "GEMINI_API_KEY", "elevenlabs": "ELEVENLABS_API_KEY", "zernio"
         # fork: the studio plugin's connections (stock footage, AI-generated shots). Higgsfield's is "key id:key secret".
         "pexels": "PEXELS_API_KEY", "runway": "RUNWAYML_API_SECRET", "higgsfield": "HIGGSFIELD_API_KEY", "pixabay": "PIXABAY_API_KEY", "openai": "OPENAI_API_KEY",
         "huggingface": "HF_TOKEN",
-        "muapi": "MUAPI_API_KEY"}   # fork: AI-generated shots through Muapi (many video models on one key)   # fork: only to copy the user's own voice (the Studio voice's cloning model is behind a free sign-in)
+        "muapi": "MUAPI_API_KEY",
+        "youtube": "YOUTUBE_API_KEY"}   # studio: what people are watching, from YouTube's own Data API (the trends skill)   # fork: AI-generated shots through Muapi (many video models on one key)   # fork: only to copy the user's own voice (the Studio voice's cloning model is behind a free sign-in)
 # The fixed start of each vendor's key, checked before any request. Google keys start with AQ. or AIza
 # (creator-teardown references/setup.md). ElevenLabs' older keys have none.
-PREFIX = {"gemini": ("AIza", "AQ.")}   # AI Studio issues AQ. keys since mid-2026; older keys start AIza
-NAMES = {"gemini": "Gemini", "elevenlabs": "ElevenLabs", "zernio": "Zernio", "pexels": "Pexels", "runway": "Runway", "higgsfield": "Higgsfield", "pixabay": "Pixabay", "openai": "OpenAI", "huggingface": "Hugging Face", "muapi": "Muapi"}
+PREFIX = {"gemini": ("AIza", "AQ."), "youtube": ("AIza", "AQ.")}   # AI Studio issues AQ. keys since mid-2026; older keys start AIza
+NAMES = {"gemini": "Gemini", "elevenlabs": "ElevenLabs", "zernio": "Zernio", "pexels": "Pexels", "runway": "Runway", "higgsfield": "Higgsfield", "pixabay": "Pixabay", "openai": "OpenAI", "huggingface": "Hugging Face", "muapi": "Muapi", "youtube": "YouTube"}
 
 
 def get(name):
@@ -163,6 +164,10 @@ def verify(name, key):
         code, body = _get("https://huggingface.co/api/whoami-v2", {"Authorization": f"Bearer {key}"})
     elif name == "openai":   # fork: the list of models, free
         code, body = _get("https://api.openai.com/v1/models", {"Authorization": f"Bearer {key}"})
+    elif name == "youtube":   # studio: one row of the most-popular chart, 1 unit of the day's free 10,000
+        code, body = _get("https://www.googleapis.com/youtube/v3/videos?part=id&chart=mostPopular&maxResults=1", {"x-goog-api-key": key})
+        if code == 403 and ("accessNotConfigured" in body or "SERVICE_DISABLED" in body):
+            return False, "the key is real, but YouTube Data API v3 is not turned on for its Google project. Turn it on in Google Cloud, then verify again."
     elif name == "zernio":   # the posting key (post.py): listing the connected accounts is free
         code, body = _get("https://zernio.com/api/v1/profiles", {"Authorization": f"Bearer {key}"})
     else:

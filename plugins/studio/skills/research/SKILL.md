@@ -30,8 +30,10 @@ which they mean in the question box (AskUserQuestion), once, with the likeliest 
 Use the `deep-research` skill when it is in your skills list. Otherwise do these yourself with WebSearch and
 WebFetch, and read the pages, never only the search snippets:
 
-1. **What people are watching and asking.** Search the topic with "explained", "why", "reddit", and the news of the
-   last year. Note what is trending, which angle the most-watched videos took, and what nobody answered well.
+1. **What people are watching and asking.** When `python3 "${CLAUDE_SKILL_DIR}/../trends/scripts/trends.py" status`
+   says a key is saved, run its `find "<topic>" --days 365` once and note the videos at 3x their channel's usual or
+   more (the trends skill, `../trends/SKILL.md`, says how to read them). Then search the topic with "explained",
+   "why", "reddit", and the news of the last year. Note what is trending, which angle the most-watched videos took, and what nobody answered well.
 2. **Split the topic into 3 to 5 parts that do not overlap** and research each (one general-purpose agent a part,
    all launched in one message, when the topic is big enough to need it; each returns facts with their links).
 3. **Every kind of source the topic has**: the primary source (the paper, the filing, the company's own page, the

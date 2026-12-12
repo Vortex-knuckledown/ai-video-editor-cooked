@@ -452,6 +452,55 @@ def studio_youtube_upload(d, opts, run=None):
     threading.Thread(target=work, daemon=True).start()
 
 
+def studio_trends_mod():
+    """studio: the trends skill's trends.py, loaded once: what people are watching on YouTube, from its own Data API."""
+    if "t" not in _PKG:
+        f = studio_script("trends", "trends.py")
+        m = None
+        if f:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("studio_trends", f)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+        _PKG["t"] = m
+    return _PKG["t"]
+
+
+_TRENDS = {"state": None, "step": "", "error": "", "result": None}   # studio: the Trends page's one search at a time
+
+
+def studio_trends():
+    """studio: the Trends page: is there a key, is a search running, and the last result."""
+    tm = studio_trends_mod()
+    if not tm:
+        return {"ok": False}
+    cm = studio_channel_mod()
+    about = (cm.load(library.path()).get("about") or "") if cm else ""
+    return {"ok": True, "key": bool(keys.get("youtube")[0]), "regions": tm.REGIONS, "about": about, "running": _TRENDS["state"] == "running",
+            "step": _TRENDS["step"], "error": _TRENDS["error"], "result": _TRENDS["result"]}
+
+
+def studio_trends_find(opts, run=None):
+    """studio: one search in the background, with the user's own YouTube key. `run` stands in for YouTube in the self-check."""
+    tm = studio_trends_mod()
+    if _TRENDS["state"] == "running":
+        return
+    _TRENDS.update(state="running", step="Starting", error="")
+    k = keys.get("youtube")[0]
+
+    def work():
+        try:
+            if opts.get("popular"):
+                r = (run or tm.popular)(str(opts.get("region") or "US"), k=k, fresh=bool(opts.get("fresh")))
+            else:
+                r = (run or tm.find)(opts.get("q"), opts.get("days") or 30, str(opts.get("kind") or "any"), str(opts.get("region") or "US"), k=k,
+                                     fresh=bool(opts.get("fresh")), say=lambda s: _TRENDS.update(step=s))
+            _TRENDS.update(state="done", result=r, step="")
+        except Exception as e:
+            _TRENDS.update(state="failed", step="", error=str(e) if isinstance(e, tm.Refused) else f"The search stopped: {e}")
+    threading.Thread(target=work, daemon=True).start()
+
+
 _AUTOPUB_AT = [0.0]
 
 
@@ -2928,6 +2977,8 @@ def make_handler(token):
                 return self.send(200, studio_publish(d))
             if path == "/studio/channel":   # studio: the Channel page
                 return self.send(200, studio_channel())
+            if path == "/studio/trends":   # studio: the Trends page
+                return self.send(200, studio_trends())
             if path == "/studio/youtube":   # studio: the YouTube connection, and for a video what an upload would send
                 dq = q.get("dir", [""])[0]
                 d = Path(dq).resolve() if dq else None
@@ -3174,6 +3225,32 @@ def make_handler(token):
                 return self.send(200, studio_pocket("install"))
             if path == "/studio/claude":   # studio: sign in to Claude (the browser opens) or sign out
                 return self.send(200, studio_claude_do((body or {}).get("do") if isinstance(body, dict) else None))
+            if path == "/studio/trends":   # studio: the Trends page: a search with the user's YouTube key, or a found video kept as a topic
+                b_, tm = body if isinstance(body, dict) else {}, studio_trends_mod()
+                if not tm:
+                    return self.send(400, {"ok": False})
+                msg = ""
+                if isinstance(b_.get("find"), dict):
+                    f_ = b_["find"]
+                    if not keys.get("youtube")[0]:
+                        msg = "Add your free YouTube key in Settings first."
+                    elif not f_.get("popular") and len(str(f_.get("q") or "").strip()) < 2:
+                        msg = "Say what subject to look in first."
+                    else:
+                        studio_trends_find(f_)
+                elif b_.get("topic"):
+                    cm = studio_channel_mod()
+                    row = next((r for r in (_TRENDS["result"] or {}).get("rows", []) if r["id"] == b_["topic"]), None)
+                    if not cm or not row:
+                        msg = "That video is no longer in the list."
+                    else:
+                        kept, refused = cm.add(library.path(), [{"title": cm.short(row["title"], 70), "seen": [tm.says(row)], "from": "you"}])
+                        msg = "" if kept else re.sub(r"^\[topic\] “.*?”: ", "", refused[0]) if refused else "That was not added."
+                        if kept:
+                            row["kept"] = True
+                st = studio_trends()
+                st["msg"] = msg[:1].upper() + msg[1:]
+                return self.send(200, st)
             if path == "/studio/channel":   # studio: the Channel page's own changes: a profile field, a topic in or out, a lesson
                 b_, cm = body if isinstance(body, dict) else {}, studio_channel_mod()
                 if not cm:
@@ -5629,6 +5706,30 @@ def demo():
     assert ran and ran[0][0] == "unlisted" and get("/studio/youtube?dir=" + quote(str(pe)))["up"]["state"] == "done"
     assert post("/studio/youtube", {"clear": str(pe)})["ok"] and get("/studio/youtube?dir=" + quote(str(pe)))["up"] is None
     assert not post("/studio/youtube", {"disconnect": True, "forget": True})["client"]
+    # studio: the Trends page. No key, no search; with one, a search runs in the background and a found video becomes a topic
+    t0 = get("/studio/trends")
+    assert t0["ok"] and not t0["key"] and not t0["running"] and t0["result"] is None and t0["regions"]["US"], t0
+    assert "YouTube key" in post("/studio/trends", {"find": {"q": "old lighthouses"}})["msg"]
+    keys.save("youtube", "AIza" + "y" * 30)
+    assert get("/studio/trends")["key"] and "subject" in post("/studio/trends", {"find": {"q": " "}})["msg"]
+    trow = {"id": "abcdefghijk", "title": "Why this lighthouse was built on a rock nobody could land on, and who paid for it in the end", "channel": "Sea Stories",
+            "views": 2400000, "times": 8.0, "usual": 300000, "secs": 600, "days": 9, "per_day": 266667}
+    seen_k = []
+    studio_trends_find({"q": "old lighthouses", "days": 30}, run=lambda q, days, kind, region, k=None, fresh=False, say=None: (say("Searching YouTube"), seen_k.append(k), {"q": q, "days": days, "kind": kind, "region": region, "at": 1, "units": 104, "rows": [dict(trow)]})[-1])
+    for _ in range(50):
+        if _TRENDS["state"] == "done":
+            break
+        time.sleep(0.05)
+    t1 = get("/studio/trends")
+    assert seen_k == ["AIza" + "y" * 30] and t1["result"]["rows"][0]["id"] == "abcdefghijk" and not t1["running"] and "AIza" not in json.dumps(t1), t1
+    t2 = post("/studio/trends", {"topic": "abcdefghijk"})
+    ct = get("/studio/channel")["topics"]
+    assert not t2["msg"] and t2["result"]["rows"][0]["kept"] and len(ct) == 1 and len(ct[0]["title"]) <= 70 and "2.4M views, 8x its usual" in ct[0]["seen"][0], (t2, ct)
+    assert "backlog already has" in post("/studio/trends", {"topic": "abcdefghijk"})["msg"] and "no longer" in post("/studio/trends", {"topic": "zzz"})["msg"]
+    post("/studio/channel", {"drop": ct[0]["id"]})
+    keys.remove("youtube")
+    Path(studio_channel_mod().file_of(library.path())).unlink(missing_ok=True)
+    _TRENDS.update(state=None, result=None)
     # studio: the Channel page. A profile field, a topic of the user's own, a lesson; Find topics is one JOB channel
     c0 = get("/studio/channel")
     assert c0["ok"] and not c0["has"] and not c0["running"] and c0["gaps"] and c0["topics"] == [], c0

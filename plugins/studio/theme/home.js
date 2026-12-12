@@ -143,6 +143,7 @@
     gear: '<path d="M4 7.5h9.2M17.6 7.5H20M4 16.5h2.4M10.8 16.5H20"/><circle cx="15.4" cy="7.5" r="2.2"/><circle cx="8.6" cy="16.5" r="2.2"/>',
     bell: '<path d="M6.2 16.4V11a5.8 5.8 0 1 1 11.6 0v5.4l1.6 2.1H4.6z"/><path d="M10 20.6a2.1 2.1 0 0 0 4 0"/>',
     x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    trends: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
     channel: '<circle cx="12" cy="12" r="2.2"/><path d="M7.6 16.4a6.2 6.2 0 0 1 0-8.8M16.4 7.6a6.2 6.2 0 0 1 0 8.8M4.8 19.2a10.2 10.2 0 0 1 0-14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4"/>'
   };
   document.addEventListener('DOMContentLoaded', function () {
@@ -285,6 +286,7 @@
     'title': ['Titles', 'Writes three titles that are three different promises.', 2],
     'thumbnail': ['Thumbnails', 'Designs three different thumbnails from the video and makes them.', 2],
     'publish': ['Publishing package', 'Titles, thumbnails, description, chapters and tags for every video.', 2],
+    'trends': ['Trends', 'Finds the videos in your subject that did far better than their channel usually does.', 2],
     'channel': ['Channel', 'Remembers who your videos are for and what you have made, and finds topics to make next.', 2],
     'taste': ['Taste', 'Remembers how you like your videos edited.', 3],
     'skill-improver': ['Learn from feedback', 'Turns your notes on a finished video into lasting rules for its style.', 3],
@@ -550,6 +552,7 @@
       connections: function () {
         return '<div class="fw-sec-h"><h2>Connections</h2><p>Optional services that make videos better. Each is your own account with that service; keys stay on this computer.</p></div>' +
           group('Voice', 'The narrator', pocketConn() + pick(['huggingface', 'elevenlabs'])) +
+          group('Research', 'What people are watching', pick(['youtube'])) +
           group('Footage and pictures', 'For long videos', pick(['pixabay', 'pexels'])) +
           group('AI video', 'Generated shots, charged by each service', pick(['muapi', 'gemini', 'runway', 'higgsfield'])) +
           group('Rendering', 'Where the video is made', modalConn()) +
@@ -1111,6 +1114,84 @@
       sec('Topics to make', find, back) +
       sec('What you have made', vids.length ? '<span class="pb-aside">' + vids.length + ' video' + (vids.length > 1 ? 's' : '') + '</span>' : '', made) +
       sec('Lessons learned', '', less) + '</div>';
+  };
+})();
+
+// ---- Trends: the videos in a subject doing far better than their own channel usually does, from YouTube's Data API
+// with the user's free key (the studio plugin's trends skill). One search at a time, in the background; a found video
+// can be kept as a topic on the Channel page. Read from /studio/trends.
+(function () {
+  var tr = { d: null, at: 0, timer: null, q: null, days: 30, kind: 'any', region: 'US', msg: '' };
+  var get = function (u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); };
+  var send = function (u, b) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json(); }); };
+  var E = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function on() { return typeof rv !== 'undefined' && rv === 'trends'; }
+  function typing() { var a = document.activeElement; return !!(a && a.id === 'trd-q'); }
+  function redraw(force) { if (on() && typeof render === 'function' && (force || !typing())) { try { ui.forceR = true; } catch (e) {} render(); } }
+  function take(d, force) {
+    var was = JSON.stringify(tr.d); tr.d = d; tr.at = Date.now();
+    if (d && d.result && !d.result.popular && tr.q == null) { tr.q = d.result.q; tr.days = d.result.days; tr.kind = d.result.kind; }
+    if (d && d.result) tr.region = d.result.region;
+    if (was !== JSON.stringify(d)) redraw(force);
+    clearTimeout(tr.timer);
+    if (d && d.running && on()) tr.timer = setTimeout(load, 1200);
+  }
+  function load() { get('/studio/trends').then(function (d) { take(d); }).catch(function () { take({ ok: false }); }); }
+  window.studioTrendsLoad = load;
+  function keepQ() { var el = document.getElementById('trd-q'); if (el) tr.q = el.value; }
+  window.studioTrendsOpt = function (k, v) { keepQ(); tr[k] = v; redraw(true); };
+  window.studioTrendsFind = function (popular) {
+    keepQ();
+    if (tr.d && tr.d.running) return;
+    var q = (tr.q == null ? (tr.d || {}).about || '' : tr.q).trim();
+    if (!popular && q.length < 2) { tr.msg = 'Say what subject to look in first.'; redraw(true); var el = document.getElementById('trd-q'); if (el) el.focus(); return; }
+    tr.msg = '';
+    send('/studio/trends', { find: popular ? { popular: true, region: tr.region } : { q: q, days: tr.days, kind: tr.kind, region: tr.region } })
+      .then(function (d) { tr.msg = d.msg || ''; take(d, true); }).catch(function () { toast('That did not start.'); });
+  };
+  window.studioTrendsKeep = function (id) {
+    send('/studio/trends', { topic: id }).then(function (d) { if (d.msg) toast(d.msg); else toast('Added to your topics on the Channel page.'); take(d, true); }).catch(function () { toast('That was not added.'); });
+  };
+  window.studioTrendsKey = function () { rgo('settings'); studioSet('connections'); studioConn('youtube', true); };
+  var num = function (v) { return v >= 1e9 ? (v / 1e9).toFixed(1).replace(/\.0$/, '') + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(v || 0); };
+  var len = function (s) { var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; };
+  var old = function (n) { return n == null ? '' : n <= 1 ? 'today' : n < 60 ? n + ' days ago' : Math.round(n / 30) + ' months ago'; };
+  function pills(k, opts) { return '<div class="trd-pills" role="group">' + opts.map(function (o) { return '<button type="button" class="pill' + (tr[k] === o[0] ? ' on' : '') + '" aria-pressed="' + (tr[k] === o[0]) + '" onclick="studioTrendsOpt(\'' + k + '\', ' + J(o[0]) + ')">' + o[1] + '</button>'; }).join('') + '</div>'; }
+  window.studioTrendsView = function () {
+    if (!tr.d && Date.now() - tr.at > 4000) { tr.at = Date.now(); load(); }
+    var d = tr.d, head = '<div class="pb-top"><div class="ph"><h1>Trends</h1><p>Videos doing far better than their own channel usually does. That is the clearest sign an idea worked.</p></div></div>';
+    if (!d) return '<div class="pgc pb trd">' + head + '<p class="pb-none">Loading…</p></div>';
+    if (d.ok === false) return '<div class="pgc pb trd">' + head + '<p class="pb-none">The trend tools are not installed with this copy of Framewise.</p></div>';
+    if (!d.key) return '<div class="pgc pb trd">' + head + '<div class="trd-nokey"><b>Add a free YouTube key first</b><p>Framewise asks YouTube itself what people are watching, through its official service. That needs a key from your own Google account. It is free, takes about two minutes, and stays on this computer.</p>' +
+      '<button type="button" class="b1" onclick="studioTrendsKey()">Add the key in Settings</button></div></div>';
+    var busy = d.running, q = tr.q == null ? d.about || '' : tr.q, r = d.result;
+    var form = '<div class="trd-form"><div class="trd-q"><input id="trd-q" class="input" value="' + E(q) + '" maxlength="120" placeholder="A subject: history explained, home espresso, how planes work" aria-label="The subject to look in" onkeydown="if(event.key===\'Enter\')studioTrendsFind()">' +
+      '<button type="button" class="b1" onclick="studioTrendsFind()"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Looking…' : 'Find') + '</button></div>' +
+      '<div class="trd-opts"><label><span>Published in the last</span>' + pills('days', [[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'Year']]) + '</label>' +
+      '<label><span>Length</span>' + pills('kind', [['any', 'Any'], ['long', 'Long'], ['short', 'Shorts']]) + '</label>' +
+      '<label for="trd-r"><span>Country</span><select id="trd-r" class="input" onchange="studioTrendsOpt(\'region\', this.value)">' + Object.keys(d.regions).map(function (c) { return '<option value="' + c + '"' + (c === tr.region ? ' selected' : '') + '>' + E(d.regions[c]) + '</option>'; }).join('') + '</select></label></div>' +
+      '<button type="button" class="chn-more trd-pop" onclick="studioTrendsFind(true)"' + (busy ? ' disabled' : '') + '>Or see what is most popular in this country today</button>' +
+      (tr.msg ? '<p class="pb-err chn-msg" role="alert">' + E(tr.msg) + '</p>' : '') + '</div>';
+    var wait = busy ? '<div class="pb-wait" role="status"><i></i><div><b>' + E(d.step || 'Starting') + '</b><span>Asking YouTube and working out what each channel usually gets. Under a minute.</span></div></div>' : '';
+    var err = d.error && !busy ? '<p class="pb-err chn-msg" role="alert">' + E(d.error) + '</p>' : '';
+    var list = '';
+    if (r && !busy) {
+      var what = r.popular ? 'Most popular in ' + E(d.regions[r.region] || r.region) + ', fastest first' : '“' + E(r.q) + '”, last ' + r.days + ' days';
+      list = '<div class="pb-h trd-h"><h2>' + what + '</h2><span class="pb-aside">' + r.rows.length + ' video' + (r.rows.length === 1 ? '' : 's') + '</span></div>' +
+        (r.rows.length ? '<ul class="chn-list">' + r.rows.map(function (v) {
+          var big = v.times != null && v.times >= 3;
+          var mark = r.popular ? '<span class="trd-x">' + num(v.per_day) + ' views a day</span>' : v.times != null ? '<span class="trd-x' + (big ? ' big' : '') + '">' + v.times + '× its usual</span>' : '<span class="trd-x none">No usual to compare</span>';
+          return '<li class="chn-t trd-row"><a class="trd-im" href="https://youtu.be/' + E(v.id) + '" target="_blank" rel="noopener" aria-label="Open on YouTube"><img src="https://i.ytimg.com/vi/' + E(v.id) + '/mqdefault.jpg" alt="" loading="lazy" width="160" height="90"><em>' + len(v.secs) + '</em></a>' +
+            '<div class="chn-tx"><b><a href="https://youtu.be/' + E(v.id) + '" target="_blank" rel="noopener">' + E(v.title) + '</a></b>' +
+            '<span class="chn-ev">' + E(v.channel) + (v.subs ? ' · ' + num(v.subs) + ' subscribers' : '') + '</span>' +
+            '<span class="chn-ev">' + num(v.views) + ' views · ' + old(v.days) + (v.usual != null && !r.popular ? ' · this channel usually gets ' + num(v.usual) : '') + '</span>' + mark + '</div>' +
+            '<div class="chn-ta">' + (v.kept ? '<span class="chn-st">In your topics</span>' : '<button type="button" class="b2" onclick="studioTrendsKeep(' + J(v.id) + ')">Add to topics</button>') + '</div></li>';
+        }).join('') + '</ul>' : '<p class="pb-none chn-none">Nothing found. Try a broader subject or a longer window.</p>') +
+        '<p class="trd-note">' + (r.popular ? 'YouTube\'s own chart for the country. ' : '“Its usual” is the middle view count of the channel\'s other recent videos of the same kind. ') + 'The same search is free for a day; a new one uses a small part of the day\'s free allowance.</p>';
+    } else if (!busy && !err) {
+      list = '<p class="pb-none chn-none">Type a subject and press Find. Each video is compared with what its own channel usually gets, so a small channel\'s hit ranks above a big channel\'s ordinary day.</p>';
+    }
+    return '<div class="pgc pb trd">' + head + form + wait + err + list + '</div>';
   };
 })();
 

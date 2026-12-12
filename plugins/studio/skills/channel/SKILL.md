@@ -49,9 +49,15 @@ channel is about, once, with two or three likely subjects from what they have sa
 
 Eight topics, each a video this channel could make next. For each, in this order:
 
-1. **What people are watching.** WebSearch the channel's subject with "youtube", "explained", "documentary", and the
-   last year's news on it. Read the results, never guess view counts. A video with far more views than its
-   channel usually gets is the best evidence: its angle worked.
+1. **What people are watching.** First the trends skill's finder, which counts with YouTube's own numbers
+   (`T="${CLAUDE_SKILL_DIR}/../trends/scripts/trends.py"`):
+   `python3 "$T" find "<the channel's subject as a viewer would search it>" --days 90 --kind long` (`short` for a
+   channel of shorts), two or three wordings. Each line it prints, such as `Fern: Why the... (2.4M views, 8x its
+   usual)`, is a `seen` line as it stands; 3x or more is the evidence to build a topic on. If it prints
+   `FAIL:` (no key saved, or the day's allowance is used), do not ask for a key in chat: WebSearch the subject with
+   "youtube", "explained", "documentary" and the last year's news on it instead, and read the results, never guess
+   view counts. Either way a video with far more views than its channel usually gets is the best evidence: its
+   angle worked.
 2. **The angle**, by the idea skill's rule (`../idea/SKILL.md`): a question people ask, a contradiction, one case
    that stands for the whole, a number that surprises, a comparison. Never the topic's name.
 3. **Why this channel**: how it keeps the channel's promise to its viewer, and which lesson learned it uses.
