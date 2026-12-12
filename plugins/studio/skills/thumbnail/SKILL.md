@@ -45,19 +45,35 @@ python3 "$P" check EDIT --stage thumb      # FIX lines until it prints PACKAGE o
 ## 2. Make them, once the video exists
 
 ```bash
-python3 "$PY" "$P" thumbs EDIT           # EDIT/exports/thumbnail-1..3.jpg
+python3 "$PY" "$P" thumbs EDIT           # EDIT/exports/thumbnail-1..3.jpg and thumbnails-sheet.jpg
 ```
 
-Then Read each picture and judge it at a glance, the way a viewer would:
+Each picture is the sharpest still frame within a second of its `at`. The tool then measures what it made and
+prints a `FIX` for each fault: a cut-out that came out in pieces or with a torn edge (it keeps the whole frame
+instead and says why), words too small for a phone, a blurred or black frame, two thumbnails that are one picture.
+Fix those first: change that concept's `at`, `layout` or words and run `thumbs` again.
 
-- Is there one clear subject, and can the words be read with the picture shrunk to a few centimetres?
-- Is the foot's right corner clear (the video's length is drawn there)?
-- Does it show what the title promises, and does it look different from the other two?
-- A cut-out with a ragged edge, a face cropped at the eyes, a frame mid-blur, type over a busy area: change that
-  concept's `at` or `layout` and run `thumbs` again. Three rounds at most, then keep the best three.
+Then Read `EDIT/exports/thumbnails-sheet.jpg`: all three at the sizes a phone shows them, on dark and on light,
+with the title under them and the video's length in the corner. Judge each there, never at full size:
 
-A `FIX` line saying every thumbnail came out as one layout means the cut-out found no clear subject: move `at` to
-a moment where one thing stands apart from its background, or choose `band` or `type`.
+- One clear subject, and the words read in the smallest row?
+- The words sit on a calm part of the picture, not over the subject or over type that is already in the frame
+  (a caption card, a chart's labels)?
+- It shows what the title promises, adds to it, and looks different from the other two?
+
+A thumbnail that passes: `python3 "$P" seen EDIT N "what a viewer sees, in a line"`. One that does not: change its
+concept and run `thumbs` again (it must be looked at again). `check EDIT --stage thumb` refuses until all three
+are seen as they now are. Three rounds at most, then keep the best three and say what is still weak.
+
+### A generated picture (paid, only on a yes)
+
+When no moment of the video makes a strong picture, a concept can be built on a generated one:
+`"make": "what the picture shows"` in that concept. It is made with the user's own OpenAI key and billed to them by
+OpenAI, so ask first, once, in the question box (AskUserQuestion): how many pictures (three at most), that OpenAI
+charges their account for each, and the choice "Use the video's own frames" first. Only on a yes set
+`"paid": true` in `thumb.json`. Without it, or with no key in Settings, the tool builds on the video's frame and
+says so. A picture is kept under its prompt, so running `thumbs` again costs nothing. It shows only what the video
+is about, never a real person's face, and the Publish page and the kit mark it as a generated picture.
 
 ## 3. Hand over
 
@@ -67,7 +83,8 @@ Asked directly to change one: one question box call (AskUserQuestion) only if th
 
 ## Rules
 
-- Never a picture the video does not contain, never a face of a real person who is not in the video.
+- A picture from the video, or a generated one of what the video shows (above). Never a face of a real person who
+  is not in the video.
 - No arrows, circles or emoji unless the concept is about one small detail the viewer must find.
 - The thumbnail never repeats the title, never uses more than one accent colour, and never puts small type on a
   picture: a number or a few words, large.

@@ -2,6 +2,26 @@
 
 What changed for every user, newest first.
 
+## studio 0.27.0 (this fork, 2026-12-12)
+
+- **Thumbnails are measured after they are made.** The tool says what is wrong with each: a cut-out that came out in
+  pieces or with a torn edge (the whole frame is kept instead, and it says why), words too small to read in a
+  phone's feed, a blurred or black frame, two thumbnails that are one picture.
+- **Every thumbnail is looked at where it will be seen.** `thumbs` writes `exports/thumbnails-sheet.jpg`: the three
+  at a phone's sizes, on dark and on light, with the title under them and the video's length in the corner. The
+  check does not pass until each has been looked at there (`package.py seen EDIT N "..."`), and a remade one is
+  looked at again.
+- **A better frame.** Each picture is the sharpest still frame within a second of the chosen moment, never one caught
+  mid-cut or mid-blur.
+- **Cleaner cut-outs**: specks dropped, the edge smoothed, a soft shadow and a thin light edge in place of the hard
+  white outline.
+- **Words on the calm side.** A whole-frame thumbnail puts its words on the half of the picture with less in it.
+- **The Publish page shows the thumbnails as a phone's list does**, small beside the chosen title, and shows a
+  remade thumbnail at once.
+- **A generated picture, only on a yes.** A concept can be built on a picture made with your own OpenAI key
+  (`"make"` in `thumb.json`). Claude asks first and nothing is spent without a yes; a picture is kept so it is never
+  paid for twice. Not tested with a real key in this version.
+
 ## studio 0.26.0 (this fork, 2026-12-12)
 
 - **Every video ends with a publishing package.** Three titles that are three different promises, three thumbnails
