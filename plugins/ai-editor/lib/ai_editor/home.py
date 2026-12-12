@@ -371,6 +371,34 @@ def studio_publish(d, jobs=None):
     return st
 
 
+def studio_channel_mod():
+    """studio: the channel skill's channel.py, loaded once: the profile, the topic backlog and what has been made."""
+    if "c" not in _PKG:
+        f = studio_script("channel", "channel.py")
+        m = None
+        if f:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("studio_channel", f)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+        _PKG["c"] = m
+    return _PKG["c"]
+
+
+def studio_channel(jobs=None):
+    """studio: the Channel page: who the videos are for, the topics to make next, what has been made, and whether
+    Claude is finding topics now."""
+    cm = studio_channel_mod()
+    if not cm:
+        return {"ok": False}
+    st = cm.state(library.path())
+    job = next((j for j in reversed(read()["jobs"] if jobs is None else jobs) if j["type"] == "channel"), None)
+    st.update(ok=True, running=bool(job and job["state"] in ("queued", "taken")),
+              step=((job or {}).get("steps") or [{}])[-1].get("text") if job else None,
+              failed=(job or {}).get("error") if job and job["state"] == "failed" else None)
+    return st
+
+
 _AUTOPUB_AT = [0.0]
 
 
@@ -649,7 +677,7 @@ def stream_clips(edit):
         return 0
 
 
-JOBS = ("teardown", "skill", "video", "modal", "modal-test", "setup", "style-change", "update", "skill-change", "skill-new", "animated", "streamclips", "subtitles", "longvideo", "ugc", "viewertest", "publish")   # studio: "animated" is Create from a prompt, "streamclips" Clip a stream
+JOBS = ("teardown", "skill", "video", "modal", "modal-test", "setup", "style-change", "update", "skill-change", "skill-new", "animated", "streamclips", "subtitles", "longvideo", "ugc", "viewertest", "publish", "channel")   # studio: "animated" is Create from a prompt, "streamclips" Clip a stream
 TAKE = ("captions", "pace", "graphics", "sound")          # the page's parts; editplan.py --take names
 # The page's "graphics" box is her visuals as a whole: what she shows, how it moves in and where it sits.
 EDITPLAN_PARTS = {"graphics": ("graphics", "entrances", "layout")}
@@ -2324,6 +2352,8 @@ def job_line_of(j, root):
         return f"JOB viewertest edit={a['edit']} root={root}"
     if j["type"] == "publish":   # studio: the studio plugin's publish skill takes it
         return f"JOB publish edit={a['edit']} root={root}"
+    if j["type"] == "channel":   # studio: the studio plugin's channel skill takes it
+        return f"JOB channel want={a.get('want') or 'topics'} root={root}"
     if j["type"] == "skill-change":
         return f"JOB skill-change {a['skill']} path={a['path']} text={a['text']}"
     if j["type"] == "skill-new":
@@ -2841,6 +2871,8 @@ def make_handler(token):
                 if d not in library.edit_dirs():
                     return self.send(404, {})
                 return self.send(200, studio_publish(d))
+            if path == "/studio/channel":   # studio: the Channel page
+                return self.send(200, studio_channel())
             if path == "/studio/pocket":   # studio: is the Studio voice installed
                 return self.send(200, studio_pocket())
             if path == "/studio/claude":   # studio: whose Claude account does the editing (claude auth status), for Settings
@@ -3081,6 +3113,33 @@ def make_handler(token):
                 return self.send(200, studio_pocket("install"))
             if path == "/studio/claude":   # studio: sign in to Claude (the browser opens) or sign out
                 return self.send(200, studio_claude_do((body or {}).get("do") if isinstance(body, dict) else None))
+            if path == "/studio/channel":   # studio: the Channel page's own changes: a profile field, a topic in or out, a lesson
+                b_, cm = body if isinstance(body, dict) else {}, studio_channel_mod()
+                if not cm:
+                    return self.send(400, {"ok": False})
+                import contextlib
+                import io
+                root, msg = library.path(), ""
+                with contextlib.redirect_stdout(io.StringIO()):
+                    try:
+                        if isinstance(b_.get("set"), dict):
+                            for f, v in b_["set"].items():
+                                if f in cm.FIELDS:
+                                    cm.cmd_set(root, f, v)
+                        elif isinstance(b_.get("add"), dict):
+                            kept, refused = cm.add(root, [{"title": b_["add"].get("title"), "angle": b_["add"].get("angle"), "from": "you"}])
+                            msg = "" if kept else re.sub(r"^\[topic\] “.*?”: ", "", refused[0]) if refused else "Type a working title first."
+                        elif b_.get("drop"):
+                            cm.cmd_drop(root, str(b_["drop"]))
+                        elif b_.get("note"):
+                            cm.cmd_note(root, str(b_["note"]))
+                        elif isinstance(b_.get("unnote"), int):
+                            cm.cmd_note(root, drop=b_["unnote"])
+                    except SystemExit as e:
+                        msg = str(e).replace("FAIL: ", "")
+                st = studio_channel()
+                st["msg"] = msg[:1].upper() + msg[1:]
+                return self.send(200, st)
             if path == "/studio/publish":   # studio: the Publish page's own two changes: the title to use, and the switch
                 b_ = body if isinstance(body, dict) else {}
                 if "auto" in b_:
@@ -3518,6 +3577,8 @@ def make_handler(token):
                 return self.viewertest(b, d)
             elif kind == "publish":   # studio: the publishing package of a finished video (plugins/studio, publish skill)
                 return self.publish(b, d)
+            elif kind == "channel":   # studio: topics for the channel's backlog (plugins/studio, channel skill)
+                return self.channel(b, d)
             elif kind == "update":   # Settings, Update: the window runs it itself (run_home), no Claude needed
                 if update_info()["fork"]:
                     return self.send(409, {"error": "Your editor is your own copy (a fork). Ask Claude Code: update my editor."})
@@ -3819,6 +3880,16 @@ def make_handler(token):
             j = update(lambda d: queue(d, "publish", {"edit": str(edit)}))
             claude_for(j["id"])
             return self.send(200, {"id": j["id"], "ids": [j["id"]], "edits": [str(edit)]})
+
+        def channel(self, b, d):   # studio: the channel's topics
+            """Topics for the backlog, and a first profile when there is none: one JOB channel for its own Claude. Read back by /studio/channel."""
+            if not studio_channel_mod():
+                return self.send(400, {"ok": False, "msg": "The channel tools are not installed with this copy."})
+            if any(j["type"] == "channel" and j["state"] in ("queued", "taken") for j in read()["jobs"]):
+                return self.send(200, {"ok": True, "running": True})
+            j = update(lambda d: queue(d, "channel", {"want": "profile" if b.get("want") == "profile" else "topics"}))
+            claude_for(j["id"])
+            return self.send(200, {"id": j["id"], "ids": [j["id"]]})
 
         def viewertest(self, b, d):   # studio: the thumbnail and title test
             """Which of a finished video's thumbnails and titles would be clicked: one JOB viewertest for its own Claude,
@@ -5418,6 +5489,20 @@ def demo():
     assert post("/job", {"type": "publish", "dir": str(pe)}).get("running") and len(pubs) == n0 + 1      # not twice
     assert job_line(next(j for j in read()["jobs"] if j["id"] == r["id"]), read()["root"]).startswith(f"JOB publish edit={pe.resolve()} root=")
     update(lambda d: [j.update(state="done", finished=time.time()) for j in d["jobs"] if j["type"] == "publish"])
+    # studio: the Channel page. A profile field, a topic of the user's own, a lesson; Find topics is one JOB channel
+    c0 = get("/studio/channel")
+    assert c0["ok"] and not c0["has"] and not c0["running"] and c0["gaps"] and c0["topics"] == [], c0
+    c1 = post("/studio/channel", {"set": {"name": "Lens and Light", "nope": "x"}})
+    assert c1["profile"]["name"] == "Lens and Light" and c1["has"] and "nope" not in c1["profile"], c1
+    assert post("/studio/channel", {"add": {"title": "Fog"}})["msg"].startswith("A working title")
+    c2 = post("/studio/channel", {"add": {"title": "Why foghorns sound so low"}})
+    assert not c2["msg"] and [t["title"] for t in c2["topics"]] == ["Why foghorns sound so low"] and c2["topics"][0]["state"] == "idea", c2
+    assert post("/studio/channel", {"note": "Titles with a number tested better than questions"})["notes"] and post("/studio/channel", {"unnote": 0})["notes"] == []
+    assert post("/studio/channel", {"drop": c2["topics"][0]["id"]})["topics"] == []
+    rc = post("/job", {"type": "channel"})
+    assert rc.get("id") and get("/studio/channel")["running"] and post("/job", {"type": "channel"}).get("running"), rc
+    assert job_line(next(j for j in read()["jobs"] if j["id"] == rc["id"]), read()["root"]).startswith("JOB channel want=topics root=")
+    update(lambda d: [j.update(state="done", finished=time.time()) for j in d["jobs"] if j["type"] == "channel"])
     save(pe / "kit.json", {"titles": ["How a lighthouse lens works", "Why one small lamp reaches 30 km", "The lens that saved ships"],
                            "title": "How a lighthouse lens works", "description": "One line.\nA second line.\nWhat it covers.",
                            "tags": ["lighthouse", "fresnel lens", "optics", "ships", "history"], "pinned": "Have you been inside one?"})

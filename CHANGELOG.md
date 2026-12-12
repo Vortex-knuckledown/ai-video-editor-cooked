@@ -2,6 +2,20 @@
 
 What changed for every user, newest first.
 
+## studio 0.28.0 (this fork, 2026-12-12)
+
+- **A Channel page.** One place for who your videos are for, what every video gives, how the channel talks and what
+  it never does. Saved as you type in `channel.json` in your videos folder.
+- **Topics to make.** A backlog of topics, each with its angle and a video people watched as evidence. Add your own,
+  or press Find topics and Claude looks at what people are watching in your subject and suggests eight. A topic
+  that repeats a video you made, or one already in the backlog, is refused with the reason. Make video opens New
+  video with the topic filled in, and the topic then follows that video (being made, made).
+- **What you have made**, read from the videos themselves: each one's title, angle and best tested title.
+- **Lessons learned**, one sentence each.
+- **Every new video is decided against the channel.** The idea step reads the profile, the lessons, the topic's
+  angle and evidence, and what has been made, and is told when its idea repeats an earlier video.
+- A new `channel` skill and `channel.py` (plain Python, with its own self-check in `tests/demos.sh`).
+
 ## studio 0.27.0 (this fork, 2026-12-12)
 
 - **Thumbnails are measured after they are made.** The tool says what is wrong with each: a cut-out that came out in
