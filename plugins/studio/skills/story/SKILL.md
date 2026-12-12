@@ -49,7 +49,21 @@ Read the beats aloud as one paragraph using only the joins. It should make sense
 - Does the ending deliver exactly the idea's `promise`? If it delivers something else, change the promise and the
   title, or change the ending.
 
-After the script exists (`EDIT/scenes.json`, each line with its `part`):
+## 4. Three passes over the draft, in this order
+
+After the script exists (`EDIT/scenes.json`, each line with its `part`), read it three times, each time for one
+thing only. Doing all three at once misses all three.
+
+1. **Cut.** Every line the next one makes unnecessary, every example after the first that makes the same point,
+   every section whose start and end leave the subject where it was. A script that loses nothing here was not read.
+2. **Clear.** For each line: would someone who knows nothing of the subject follow it on one hearing? A term is
+   explained the first time it is said, in the same sentence. Each line names what is on screen while it is said;
+   a line with nothing to show is rewritten or cut.
+3. **Kept.** A minute at a time (about 150 words): what is still owed at the end of this minute? If nothing, move
+   a question forward or a payoff back until something is. Then check the two strongest moments: one belongs in
+   the first minute, the other last. The second-best moment opens the story; the best one ends it.
+
+Then:
 
 ```bash
 python3 "$P" check EDIT --stage copy       # also counts the joins: a script with too few lists facts

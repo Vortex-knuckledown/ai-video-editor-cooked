@@ -340,8 +340,9 @@ def hook_gaps(edit, kit=None, idea=None):
         if low.startswith(g) or f". {g}" in low[:90]:
             out.append(f'opens on "{g.strip()}": the first line is the question, the fact or the stakes, never a greeting or an announcement')
             break
-    if len(words_of(first)) > 24:
-        out.append(f"the first sentence is {len(words_of(first))} words; 24 at most, so it lands before the viewer decides")
+    most = 12 if vertical(edit) and length_of(edit) <= 90 else 24      # a short is decided in three seconds, not ten
+    if len(words_of(first)) > most:
+        out.append(f"the first sentence is {len(words_of(first))} words; {most} at most{' on a short' if most == 12 else ''}, so it lands before the viewer decides")
     chosen = str((kit or {}).get("title") or ((kit or {}).get("titles") or [""])[0] or "")
     tk = keys(chosen)
     if tk and not (tk & keys(open30)):

@@ -176,7 +176,7 @@ beside them and `check` prints a `FIX` for each measure that is far off.
 
 Give a fresh agent only `scenes.json` (the `say` lines in order), `models.md` and this rubric; it has not seen the
 research, so it reads as a viewer. It writes `critique.md`: a mark out of 5 for each line of the rubric with the
-weakest lines quoted and a better version of each, ending `verdict: pass` (every mark 4 or 5) or `verdict: rewrite`.
+weakest lines quoted and a better version of each, the `leaves at:` line, ending `verdict: pass` (every mark 4 or 5) or `verdict: rewrite`.
 Rewrite and run it again until it passes; `check` refuses a script without a passing critique newer than the script.
 
 1. **The hook and the intro.** Does it open by talking to the viewer, with a question or a fact that makes them want
@@ -193,6 +193,16 @@ Rewrite and run it again until it passes; `check` refuses a script without a pas
    and unhurried, or are they separate clipped statements? Is each fact given its meaning?
 8. **Researched.** Does every part of the story hold something specific the viewer did not know (a name, a date, a
    number, a moment), or could it have been written without looking anything up?
+9. **Holds the middle.** Go through it a minute at a time (about 150 words). Does every minute end with something
+   still owed: a question open, a result not yet shown, a "but" not yet answered? Is one of the two strongest
+   moments in the first minute rather than saved for the end? Two minutes in a row of the same kind of thing (two
+   examples, two lists of numbers) fails this.
+10. **Only this video.** Could any channel on the subject have said these lines? Quote the lines that are generic
+    ("it changed the world", "experts were stunned") and say what specific thing from the script should stand there.
+
+After the marks, the critic adds one line, `leaves at: <the line number>, because <why>`: the single place a viewer
+with no reason to stay would most likely stop. A script passes only when that place has been rewritten since the
+last round, or the critic writes `leaves at: nowhere before the end`.
 
 ## 3b. Every claim is checked before the voice is recorded (`EDIT/claims.md`)
 

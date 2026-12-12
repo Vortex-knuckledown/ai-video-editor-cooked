@@ -15,7 +15,11 @@ them. A title written after the video describes it; a title written before it sh
 
 ## 1. Draft ten, on scratch
 
-Read `EDIT/idea.json` (the idea skill writes it; run it first when it is missing). Write ten titles, each from a
+Read `EDIT/idea.json` (the idea skill writes it; run it first when it is missing). When the trends skill has a key
+(`python3 "${CLAUDE_SKILL_DIR}/../trends/scripts/trends.py" status`), run its `find "<the topic as a viewer would
+search it>" --days 365` once and read the titles at 3x their channel's usual or more: note which way in each uses
+(the table below) and how long it is. Take the shape that is working in this subject, never the words: a title
+that shares four words in a row with one of theirs is theirs. Write ten titles, each from a
 different one of these, and do not show them:
 
 | Way in | Shape | Example |
@@ -38,6 +42,9 @@ Three titles that are three different promises: the **search** one (found by peo
 - 5 to 10 words. No word in capitals unless it is one word and it earns it. No "you won't believe", no "!!".
 - Concrete: a number, a name, a thing you could photograph. "Things" and "stuff" are never the subject.
 - True: the title may only promise what the video delivers by its end. YouTube's own guidance is the same.
+- It leaves one exact question in the reader's head, and you can write that question down. "The bridge that fell
+  in four months" leaves "why did it fall?". A title that leaves none ("A history of bridges") or several is
+  rewritten. The script's opening then says that question, and its ending answers it.
 - The title and the thumbnail's words say two different things that complete each other. If the thumbnail says
   "TIME STOPS HERE", the title does not say it again.
 

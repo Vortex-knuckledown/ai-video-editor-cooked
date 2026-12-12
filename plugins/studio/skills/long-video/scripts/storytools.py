@@ -148,7 +148,7 @@ def measure(text, seconds=None):
             "open": lens[0], "hook": " ".join(ws[:25])}
 
 
-def find_models(topic, search_youtube, subs_of, views_of, n=3):
+def find_models(topic, search_youtube, subs_of, views_of, n=3, rank=None):
     """The most-watched videos on a topic that have subtitles, each measured. [{"id", "title", "channel", "views",
     "minutes", "measure", "outline": [(mm:ss, the first words said there)]}]. The words themselves are not kept."""
     cands = []
@@ -163,7 +163,7 @@ def find_models(topic, search_youtube, subs_of, views_of, n=3):
             seen.add(c["id"])
             rows.append({**c, "views": views_of(c["id"])})
     out = []
-    for c in sorted(rows, key=lambda c: -(c["views"] or 0)):
+    for c in sorted(rows, key=rank or (lambda c: -(c["views"] or 0))):       # rank: the caller's own order (outliers first)
         subs = subs_of(c["id"])
         if len(subs) < 20:
             continue

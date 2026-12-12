@@ -268,6 +268,21 @@ def script_text(edit):
     return " ".join(str(s.get("say") or "") for s in scenes_of(edit) if isinstance(s, dict))
 
 
+def outliers_of(topic):
+    """With the user's YouTube key saved: the long videos on the topic from the last year, by how far each beat its own
+    channel's usual views (the trends skill). {id: row}, or None when there is no key or YouTube refused."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("studio_trends", HERE.parents[1] / "trends" / "scripts" / "trends.py")
+        tm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tm)
+        if not tm.key():
+            return None
+        return {r["id"]: r for r in tm.find(topic, days=365, kind="long")["rows"] if 90 <= r["secs"] <= 1500} or None
+    except Exception:   # noqa: BLE001  (no key, the allowance used up, no connection: the search below still works)
+        return None
+
+
 def cmd_models(edit, topic=""):
     """models.md: the most-watched videos on the topic, measured (pace, sentence length, questions, how they open), and
     the draft beside them once there is one. Run before the script, and again after it."""
@@ -276,7 +291,13 @@ def cmd_models(edit, topic=""):
     d = jload(keep, None)
     if topic or not isinstance(d, dict):
         topic = topic or str(studio.brief_of(edit).get("prompt") or "")
-        d = {"topic": topic, "models": storytools.find_models(topic, search_youtube, subs_of, lambda v: (video_info(v) or {}).get("views") or 0)}
+        hot = outliers_of(topic)
+        if hot:      # counted outliers first: a video at 8 times its channel's usual says more than the biggest channel's ordinary one
+            d = {"topic": topic, "by": "outliers",
+                 "models": storytools.find_models(topic, lambda q, n, raw: [{"id": i, "duration": r["secs"], "title": r["title"], "channel": r["channel"]} for i, r in hot.items()] if q == topic else [],
+                                                  subs_of, lambda v: hot[v]["views"], rank=lambda c: -(hot[c["id"]].get("times") or 0))}
+        if not hot or not d["models"]:
+            d = {"topic": topic, "models": storytools.find_models(topic, search_youtube, subs_of, lambda v: (video_info(v) or {}).get("views") or 0)}
         jsave(keep, d)
     rows = [{**r, "outline": [tuple(x) for x in r["outline"]]} for r in d["models"]]
     text = script_text(edit)

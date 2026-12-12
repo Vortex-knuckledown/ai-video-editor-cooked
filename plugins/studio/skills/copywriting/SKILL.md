@@ -35,6 +35,10 @@ A script is heard once, at the speaker's pace, with no way to look back. Everyth
 - Pairs that mean one thing ("each and every", "first and foremost") and triples made for rhythm.
 - Any sentence the next one makes unnecessary. Any adjective the picture already shows.
 - The reveal that is not one: "it's not X, it's Y" where nobody thought it was X.
+- The line any channel could have said: "it changed everything", "experts were stunned", "nobody saw it coming".
+  Put the specific thing from research.md in its place (who, how many, on what day), or cut the line.
+- A number with no source behind it, a superlative nobody measured ("the most", "the first", "the only") and a
+  quote nobody said. The research skill's claims step refuses them; do not write them in the first place.
 
 ## 3. Words on screen
 
