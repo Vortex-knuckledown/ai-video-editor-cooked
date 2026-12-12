@@ -119,7 +119,9 @@ def clean_mask(a):
     area = float(cv2.contourArea(big)) or 1.0
     hull = float(cv2.contourArea(cv2.convexHull(big))) or 1.0
     per = float(cv2.arcLength(big, True))
-    q = {"solid": round(min(1.0, area / hull), 3), "rag": round(per * per / (4 * 3.14159 * area), 2), "parts": len(keep)}
+    whole = float(sum(cv2.contourArea(c) for c in cs)) or 1.0
+    q = {"solid": round(min(1.0, area / hull), 3), "rag": round(per * per / (4 * 3.14159 * area), 2), "parts": len(keep),
+         "main": round(area / whole, 3)}             # how much of what is kept is the one largest piece: scraps beside it lower this
     near = cv2.dilate(kept, np.ones((k * 2 + 1, k * 2 + 1), np.uint8))               # the soft edge of what is kept stays, nothing else
     soft = np.clip((a.astype("float32") - 70) / 120.0, 0, 1) * near                   # a harder shoulder: no grey haze round the subject
     soft = cv2.GaussianBlur(soft, (0, 0), max(0.8, k / 3))
@@ -226,7 +228,7 @@ def make(frame, words, out, layout="right", accent="#4D8DFF", mark=None, second=
             why = ("the cut-out model is not here" if cut is None else
                    "nothing stands apart from its background" if not box or fill < 0.04 else
                    "the subject is most of the picture" if fill > 0.72 else
-                   "the subject comes out in pieces" if q.get("parts", 1) > 3 or q.get("solid", 1) < SOLID_MIN else
+                   "the subject comes out in pieces" if q.get("parts", 1) > 3 or q.get("main", 1) < 0.8 or q.get("solid", 1) < SOLID_MIN else
                    "the subject's edge comes out torn" if q.get("rag", 1) > RAG_MAX else "")
             if why:
                 LAST["fell"] = why
@@ -422,6 +424,9 @@ def demo():
         m[10:16, 10:16] = 255                       # a speck
         a2, q = clean_mask(m)
         assert q["parts"] == 1 and q["solid"] > 0.9 and q["rag"] < 2 and a2[12, 12] == 0 and a2[180, 320] == 255, q
+        m[200:270, 500:570] = 255                   # a scrap beside it, too large to be a speck
+        m[40:110, 480:550] = 255
+        assert clean_mask(m)[1]["main"] < 0.9 and clean_mask(m)[1]["parts"] == 3
         torn = np.zeros((360, 640), np.uint8)
         for x0 in range(40, 600, 44):               # a comb: one piece, a long torn edge
             torn[60:300, x0:x0 + 16] = 255

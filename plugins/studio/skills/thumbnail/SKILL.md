@@ -56,7 +56,8 @@ Fix those first: change that concept's `at`, `layout` or words and run `thumbs` 
 Then Read `EDIT/exports/thumbnails-sheet.jpg`: all three at the sizes a phone shows them, on dark and on light,
 with the title under them and the video's length in the corner. Judge each there, never at full size:
 
-- One clear subject, and the words read in the smallest row?
+- One clear subject, whole, and the words read in the smallest row? A cut-out with scraps floating beside it, a
+  hole in it or a piece missing fails, however large the words are.
 - The words sit on a calm part of the picture, not over the subject or over type that is already in the frame
   (a caption card, a chart's labels)?
 - It shows what the title promises, adds to it, and looks different from the other two?
