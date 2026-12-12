@@ -16,6 +16,19 @@ What changed for every user, newest first.
 - **Find topics and research now use those numbers.** With a key saved, Claude builds the channel's topics and a
   video's research on counted outliers instead of what a web search happens to show, and can read a strong video's
   captions to see how its opening works. Without a key they work as before.
+- **Thumbnails are designed, not captured.** A thumbnail can now be a picture made for the purpose: Claude writes it
+  as a page from one of eleven recipes (a scene with a tilted label, one object in empty space, a serif line with
+  one word underlined, two halves set against each other, a circle that enlarges a detail and others), using a real
+  cut-out from the video or a scene drawn in the video's own look. Framewise draws it and measures it: the words
+  large enough for a phone, inside the picture, not cut off, clear of the corner where the length sits, and no small
+  type anywhere. A frame of the video with words on it is now only the fallback.
+- **Your thumbnails among the ones people watched.** With a YouTube key saved, a sheet shows your three mixed in
+  with the thumbnails of the most-watched videos on the subject, so one that disappears beside them is redesigned
+  before you publish.
+- **Scripts are written to the videos that beat their channel's usual**, are read by the critic for where a viewer
+  would leave and for lines any channel could have said, and get three passes after the draft (cut, clear, kept).
+  A short's opening is now three things at once: the picture, one sentence of 12 words or fewer, and words on
+  screen that say what the voice does not.
 - Not covered: Instagram Reels and TikTok. Neither offers a way to search what is trending that an app like this is
   allowed to use, so those still come from links you paste.
 

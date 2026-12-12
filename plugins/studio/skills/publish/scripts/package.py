@@ -39,8 +39,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "long-video" / "scripts"))
 
 STAGES = ("idea", "titles", "thumb", "hook", "copy", "kit")
-THUMBS_TOOL = 3      # raised when thumbnails made by the older tool should be made again (a better cut-out, a new measure)
+THUMBS_TOOL = 4      # raised when thumbnails made by the older tool should be made again (a better cut-out, a new measure)
 LAYOUTS = ("right", "left", "frame", "band", "type", "split")
+RECIPES = ("label", "face-arrow", "collage-bars", "flat", "portrait", "object", "serif-underline", "inset", "tags", "surreal", "highlighter")   # thumbnail/references/recipes.md
+PAGE_SMALL = 30      # px on a 1280 picture: type under this is unreadable in a feed, so a designed page may not carry any
 TITLE_MAX, TITLE_SEEN = 100, 60          # YouTube's limit; about what a phone shows before it cuts the line
 STOP = set("a an and are as at be but by for from has have how in into is it its not of on or so than that the "
            "their then there these they this to was were what when where which who why will with you your".split())
@@ -244,8 +246,16 @@ def thumb_gaps(thumb, edit=None):
         n = len(str(c.get("words") or "").split())
         if n > 5:
             out.append(f"concept {i}: {n} words; 5 at most, 2 to 4 read best at phone size")
+        if c.get("page"):
+            if not str(c["page"]).endswith(".html"):
+                out.append(f'concept {i}: "page" is the designed picture\'s file, e.g. "thumb/{i}.html"')
+            if c.get("recipe") not in RECIPES:
+                out.append(f"concept {i}: a designed page names its recipe: one of {', '.join(RECIPES)} (thumbnail/references/recipes.md)")
+            if len(str(c.get("focus") or "").split()) < 2:
+                out.append(f'concept {i}: "focus": the one thing the eye lands on first, in a few words ("the melted bell", "the number 6")')
+            continue
         if c.get("layout") not in LAYOUTS:
-            out.append(f"concept {i}: layout is one of {', '.join(LAYOUTS)}")
+            out.append(f"concept {i}: layout is one of {', '.join(LAYOUTS)}, or make it a designed page (\"page\", \"recipe\", \"focus\")")
         if c.get("layout") in ("band", "type") and not n:
             out.append(f"concept {i}: the {c.get('layout')} layout is made of words; give it some or use frame")
         if c.get("layout") == "split" and not c.get("second") and c.get("second_at") is None:
@@ -261,7 +271,7 @@ def thumb_gaps(thumb, edit=None):
                 out.append(f"concept {i}: {k} {c[k]} is not a file")
     if len(cs) == 3:
         # three options that change one small thing teach nothing: each differs from the others in layout or in words
-        sig = [(c.get("layout"), " ".join(sorted(keys(c.get("words"))))) for c in cs]
+        sig = [(("page:" + str(c.get("recipe"))) if c.get("page") else c.get("layout"), " ".join(sorted(keys(c.get("words"))))) for c in cs]
         if len({s[0] for s in sig}) < 2 and len({s[1] for s in sig}) < 2:
             out.append("the three concepts are one picture three times: change the layout, the subject or the words between them")
         elif len(set(sig)) < 3:
@@ -296,6 +306,8 @@ def made_gaps(edit):
             out.append(f"thumbnail {i}: the frame at {m.get('at')} s is blurred or nearly empty: choose another moment")
         if m.get("light") is not None and m["light"] < 14:
             out.append(f"thumbnail {i}: the frame at {m.get('at')} s is almost black: choose another moment")
+        for f in m.get("page_faults") or []:
+            out.append(f"thumbnail {i}: {f}")
         if m.get("make_skipped"):
             out.append(f"thumbnail {i}: its generated picture was not made ({m['make_skipped']}); it is built on the video's frame. Ask the user, or drop \"make\" from the concept")
     for i in range(len(ts)):
@@ -616,14 +628,19 @@ def gen_picture(edit, prompt, tall=False, post=None):
                 return None, "no OpenAI key in Settings, Connections"
             post = lambda body: longvideo.http_json("https://api.openai.com/v1/images/generations",   # noqa: E731
                                                     {"Authorization": f"Bearer {k}", "Content-Type": "application/json"}, body, timeout=240)
-        d = post({"model": "gpt-image-1", "n": 1, "size": "1024x1536" if tall else "1536x1024",
+        d = post({"model": str(tj.get("model") or __import__("os").environ.get("STUDIO_IMAGE_MODEL") or "gpt-image-1"), "n": 1, "size": "1024x1536" if tall else "1536x1024",
                   "prompt": str(prompt) + " One clear subject, strong contrast, a calm dark area for a headline. No text, no letters, no logos, no watermark, no real person's face."})
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(base64.b64decode(d["data"][0]["b64_json"]))
         fr = cv2.imread(str(f))
         return (fr, "") if fr is not None else (None, "the picture that came back could not be read")
     except Exception as e:   # noqa: BLE001  (refused, out of credit, a changed API)
-        return None, f"the request failed: {type(e).__name__}"
+        said = ""
+        try:
+            said = json.loads(e.read().decode("utf-8", "replace")).get("error", {}).get("message", "")[:140] if hasattr(e, "read") else ""
+        except Exception:   # noqa: BLE001
+            pass
+        return None, f"the request failed: {type(e).__name__}" + (f" ({said})" if said else "") + ('. If OpenAI has retired this picture model, name the current one in thumb.json as "model"' if "model" in said.lower() else "")
 
 
 def frames_of(edit, want=8):
@@ -665,6 +682,245 @@ def frames_of(edit, want=8):
     return [(n, fr) for _, n, fr in scored[:want]]
 
 
+PROBE = """<script>(function(){function go(){var W=innerWidth,H=innerHeight,d=document;
+var txt=function(e){return [].some.call(e.childNodes,function(n){return n.nodeType===3&&n.nodeValue.trim().length>0})};
+var out={w:W,h:H,words:[].map.call(d.querySelectorAll('[data-words]'),function(e){var rg=d.createRange();rg.selectNodeContents(e);var k=rg.getBoundingClientRect(),b=e.getBoundingClientRect();var r=k.width?{left:k.left,right:k.right,top:b.top,bottom:b.bottom}:b;
+var cut=false;for(var a=e.parentElement;a&&a!==d.body;a=a.parentElement){if(getComputedStyle(a).overflow!=='visible'){var q=a.getBoundingClientRect();if(r.left<q.left-2||r.right>q.right+2||r.top<q.top-2||r.bottom>q.bottom+2)cut=true}}
+if(e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflow!=='visible')cut=true;
+return{text:e.innerText.replace(/\\s+/g,' ').trim(),size:parseFloat(getComputedStyle(e).fontSize),x:r.left,y:r.top,r:r.right,b:r.bottom,cut:cut}}),
+broken:[].filter.call(d.images,function(i){return !i.complete||!i.naturalWidth}).map(function(i){return i.getAttribute('src')}),
+over:d.documentElement.scrollWidth>W+2||d.documentElement.scrollHeight>H+2,
+small:[].filter.call(d.querySelectorAll('body *'),function(e){return txt(e)&&!/^(SCRIPT|STYLE|TITLE)$/.test(e.tagName)&&!e.closest('svg')&&parseFloat(getComputedStyle(e).fontSize)*1280/W<SMALL}).length};
+d.documentElement.setAttribute('data-probe',JSON.stringify(out))}
+(d=document,d.fonts&&d.fonts.ready?d.fonts.ready:Promise.resolve()).then(function(){setTimeout(go,250)})})();</script>"""
+
+
+def page_faults(m, words, size):
+    """What is wrong with a designed page as the browser drew it (the probe's measures). The same rules as a composed
+    thumbnail: few words, large, inside the picture, clear of the corner where the length is drawn."""
+    out, W, H = [], size[0], size[1]
+    ws = m.get("words") or []
+    said = " ".join(w["text"] for w in ws)
+    if str(words or "").strip() and not ws:
+        out.append('its page draws no headline the tool can measure: put data-words on the element that holds the words')
+    if len(said.split()) > 5:
+        out.append(f"its page shows {len(said.split())} words in the headline; 5 at most")
+    if keys(words) and ws and not (keys(words) & keys(said)):
+        out.append(f'its page says "{said[:40]}" but the concept\'s words are "{str(words)[:40]}": make them the same')
+    for w in ws:
+        if w["size"] * 1280 / W < TYPE_MIN_PAGE:
+            out.append(f'"{w["text"][:24]}" is {w["size"] * 1280 / W:.0f} px tall on a 1280 picture; {TYPE_MIN_PAGE} at least to be read on a phone')
+        if w.get("cut"):
+            out.append(f'"{w["text"][:24]}" is cut off by the box it sits in: make it smaller or the box wider')
+        if w["x"] < -2 or w["y"] < -2 or w["r"] > W + 2 or w["b"] > H + 2:
+            out.append(f'"{w["text"][:24]}" runs off the picture')
+        elif w["r"] > 0.80 * W and w["b"] > 0.84 * H:
+            out.append(f'"{w["text"][:24]}" sits in the bottom right corner, under the video\'s length: move it')
+    if m.get("broken"):
+        out.append("a picture on the page did not load: " + ", ".join(str(b)[:40] for b in m["broken"][:3]))
+    if m.get("small"):
+        out.append(f"{m['small']} piece(s) of small type on the page: nothing under {PAGE_SMALL} px is read in a feed; make it large or take it out")
+    if m.get("over"):
+        out.append("the page is bigger than the picture: something overflows it")
+    return out
+
+
+TYPE_MIN_PAGE = 84
+
+
+def render_page(page, out, size, run=None):
+    """A designed thumbnail page drawn by the animation tool's browser: (the measures, "") or (None, why). The page is
+    measured first (a copy with a probe that writes what it finds into the page), then photographed as it is."""
+    import html as html_
+    import subprocess
+    from PIL import Image
+    page, out = Path(page), Path(out)
+    if not page.is_file():
+        return None, f"{page.name} is not written yet"
+    if run is None:
+        import longvideo
+        exe = longvideo.chrome()
+        if not exe:
+            return None, "the animation tool's browser is missing (the setup skill installs it)"
+        run = lambda args: subprocess.run([str(exe), "--headless", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",   # noqa: E731
+                                           f"--window-size={size[0]},{size[1]}", "--virtual-time-budget=3000", *args], capture_output=True, text=True, timeout=120)
+    probe = page.with_name(f".probe-{page.name}")
+    src = page.read_text(encoding="utf-8")
+    add = PROBE.replace("SMALL", str(PAGE_SMALL))
+    probe.write_text(src.replace("</body>", add + "</body>") if "</body>" in src else src + add, encoding="utf-8")
+    try:
+        r = run(["--dump-dom", probe.as_uri()])
+    finally:
+        probe.unlink(missing_ok=True)
+    m = re.search(r'data-probe="([^"]*)"', getattr(r, "stdout", "") or "")
+    try:
+        meas = json.loads(html_.unescape(m.group(1))) if m else None
+    except ValueError:
+        meas = None
+    if not isinstance(meas, dict):
+        return None, "the page could not be measured (a script error on it, or it never finished loading)"
+    png = out.with_suffix(".png")
+    png.unlink(missing_ok=True)
+    run([f"--screenshot={png}", page.as_uri()])
+    if not png.is_file() or png.stat().st_size < 2000:
+        return None, "the page did not draw"
+    im = Image.open(png).convert("RGB")
+    if im.size != tuple(size):
+        im = im.resize(tuple(size), Image.LANCZOS)
+    im.save(out, quality=93)
+    png.unlink(missing_ok=True)
+    return meas, ""
+
+
+def cmd_frame(edit, sec, cut=False):
+    """A clean picture of the video for a designed thumbnail to use: thumb/frame-<sec>.jpg, the sharpest still frame
+    near that second with no captions on it, and with --cut its subject alone on a clear ground: thumb/cut-<sec>.png."""
+    import cv2
+    from PIL import Image
+    import thumbs
+    edit = Path(edit)
+    fr, t, m = best_frame(edit, sec)
+    if fr is None:
+        sys.exit("ERROR: no frame there: the video has no finished file yet, or the second is past its end")
+    d = edit / "thumb"
+    d.mkdir(exist_ok=True)
+    tag = f"{float(t):.1f}".rstrip("0").rstrip(".")
+    f = d / f"frame-{tag}.jpg"
+    cv2.imwrite(str(f), fr, [cv2.IMWRITE_JPEG_QUALITY, 94])
+    print(f"FRAME {f}  ({fr.shape[1]}x{fr.shape[0]}, sharpness {m.get('sharp')}, light {m.get('light')})")
+    if cut:
+        c = thumbs.cutout(Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)))
+        box, share = thumbs.subject_box(c) if c is not None else (None, 0.0)
+        q = (c.info.get("cut") if c is not None else None) or {}
+        if c is None or box is None:
+            print("FIX  no single subject stands clear of its background in that frame: choose another moment, or use the whole frame")
+            return 1
+        g = d / f"cut-{tag}.png"
+        c.crop(box).save(g)
+        print(f"CUT   {g}  ({box[2] - box[0]}x{box[3] - box[1]}, {share:.0%} of the frame" + (f", {q}" if q else "") + "). Look at it before using it: a torn edge or a missing piece shows on a thumbnail")
+    return 0
+
+
+KIT_CSS = """/* Framewise thumbnail kit: written by `package.py thumbkit`, do not edit. Link it from a page in this folder. */
+%FACES%
+html, body { margin: 0; width: %W%px; height: %H%px; overflow: hidden; background: #0A0A0A; }
+body { position: relative; font-family: 'Anton', Impact, 'Arial Black', sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+.fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.words { position: absolute; margin: 0; font-weight: 400; line-height: .92; letter-spacing: .005em; text-transform: uppercase; font-size: %BIG%px; text-shadow: 0 6px 30px rgba(0,0,0,.55); }
+.words .mark { color: var(--accent, #FFD400); }
+.bar { display: inline-block; padding: .06em .22em .02em; background: #0A0A0A; color: #fff; }
+.bar.light { background: #fff; color: #0A0A0A; text-shadow: none; }
+.bar.hi { background: var(--accent, #FFD400); color: #0A0A0A; text-shadow: none; }
+.serif { font-family: 'PlayfairDisplay', 'Fraunces', Georgia, serif; text-transform: none; letter-spacing: -.01em; line-height: 1.02; }
+.under { background: linear-gradient(var(--accent, #E5372C), var(--accent, #E5372C)) 0 100% / 100% .09em no-repeat; padding-bottom: .08em; }
+.tilt { transform: rotate(-4deg); transform-origin: left bottom; }
+.shade-l { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.82) 0%, rgba(0,0,0,.5) 38%, rgba(0,0,0,0) 68%); }
+.shade-b { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.86) 0%, rgba(0,0,0,0) 55%); }
+.vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(0,0,0,.7) 100%); }
+.glow { filter: drop-shadow(0 0 28px var(--accent, #FFD400)) drop-shadow(0 0 80px var(--accent, #FFD400)); }
+.cut { position: absolute; filter: drop-shadow(0 18px 40px rgba(0,0,0,.6)); }
+.cut.rim { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 18px 40px rgba(0,0,0,.6)); }
+.inset { position: absolute; border-radius: 50%; overflow: hidden; border: 10px solid #fff; box-shadow: 0 16px 50px rgba(0,0,0,.6); }
+.inset img { width: 100%; height: 100%; object-fit: cover; }
+.arrow { position: absolute; overflow: visible; fill: none; stroke: var(--accent, #E5372C); stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
+.ring { position: absolute; border: 12px solid var(--accent, #E5372C); border-radius: 50%; filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
+.stripe { position: absolute; top: 0; right: 0; width: 0; height: 0; border-style: solid; border-width: 0 %STRIPE%px %STRIPE%px 0; border-color: transparent var(--accent, #FF7A00) transparent transparent; }
+.grain::after { content: ''; position: absolute; inset: 0; opacity: .08; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>"); mix-blend-mode: overlay; pointer-events: none; }
+"""
+
+
+def cmd_thumbkit(edit):
+    """thumb/kit.css for the designed pages of this video: the heavy faces Framewise already has on this computer,
+    the picture's size, and the handful of devices the recipes use (label bars, an underline, an arrow, a ring, an
+    inset circle, shades, a glow). A page links it and draws only what is its own."""
+    import thumbs
+    edit = Path(edit)
+    d = edit / "thumb"
+    d.mkdir(exist_ok=True)
+    W, H = (1080, 1920) if vertical(edit) else (1280, 720)
+    try:
+        thumbs.font(40)          # makes sure the headline face is on this computer
+    except Exception:   # noqa: BLE001
+        pass
+    fonts = sorted((thumbs.home() / "fonts").glob("*.ttf")) if (thumbs.home() / "fonts").is_dir() else []
+    faces = "\n".join(f"@font-face {{ font-family: '{f.stem.split('-')[0]}'; src: url('{f.as_uri()}'); font-weight: 100 900; }}" for f in fonts)
+    css = KIT_CSS.replace("%FACES%", faces).replace("%W%", str(W)).replace("%H%", str(H)).replace("%BIG%", str(round(W * 0.13))).replace("%STRIPE%", str(round(W * 0.09)))
+    (d / "kit.css").write_text(css, encoding="utf-8")
+    print(f"KIT   {d / 'kit.css'}  ({W}x{H}; faces: {', '.join(f.stem.split('-')[0] for f in fonts) or 'the system heavy face'})")
+    print(f'PAGE  write {d}/1.html (and 2, 3): <link rel="stylesheet" href="kit.css">, the headline in an element with data-words, pictures from `frame EDIT SEC --cut`')
+    return 0
+
+
+def cmd_feed(edit, q="", fetch=None, find=None):
+    """thumb/feed.jpg: this video's thumbnails where they will really be seen, mixed among the thumbnails of the videos
+    people watched on the subject (the trends skill's outliers, the user's YouTube key). For judging only: the other
+    channels' pictures are fetched for this one sheet, shown small, and never kept on their own or reused."""
+    import io
+    import urllib.request
+    from PIL import Image, ImageDraw
+    import thumbs
+    edit = Path(edit)
+    ex = edit / "exports"
+    mine = sorted(ex.glob("thumbnail-*.jpg"))
+    if not mine or vertical(edit):
+        print("FEED skipped: " + ("a tall cover is not shown in this kind of feed" if mine else "no thumbnails yet (run thumbs first)"))
+        return 0
+    kit = jload(edit / "kit.json") or {}
+    title = str(kit.get("title") or ((kit.get("titles") or [""])[0]) or "")
+    q = q or " ".join(sorted(keys(title), key=lambda w: -len(w))[:3]) or str((jload(edit / "brief.json") or {}).get("prompt") or "")[:60]
+    rows = []
+    try:
+        if find is None:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("studio_trends", HERE.parents[1] / "trends" / "scripts" / "trends.py")
+            tm = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(tm)
+            find = lambda s: tm.find(s, days=365, kind="long")["rows"]   # noqa: E731
+        rows = find(q)
+    except Exception as e:   # noqa: BLE001  (no key, the allowance used, no connection)
+        print(f"FEED skipped: the watched videos on the subject could not be listed ({str(e)[:90]}). The sheet from `thumbs` still shows the three at a phone's sizes.")
+        return 0
+    fetch = fetch or (lambda vid: urllib.request.urlopen(urllib.request.Request(f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg", headers={"User-Agent": "framewise"}), timeout=20).read())
+    theirs = []
+    for r in rows:
+        if len(theirs) >= 9 - len(mine[:3]):
+            break
+        try:
+            theirs.append((Image.open(io.BytesIO(fetch(r["id"]))).convert("RGB"), r["title"], r["channel"]))
+        except Exception:   # noqa: BLE001
+            continue
+    if len(theirs) < 3:
+        print("FEED skipped: fewer than three watched videos were found on the subject; try `feed EDIT --q \"<the subject as people search it>\"`")
+        return 0
+    cards, spots = [], {1: 0, 4: 1, 6: 2}        # ours go second, fifth and seventh: never first, never side by side
+    its = iter(theirs)
+    for k in range(len(theirs) + len(mine[:3])):
+        if k in spots and spots[k] < len(mine[:3]):
+            cards.append((Image.open(mine[spots[k]]).convert("RGB"), title or "This video", "Your channel", spots[k] + 1))
+        else:
+            n = next(its, None)
+            if n:
+                cards.append((*n, 0))
+    tw, th, pad = 336, 189, 20
+    cols = 3
+    rows_n = (len(cards) + cols - 1) // cols
+    sheet = Image.new("RGB", (pad + cols * (tw + pad), pad + rows_n * (th + 78)), (15, 15, 15))
+    dr = ImageDraw.Draw(sheet)
+    f1, f2 = thumbs.ui_font(15, True), thumbs.ui_font(12)
+    for i, (im, ti, chn, n) in enumerate(cards):
+        x, y = pad + (i % cols) * (tw + pad), pad + (i // cols) * (th + 78)
+        sheet.paste(im.resize((tw, th), Image.LANCZOS), (x, y))
+        line = ti if len(ti) <= 42 else ti[:40].rsplit(" ", 1)[0] + "…"
+        dr.text((x, y + th + 8), line, font=f1, fill=(241, 241, 241))
+        dr.text((x, y + th + 30), chn[:44] + (f"   ·   yours, thumbnail {n}" if n else ""), font=f2, fill=(170, 170, 170))
+    d = edit / "thumb"
+    d.mkdir(exist_ok=True)
+    sheet.save(d / "feed.jpg", quality=90)
+    print(f"FEED  {d / 'feed.jpg'}: your {len(mine[:3])} among {len(theirs)} videos people watched on “{q}”. Read it and say, for each of yours, whether the eye "
+          "goes to it before its neighbours and why. One that disappears beside them is redesigned (a different recipe, a simpler picture), not recoloured.")
+    return 0
+
+
 def cmd_thumbs(edit, title=""):
     """Three thumbnails, one a concept of thumb.json, each on a different picture where the video has three."""
     import cv2
@@ -703,6 +959,19 @@ def cmd_thumbs(edit, title=""):
     meta, used = {"v": 2, "tool": THUMBS_TOOL}, []
     for i, c in enumerate(cs, 1):
         note, base = {}, None
+        if c.get("page"):        # a designed picture: drawn by the browser from the page Claude wrote, then measured
+            size = (1080, 1920) if tall else (1280, 720)
+            meas, why = render_page(edit / str(c["page"]), out / f"thumbnail-{i}.jpg", size)
+            if meas is not None:
+                faults = page_faults(meas, c.get("words"), size)
+                big = max([w["size"] * 1280 / size[0] for w in meas.get("words") or []] or [0])
+                used.append("page:" + str(c.get("recipe")))
+                meta[f"thumbnail-{i}.jpg"] = {"layout": "page", "asked": "page", "recipe": str(c.get("recipe") or ""), "focus": str(c.get("focus") or ""),
+                                              "words": str(c.get("words") or ""), "why": str(c.get("why") or ""), "fell": "", "type": round(big), "type_min": TYPE_MIN_PAGE,
+                                              "page": str(c["page"]), "page_faults": faults, "hash": str(thumbs.dhash(out / f"thumbnail-{i}.jpg"))}
+                continue
+            note["page_faults"] = [f"its designed page was not used ({why}); it is built on the video's frame instead. Write {c['page']} and run thumbs again"]
+            print(f"PAGE  thumbnail {i}: {why}; built on the video's frame instead")
         if c.get("make"):
             base, why = gen_picture(edit, c["make"], tall)
             note.update({"ai": "openai"} if base is not None else {"make_skipped": why})
@@ -712,7 +981,7 @@ def cmd_thumbs(edit, title=""):
             base = pic(c.get("frame"), i - 1, c.get("at"), note)
         im = Image.fromarray(cv2.cvtColor(base, cv2.COLOR_BGR2RGB))
         two = Image.fromarray(cv2.cvtColor(pic(c.get("second"), i, c.get("second_at")), cv2.COLOR_BGR2RGB)) if c.get("layout") == "split" else None
-        lay = c.get("layout") if c.get("layout") in LAYOUTS else "frame"
+        lay = c.get("layout") if c.get("layout") in LAYOUTS else ("band" if c.get("page") and c.get("words") else "frame")
         if tall and lay in ("right", "left", "split"):      # a tall cover has no room beside the subject
             lay = "band" if c.get("words") else "frame"
         got = thumbs.make(im, c.get("words") or "", out / f"thumbnail-{i}.jpg", layout=lay, accent=accent, mark=c.get("mark"),
@@ -720,7 +989,7 @@ def cmd_thumbs(edit, title=""):
         used.append(got)
         last = dict(thumbs.LAST)
         meta[f"thumbnail-{i}.jpg"] = {"layout": got, "asked": c.get("layout"), "words": str(c.get("words") or ""), "why": str(c.get("why") or ""),
-                                      "fell": last.get("fell") if lay == c.get("layout") else "", "type": last.get("type") or 0,
+                                      "fell": last.get("fell") if lay == c.get("layout") and not c.get("page") else "", "type": last.get("type") or 0,
                                       "type_min": int(thumbs.TYPE_MIN * (1.5 if tall else 1)), "cut": last.get("cut"),
                                       "hash": str(thumbs.dhash(out / f"thumbnail-{i}.jpg")), **note}
     names = [n for n in meta if n.startswith("thumbnail-")]
@@ -765,6 +1034,19 @@ def demo():
     tb = thumb_gaps({"concepts": [{"layout": "band", "words": ""}, {"layout": "split", "words": "a", "at": -3}, {"layout": "nope", "words": "one two three four five six", "mark": "zzz"}]})
     assert len(tb) >= 6 and any('second inside' in x for x in tb), tb
     assert len(concepts_of({"words": "time stops", "mark": "stops"})) == 3 and thumb_gaps({"words": "time stops"}) == []
+    # a designed page is a concept: it names its recipe and what the eye lands on, and two pages of one recipe with the same words are one picture
+    pg = {"concepts": [{"page": "thumb/1.html", "recipe": "label", "focus": "the melted bell", "words": "ONLY 6?"}, {"page": "thumb/2.html", "recipe": "object", "focus": "one death list", "words": ""},
+                       {"layout": "band", "words": "13,200 HOUSES GONE"}]}
+    assert thumb_gaps(pg) == [], thumb_gaps(pg)
+    bad = thumb_gaps({"concepts": [{"page": "thumb/1.png", "recipe": "nope", "words": "A"}, {"page": "thumb/2.html", "recipe": "label", "focus": "the bell tower", "words": "x"}, {"page": "thumb/3.html", "recipe": "label", "focus": "the bell tower", "words": "x"}]})
+    assert any("recipe" in x for x in bad) and any('"focus"' in x for x in bad) and any(".html" in x for x in bad) and any("same layout with the same words" in x for x in bad), bad
+    ok_m = {"w": 1280, "h": 720, "words": [{"text": "ONLY 6?", "size": 170, "x": 60, "y": 400, "r": 700, "b": 600}], "broken": [], "over": False, "small": 0}
+    assert page_faults(ok_m, "ONLY 6?", (1280, 720)) == []
+    pf = page_faults({"w": 1280, "h": 720, "words": [{"text": "one two three four five six", "size": 40, "x": 900, "y": 640, "r": 1290, "b": 730}], "broken": ["cut-4.png"], "over": True, "small": 2}, "BELL", (1280, 720))
+    assert len(pf) == 7 and any("5 at most" in x for x in pf) and any("84 at least" in x for x in pf) and any("runs off" in x for x in pf) and any("did not load" in x for x in pf), pf
+    assert any("bottom right" in x for x in page_faults({"words": [{"text": "GONE", "size": 120, "x": 1000, "y": 620, "r": 1260, "b": 715}]}, "GONE", (1280, 720)))
+    assert any("cut off" in x for x in page_faults({"words": [{"text": "70,000", "size": 250, "x": 10, "y": 100, "r": 700, "b": 350, "cut": True}]}, "70,000", (1280, 720)))
+    assert any("data-words" in x for x in page_faults({"words": []}, "GONE", (1280, 720))) and page_faults({"words": []}, "", (1280, 720)) == []
     with tempfile.TemporaryDirectory() as t:
         e = Path(t)
         assert state(e)["has"] is False and video_of(e) is None and hook_gaps(e) == []
@@ -857,6 +1139,9 @@ def main():
     p = sub.add_parser("check"); p.add_argument("edit"); p.add_argument("--stage", choices=STAGES)
     p = sub.add_parser("thumbs"); p.add_argument("edit"); p.add_argument("--title", default="")
     p = sub.add_parser("seen"); p.add_argument("edit"); p.add_argument("n", type=int); p.add_argument("note")
+    p = sub.add_parser("frame"); p.add_argument("edit"); p.add_argument("sec", type=float); p.add_argument("--cut", action="store_true")
+    sub.add_parser("thumbkit").add_argument("edit")
+    p = sub.add_parser("feed"); p.add_argument("edit"); p.add_argument("--q", default="")
     sub.add_parser("kit").add_argument("edit")
     sub.add_parser("state").add_argument("edit")
     sub.add_parser("demo")
@@ -865,6 +1150,7 @@ def main():
         print(json.dumps(state(a.edit)))
         return 0
     return {"check": lambda: cmd_check(a.edit, a.stage), "thumbs": lambda: cmd_thumbs(a.edit, a.title), "seen": lambda: cmd_seen(a.edit, a.n, a.note),
+            "frame": lambda: cmd_frame(a.edit, a.sec, a.cut), "thumbkit": lambda: cmd_thumbkit(a.edit), "feed": lambda: cmd_feed(a.edit, a.q),
             "kit": lambda: cmd_kit(a.edit), "demo": demo}[a.cmd]()
 
 
