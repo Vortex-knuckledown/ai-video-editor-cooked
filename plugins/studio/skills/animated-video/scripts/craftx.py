@@ -48,8 +48,23 @@ EXTRA = [("scottstts/Threejs-Awesome-Graphics-Agent-Skills", "3d", "Ocean, cloud
          ("social-media-skills/video-editing-skill", "edit", "Cutting talking footage: silence, filler words, retakes, punch-in zooms, captions"),
          ("aimvgg/claude-video-editing-skills", "edit", "Beat-synced hype edits, shot-for-shot remakes, finding a spoken line in a long clip"),
          ("mattypark/Motion-graphics-skill", "motion", "Directing rules for motion videos: the 3 second hook, J and L cuts, match cuts, speed ramps, sound on the cut"),
-         ("appariciojunior/video-editor-skills", "edit", "Assembling a timeline: cuts on the beat, b-roll, levelled audio")]
-LICENCES = {"aimvgg/claude-video-editing-skills": "Apache-2.0", "mattypark/Motion-graphics-skill": "none", "appariciojunior/video-editor-skills": "other"}   # every other EXTRA is MIT
+         ("appariciojunior/video-editor-skills", "edit", "Assembling a timeline: cuts on the beat, b-roll, levelled audio"),
+         # found in the research of 2026-12 (docs/research-2026-12-what-to-add.md): shot recipes, whole pipelines to compare with, looks, writing
+         ("Vincentwei1021/video-shotcraft", "remotion", "124 shot recipe cards with Remotion code: a 2.5D camera, beat sync, sound on cuts, frame checks; its sibling locks motion to narration"),
+         ("cth9191/animate", "motion", "Procedural animation on one canvas in seven looks (cut paper, riso, crosshatch, isometric), with a look check and a storyboard"),
+         ("iart-ai/explainer-video-skills", "explainer", "Whiteboard, diagram and isometric explainer skills"),
+         ("calesthio/OpenMontage", "explainer", "A documentary montage pipeline: slideshow-risk scoring, review after render, free footage sources"),
+         ("Vincentwei1021/anything2explainer", "explainer", "A nine-stage explainer pipeline with human checkpoints, quality-control agents and frame measures"),
+         ("VideoZero/skills", "motion", "Motion Canvas written for agents"),
+         ("cdeistopened/skill-stack", "general", "YouTube scriptwriting in seven checkpoints: hooks, value loops, re-hooks, three editing passes"),
+         ("vyralcontent/content-skills", "general", "Short-form scripts: three-layer hooks, loop endings, checklists"),
+         ("srstomp/copyskills", "general", "Copy scored on seven measures, banned patterns, the test of whether a competitor could sign it"),
+         ("AgriciDaniel/claude-youtube", "general", "YouTube channel-type templates, hook variants with a drop-off rating, upload metadata"),
+         ("bradautomates/claude-video", "general", "Watching a video as an agent: frames at their times beside the transcript"),
+         ("jqaisystems/thumbnail-studio", "general", "Thumbnail layout archetypes, pairwise duels, an in-feed check and a legibility test at 168 px")]
+LICENCES = {"aimvgg/claude-video-editing-skills": "Apache-2.0", "mattypark/Motion-graphics-skill": "none", "appariciojunior/video-editor-skills": "other",
+            "Vincentwei1021/video-shotcraft": "Apache-2.0", "calesthio/OpenMontage": "AGPL-3.0", "Vincentwei1021/anything2explainer": "PolyForm-Noncommercial",
+            "VideoZero/skills": "Apache-2.0"}   # every other EXTRA is MIT
 TEXT = (".md", ".html", ".css", ".js", ".mjs", ".ts", ".tsx", ".py", ".json", ".txt", ".yaml", ".yml", ".svg", ".glsl")
 SKIP = re.compile(r"(^|/)(node_modules|dist|build|vendor|\.git|__pycache__|\.next|coverage|fixtures|locales|i18n)/|\.min\.(js|css)$|package-lock\.json$|pnpm-lock|yarn\.lock$|\.map$", re.I)
 MAX_FILES = 500           # a project: its skills and their references, not its whole application

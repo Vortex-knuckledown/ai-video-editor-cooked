@@ -195,8 +195,8 @@ built step by step (the 3Blue1Brown look); it needs the Manim download (`rscene.
 app), and without LaTeX formulas are built from text. Keep HTML for 3D worlds and anything using the kit. Every
 brief names the two or three skills in the craft library that fit its scene: the agent reads those first.
 
-Launch one `ai-editor:clip-builder` agent per scene, all in one message, in the background, each given only the
-full path of its `EDIT/motion/<id>/brief.md`. While they build, run the music (it needs only the timing):
+Over 6 scenes: the pilot in `${CLAUDE_SKILL_DIR}/references/pilot.md` first. Then one `ai-editor:clip-builder` agent
+per scene, in one message, in the background, each given only its `EDIT/motion/<id>/brief.md`. Meanwhile, the music:
 
 ```bash
 python3 "$PY" "$T" music EDIT --mood <scenes.json mood>   # audio/mix.wav: the voice, the scenes' sounds and (if on) music, -14 LUFS; prints SOUND MISSED lines: reword those `what`s and run it again
