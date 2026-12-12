@@ -966,6 +966,7 @@
     }
     var img = function (n) { return '/studio/test/img?dir=' + encodeURIComponent(pb.dir) + '&name=' + encodeURIComponent(n) + '&v=' + (d.thumbnails.length + '-' + (d.length || 0)); };
     var share = {}; ((d.test || {}).thumbs || []).forEach(function (t) { share[t.name] = t.share; });
+    var cap1 = function (x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); };   // a caption starts with a capital (the theme's own rule is overridden further down)
     var tshare = {}; ((d.test || {}).titles || []).forEach(function (t) { tshare[t.text || t.title] = t.share; });
     var titles = d.titles.length ? '<div class="pb-titles" role="radiogroup" aria-label="Title">' + d.titles.map(function (t, i) {
       var on = t === d.title || (!d.title && i === 0);
@@ -974,7 +975,7 @@
     }).join('') + '</div>' : '<p class="pb-none">No titles yet.</p>';
     var thumbs = d.thumbnails.length ? '<div class="pb-thumbs' + (d.vertical ? ' tall' : '') + '">' + d.thumbnails.map(function (t) {
       return '<figure><img src="' + img(t.name) + '" alt="' + E(t.words || 'Thumbnail') + '" loading="lazy"><figcaption>' + (share[t.name] != null ? '<b>' + share[t.name] + '%</b>' : '') +
-        '<span>' + E(t.why || t.words || t.name) + '</span></figcaption></figure>';
+        '<span>' + E(cap1(t.why || t.words || t.name)) + '</span></figcaption></figure>';
     }).join('') + '</div>' : '<p class="pb-none">No thumbnails yet.</p>';
     var left = d.left ? '<section class="pb-fix"><button type="button" class="pb-fix-h" aria-expanded="' + pb.open + '" onclick="studioPublishToggle()"><b>' + d.left + ' thing' + (d.left > 1 ? 's' : '') + ' the checks still flag</b><span>' + (pb.open ? 'Hide' : 'Show') + '</span></button>' +
       (pb.open ? Object.keys(d.gaps).filter(function (k) { return d.gaps[k].length; }).map(function (k) { return '<div class="pb-fix-g"><em>' + STAGE[k] + '</em><ul>' + d.gaps[k].map(function (g) { return '<li>' + E(g) + '</li>'; }).join('') + '</ul></div>'; }).join('') : '') + '</section>' : '';
